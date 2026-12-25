@@ -14,11 +14,11 @@ WHAT IS DROPPED, and how loudly:
 """
 
 import json
-import os
 import re
 
 import homes
 import keep
+from settings_folder import FOLDER
 
 DEVICE_COLUMNS = ("key", "name", "house", "room", "type", "vendor", "model", "firmware",
                   "mac", "serial", "gateway_id", "dhcp_hostname", "vendor_id",
@@ -441,8 +441,7 @@ def check_receipt(sets, receipt):
 # exactly one writer, the correction itself: a person's word, saved over the row it names by its
 # key (`patch_row`).
 
-_CORRECTIONS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                 "data", "register", "row-corrections.json")
+_CORRECTIONS_PATH = FOLDER / "row-corrections.json"
 
 
 def declared_corrections(path=None):

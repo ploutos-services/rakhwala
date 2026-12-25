@@ -34,11 +34,11 @@ import estate_store
 import register
 import register_store
 import store_cache
+from settings_folder import FOLDER
 
 _log = logging.getLogger("rakhwala")
 
-HERE = pathlib.Path(__file__).parent
-MANIFEST = HERE.parent / "service.json"
+MANIFEST = FOLDER / "service.json"
 STARTED = time.time()
 
 # Rule 4, as ruled. The caller this endpoint serves and nobody else.
@@ -171,7 +171,7 @@ def _parse_identity(identity):
 def _git(*args):
     try:
         out = subprocess.run(
-            ["git", "-C", str(HERE.parent), *args], capture_output=True, text=True, timeout=5
+            ["git", "-C", str(FOLDER), *args], capture_output=True, text=True, timeout=5
         )
         return out.stdout.strip() or None
     except Exception:
@@ -661,6 +661,8 @@ def health():
     out.update(field)
     out["warming"] = warming_objects()
     out["running_commit"] = RUNNING_COMMIT
+    import liveness
+    out["code_commit"] = liveness.CODE_COMMIT
     import main
     holds = list(main.STORE_HOLDS())
     if register.FRONT_SOURCE["on"]:

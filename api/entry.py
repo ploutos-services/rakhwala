@@ -26,12 +26,12 @@ entry's and derives nothing.
 
 import json
 import os
-import pathlib
 import shlex
 import sys
 
-HERE = pathlib.Path(__file__).resolve().parent
-MANIFEST = HERE.parent / "service.json"
+from settings_folder import FOLDER
+
+MANIFEST = FOLDER / "service.json"
 
 # The entry the uvicorn app is. Spelled once; the manifest's own `api` row is what it names.
 API = "api"

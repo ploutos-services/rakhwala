@@ -40,6 +40,7 @@ import platform
 import re
 import time
 
+from settings_folder import FOLDER
 
 DOC_MAIN = __doc__
 
@@ -178,8 +179,7 @@ def _credential_row(name, hint):
     import json as _j
     reach = None
     try:
-        here = os.path.dirname(os.path.abspath(__file__))
-        for r in _j.loads(open(os.path.join(here, "service.json")).read()).get("requires", []):
+        for r in _j.loads((FOLDER / "service.json").read_text()).get("requires", []):
             if r.get("key") == name:
                 reach = r.get("reach")
     except (OSError, ValueError):
@@ -353,7 +353,7 @@ Contract:
     # NO FILE IS READ OR WRITTEN but the lock. The names file and its
     # need are gone: the sweep merges onto the store's own rows, and a person's name is a
     # PATCH on that row. The clone's root holds the one-run lock.
-    REPO = os.path.dirname(os.path.abspath(__file__))
+    REPO = str(FOLDER)
     OUI_CSV = "/usr/share/ieee-data/oui.csv"
 
     # WHICH SITE THIS BOX IS AT IS HANDED IN, NEVER WORKED OUT.
@@ -1092,7 +1092,7 @@ def cmd_api(argv):
     # set, changes these rows with no edit here.
     sys.path.insert(0, os.path.join(here, "api"))
     try:
-        _needs = [r for r in _json.loads(open(os.path.join(here, "service.json")).read())
+        _needs = [r for r in _json.loads((FOLDER / "service.json").read_text())
                   .get("requires", []) if r.get("key")]
     except (OSError, ValueError) as e:
         # NEVER A BARE EXCEPTION: a check whose job is to report what is
@@ -2182,8 +2182,7 @@ def cmd_register(argv):
         # read the same here.
         try:
             import json as _json
-            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tests-fixtures",
-                                   "register-seed", "devices-overlay.json"),
+            with open(FOLDER / "tests-fixtures" / "register-seed" / "devices-overlay.json",
                       encoding="utf-8") as _f:
                 fixture = _json.load(_f)["devices"]
             live_dev = {({register_publish._norm_key(k): v for k, v in r.items()}).get("key"):
@@ -2651,7 +2650,7 @@ COMMANDS = {
 }
 
 # WHAT IS ONE HOUSEHOLD'S OWN is in the folder `ours`, where there is one: its commands join these.
-if os.path.isdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ours")):
+if (FOLDER / "ours").is_dir():
     import ours
     COMMANDS.update(ours.COMMANDS)
 

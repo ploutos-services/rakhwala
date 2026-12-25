@@ -11,6 +11,8 @@ import json
 import pathlib
 import shlex
 
+from settings_folder import FOLDER
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 API = ROOT / "api"
 LOGIC = ROOT / "logic"
@@ -18,7 +20,7 @@ LOGIC = ROOT / "logic"
 
 def manifest_programs():
     """The script each manifest `command` and `check_command` runs, by its path in the tree."""
-    m = json.loads((ROOT / "service.json").read_text())
+    m = json.loads((FOLDER / "service.json").read_text())
     out = set()
     for e in m["identity"]["entrypoints"]:
         for cmd in (e.get("command"), e.get("check_command")):
@@ -42,10 +44,10 @@ def _imports(path):
 def program_set():
     """{repo-relative path: source}: the manifest's programs, the api/ modules they reach, and
     every module of logic/ and of one household's own `ours`."""
-    seen, todo = {}, [ROOT / p for p in manifest_programs()] + sorted(LOGIC.glob("*.py")) + sorted((ROOT / "ours").glob("*.py"))
+    seen, todo = {}, [ROOT / p for p in manifest_programs()] + sorted(LOGIC.glob("*.py")) + sorted((FOLDER / "ours").glob("*.py"))
     while todo:
         path = todo.pop()
-        rel = str(path.relative_to(ROOT))
+        rel = str(path.relative_to(ROOT if path.is_relative_to(ROOT) else FOLDER))
         if rel in seen:
             continue
         seen[rel] = path.read_text()

@@ -4,24 +4,25 @@ The manifest declares ONE health route, `GET /actuator/health`, and it
 is called on EVERY public name the application answers — the api and the arrival
 endpoint (arrive). A declared route must answer
 wherever it is called, so every door serves it: the same shape as the api's
-(`status`, `broken`, `running_commit`), always 200, `status` DEGRADED naming each prerequisite
+(`status`, `broken`, `running_commit`, `code_commit`), always 200, `status` DEGRADED naming each prerequisite
 by name whose absence makes the door refuse everything. It is open, carries no estate data and
 no value, and is never announced.
 """
 import json
-import pathlib
+
+from settings_folder import CODE, FOLDER
 
 PATH = "/actuator/health"
 
-HERE = pathlib.Path(__file__).resolve().parent
 
-
-def _commit(root=HERE):
+def _commit(root=FOLDER):
     """HEAD's commit READ FROM THE FILES, never by running git: these doors run as their own
     users (a uid per role), not the checkout's owner, and git refuses a
     repository another user owns, which would serve `running_commit: null`."""
     try:
         git = root / ".git"
+        if git.is_file():   # a submodule: the file says where its git folder is
+            git = root / git.read_text().split(":", 1)[1].strip()
         head = (git / "HEAD").read_text().strip()
         if not head.startswith("ref: "):
             return head or None
@@ -40,6 +41,8 @@ def _commit(root=HERE):
 # Captured ONCE, at import, for the same reason as api/actuator.py's: the carrier advances the
 # checkout before the restart, so only the value read at load says what is running.
 RUNNING_COMMIT = _commit()
+# The commit of this code, where a home keeps its files in a repository of its own; else the same one.
+CODE_COMMIT = _commit(CODE)
 
 
 def is_health(path):
@@ -50,4 +53,4 @@ def is_health(path):
 def body(broken):
     """The JSON bytes the route answers with 200; `broken` names each missing prerequisite."""
     return json.dumps({"status": "DEGRADED" if broken else "UP", "broken": list(broken),
-                       "running_commit": RUNNING_COMMIT}).encode()
+                       "running_commit": RUNNING_COMMIT, "code_commit": CODE_COMMIT}).encode()

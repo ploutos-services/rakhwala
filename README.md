@@ -86,7 +86,8 @@ Miele and SmartThings want an application of your own, registered with them. Som
 
 [neenv](https://github.com/ploutos-services/neenv) sets up such ground.
 
-**The home is four files.** The ones here are the cottage's; put yours in their place.
+**The home is four files.** The ones here are the cottage's. Keep yours in a folder of your own, and name it in `RAKHWALA_SETTINGS`; this repository
+then stays as it came, and an update is a `git pull`.
 
 | File | Says |
 |---|---|
@@ -94,6 +95,8 @@ Miele and SmartThings want an application of your own, registered with them. Som
 | `devices.json` | the devices that no gateway lists, each with its address. With a MikroTik router, its leases list them |
 | `rules.json` | the rules this home runs, and their settings. A rule that is not here does not run |
 | `service.json` | every variable rakhwala reads, and what it is for |
+
+Commands and rules of your own go in a folder `ours` there: its `COMMANDS` join rakhwala's.
 
 **The programs:**
 

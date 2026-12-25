@@ -9,8 +9,9 @@ import json
 import pathlib
 
 import homes
+from settings_folder import FOLDER
 
-PATH = pathlib.Path(__file__).resolve().parent.parent / "rules.json"
+PATH = FOLDER / "rules.json"
 
 
 class BadSettings(Exception):

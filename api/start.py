@@ -29,9 +29,9 @@ import pathlib
 
 import entry
 import ownership
+from settings_folder import FOLDER
 
-HERE = pathlib.Path(__file__).resolve().parent
-MANIFEST = HERE.parent / "service.json"
+MANIFEST = FOLDER / "service.json"
 
 # Exemptions from the no-reach declaration, by name. None remain: credstore
 # reads the health body and holds no vendor credential.

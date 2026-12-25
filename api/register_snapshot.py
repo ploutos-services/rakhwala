@@ -23,9 +23,11 @@ import datetime
 import json
 import pathlib
 
+from settings_folder import FOLDER
+
 HERE = pathlib.Path(__file__).resolve().parent
 SCHEMA = HERE / "data" / "register" / "schema.json"
-DIR = HERE.parent / "tests-fixtures" / "register-seed"
+DIR = FOLDER / "tests-fixtures" / "register-seed"
 STAMP = "stamp.json"
 
 # The twelve, in the order a reader meets them. The table names are the schema's; the

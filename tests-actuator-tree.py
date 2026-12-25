@@ -33,10 +33,10 @@ def git(root, *args):
 
 
 with tempfile.TemporaryDirectory() as tmp:
-    # actuator._git runs against HERE.parent — the repository root of the deployed tree.
+    # actuator._git runs against FOLDER — the repository root of the deployed tree.
     root = pathlib.Path(tmp) / "tree"
     (root / "api").mkdir(parents=True)
-    actuator.HERE = root / "api"
+    actuator.FOLDER = root
     git(root.parent, "init", "-q", "tree")
     git(root, "config", "user.email", "t@t")
     git(root, "config", "user.name", "t")

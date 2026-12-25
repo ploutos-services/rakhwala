@@ -388,6 +388,26 @@
    ],
    "description": "The Hue bridge's key.",
    "reach": "lan:cottage:hue"
+  },
+  {
+   "key": "RAKHWALA_SETTINGS",
+   "kind": "path",
+   "required_by": [
+    "presence",
+    "proof",
+    "solar-day",
+    "api",
+    "sweep",
+    "identity",
+    "ups",
+    "timed",
+    "shades",
+    "arrive",
+    "register",
+    "command-check"
+   ],
+   "required": false,
+   "description": "The folder of this home's own files. Not set, it is the folder of the code."
   }
  ]
 }

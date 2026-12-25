@@ -17,7 +17,9 @@ import json
 import os
 import pathlib
 
-PATH = pathlib.Path(__file__).with_name("homes.json")
+from settings_folder import FOLDER
+
+PATH = FOLDER / "homes.json"
 PARTS = ("homes", "gateways", "templates", "credentials")
 GATEWAY_CELLS = ("family", "home", "template", "key_prefix")
 
