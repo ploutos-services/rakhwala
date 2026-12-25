@@ -1,0 +1,2398 @@
+[
+ {
+  "driver": "adc",
+  "transport": "adc",
+  "auth": "account-password-plus-machine-cookie",
+  "auth_ref_pattern": "the alarm.com account",
+  "discovery": "The panel's own device list: partitions, garage doors, locks and sensors.",
+  "calls": [
+   {
+    "body": null,
+    "errors": null,
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "the door's state as the panel reports it.",
+    "verb": "read"
+   },
+   {
+    "body": {
+     "door": "{gateway_id}"
+    },
+    "errors": {
+     "OtpRequired": "the cookie is bound to the MACHINE. A person signs that machine in once, answers the SMS, and keeps the cookie it is given; each attempt sends an SMS."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "the state read back immediately, which for ~18s is usually still the old one.",
+    "verb": "open"
+   },
+   {
+    "body": {
+     "door": "{gateway_id}"
+    },
+    "errors": null,
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "same.",
+    "verb": "close"
+   },
+   {
+    "body": {
+     "force_bypass": "{force_bypass}",
+     "library": "async_arm_stay",
+     "no_entry_delay": "{no_entry_delay}",
+     "partition": "the account's one",
+     "silent_arming": "{silent_arming}"
+    },
+    "errors": {
+     "option not offered": "the panel lists the options it offers per arm type; one it does not offer is refused out-of-range before the write, never dropped as the library would"
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "the partition's state read on the held controller after one update.",
+    "verb": "arm_stay"
+   },
+   {
+    "body": {
+     "force_bypass": "{force_bypass}",
+     "library": "async_arm_away",
+     "no_entry_delay": "{no_entry_delay}",
+     "partition": "the account's one",
+     "silent_arming": "{silent_arming}"
+    },
+    "errors": {
+     "option not offered": "the panel lists the options it offers per arm type; one it does not offer is refused out-of-range before the write, never dropped as the library would"
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "the partition's state read on the held controller after one update.",
+    "verb": "arm_away"
+   },
+   {
+    "body": {
+     "force_bypass": "{force_bypass}",
+     "library": "async_arm_night",
+     "no_entry_delay": "{no_entry_delay}",
+     "partition": "the account's one",
+     "silent_arming": "{silent_arming}"
+    },
+    "errors": {
+     "option not offered": "the panel lists the options it offers per arm type; one it does not offer is refused out-of-range before the write, never dropped as the library would"
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "the partition's state read on the held controller after one update.",
+    "verb": "arm_night"
+   },
+   {
+    "body": {
+     "library": "async_disarm",
+     "partition": "the account's one"
+    },
+    "errors": null,
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "the partition's state read on the held controller after one update.",
+    "verb": "disarm"
+   }
+  ],
+  "limits": null,
+  "probe_port": null,
+  "identity_note": "alarm.com reports a garage door's state and its own device id. The opener's make and model are printed on the unit in the garage and are on no wire the panel serves.",
+  "wire": "adc",
+  "members_transport": null,
+  "session": "held",
+  "carries": {
+   "alarm-partition": [
+    "state"
+   ],
+   "garage-door": [
+    "state"
+   ],
+   "sensor": [
+    "state"
+   ]
+  }
+ },
+ {
+  "driver": "bluos",
+  "transport": "http-bluos",
+  "auth": "none",
+  "auth_ref_pattern": null,
+  "discovery": "GET /Status on port 11000 of each player. There is no device list on a player — BluOS discovers peers by LSDP broadcast, and this register is the naming authority rather than the broadcast.",
+  "calls": [
+   {
+    "body": null,
+    "errors": {
+     "port 80": "404. The API is 11000.",
+     "state lies by omission": "a Node sitting on an HDMI input with silence still reports state=stream. So 'is music playing' cannot be read off state alone — the driver returns `playing` derived from state AND the presence of a track, and keeps the raw state beside it so a reader can disagree."
+    },
+    "method": "GET",
+    "path": "/Status",
+    "query": null,
+    "response": "an XML <status> document: state, volume 0..100, mute, service, and title1/2/3 which are the source or the track depending on what is playing.",
+    "verb": "read"
+   },
+   {
+    "body": null,
+    "errors": {
+     "0..100 on the wire": "the register speaks 0..1 for every level in this estate — Hue brightness, Lutron output, PowerView position — so the conversion is the driver's, not the caller's, exactly as it is for hue.",
+     "out of range": "REFUSED rather than clamped. A caller asking for 1.5 has a bug, and quietly giving them 1.0 hides it until the day the number matters."
+    },
+    "method": "GET",
+    "path": "/Volume",
+    "query": {
+     "level": "{wire}"
+    },
+    "response": "the player's new status, re-read rather than assumed.",
+    "verb": "set_volume"
+   },
+   {
+    "method": "GET",
+    "path": "/SyncStatus",
+    "verb": "identity"
+   },
+   {
+    "body": null,
+    "errors": {
+     "<error>": "the player declined; refused device-declined."
+    },
+    "method": "GET",
+    "path": "/Play",
+    "query": null,
+    "response": "<state>: the player's state word. A player with nothing loaded answers <state>stop</state> and moves nothing (measured).",
+    "verb": "play"
+   },
+   {
+    "body": null,
+    "errors": {
+     "<error>": "the player declined; refused device-declined."
+    },
+    "method": "GET",
+    "path": "/Pause",
+    "query": null,
+    "response": "<state>pause</state>, even from stop (measured), which is why the door reads back.",
+    "verb": "pause"
+   },
+   {
+    "body": null,
+    "errors": {
+     "<error>": "the player declined; refused device-declined."
+    },
+    "method": "GET",
+    "path": "/Stop",
+    "query": null,
+    "response": "<state>stop</state>.",
+    "verb": "stop"
+   },
+   {
+    "body": null,
+    "errors": {
+     "<error>": "the player declined; refused device-declined."
+    },
+    "method": "GET",
+    "path": "/Skip",
+    "query": null,
+    "response": "<state>: on a radio stream <state>stream</state> and the station plays on (measured).",
+    "verb": "skip"
+   },
+   {
+    "body": null,
+    "errors": {
+     "back disabled": "200 with <error><message>back disabled</message></error> on a radio stream (measured); refused device-declined."
+    },
+    "method": "GET",
+    "path": "/Back",
+    "query": null,
+    "response": "the player's answer, no state.",
+    "verb": "back"
+   },
+   {
+    "body": null,
+    "errors": {
+     "not a boolean": "REFUSED out-of-range by the driver, never read as truthy."
+    },
+    "method": "GET",
+    "path": "/Volume",
+    "query": {
+     "mute": "1|0"
+    },
+    "response": "<volume mute=\"1|0\">: the level is kept; while muted /Status reports volume 0 (measured).",
+    "verb": "set_mute"
+   },
+   {
+    "body": null,
+    "errors": {
+     "404": "Preset Not Found: the player has no preset with that id (measured); refused device-declined.",
+     "id < 1": "REFUSED out-of-range by the driver."
+    },
+    "method": "GET",
+    "path": "/Preset",
+    "query": {
+     "id": "{id}"
+    },
+    "response": "<state>stream</state> for a radio preset (measured).",
+    "verb": "preset"
+   }
+  ],
+  "limits": null,
+  "probe_port": 11000,
+  "identity_note": "BluOS names its brand, model and marketing name on GET /SyncStatus, which this driver reads. It serves NO serial number anywhere: the MAC is the identity the vendor gives you, and the register already holds it.",
+  "wire": "http-bluos",
+  "members_transport": null,
+  "session": "per-exchange",
+  "carries": {
+   "audio": [
+    "playing",
+    "state",
+    "volume",
+    "muted",
+    "source",
+    "now_playing",
+    "input",
+    "position_s",
+    "length_s",
+    "model"
+   ]
+  }
+ },
+ {
+  "driver": "eero",
+  "transport": "https-eero",
+  "auth": "account-session-token",
+  "auth_ref_pattern": "the eero account's session token",
+  "discovery": "None: the register names each unit and its route carries the unit's own path, /2.2/eeros/<id>; the unit's answer names its network.",
+  "calls": [
+   {
+    "body": null,
+    "errors": {
+     "401": "the session token was refused: a person signs in again with the account's phone number and the texted code."
+    },
+    "method": "GET",
+    "path": "/2.2/eeros/{id}",
+    "query": null,
+    "response": "the unit: status green|yellow|red, connected_clients_count, last_reboot, os_version, update_available, model, location, network.url",
+    "verb": "read"
+   },
+   {
+    "body": "\"\"",
+    "errors": {
+     "401": "the session token was refused.",
+     "gateway": "the driver reads the unit first and refuses a unit whose `gateway` is true: a restart would take its house offline."
+    },
+    "method": "POST",
+    "path": "/2.2/eeros/{id}/reboot",
+    "query": null,
+    "response": "201 and no state; the unit shows yellow, then green with a new last_reboot at about 200 s, its clients moved to the other units.",
+    "verb": "restart"
+   },
+   {
+    "body": {
+     "paused": true
+    },
+    "errors": {
+     "2.2": "answers 200 and drops the change, so the write goes to 2.3.",
+     "no such client": "the unit's network lists no client with that MAC."
+    },
+    "method": "PUT",
+    "path": "/2.3/networks/{network}/devices/{client}",
+    "query": null,
+    "response": "200; the driver reads the network's client list back until `paused` holds, within about 5 s.",
+    "verb": "pause"
+   },
+   {
+    "body": {
+     "paused": false
+    },
+    "errors": {},
+    "method": "PUT",
+    "path": "/2.3/networks/{network}/devices/{client}",
+    "query": null,
+    "response": "200; read back as for pause.",
+    "verb": "resume"
+   },
+   {
+    "body": {
+     "led_on": "true|false (form-encoded)"
+    },
+    "errors": {
+     "json body": "a JSON {led_on} to the unit's own URL answers and changes nothing, so the write is form-encoded to the unit's led_action link."
+    },
+    "method": "PUT",
+    "path": "/2.2/eeros/{id}/led",
+    "query": null,
+    "response": "200; the unit's own read carries `led_on` (eero-api 8.5.3).",
+    "verb": "set_led"
+   },
+   {
+    "body": {
+     "enabled": "true|false (form-encoded)"
+    },
+    "errors": {
+     "guest clients": "the write drops guest clients while it takes effect, so the driver reads first and does not write a network already in the asked state."
+    },
+    "method": "PUT",
+    "path": "/2.2/networks/{network}/guestnetwork",
+    "query": null,
+    "response": "200; the driver reads the same path's `enabled` back and refuses when it does not hold.",
+    "verb": "set_guest_network"
+   }
+  ],
+  "limits": null,
+  "probe_port": 443,
+  "identity_note": "GET /2.2/eeros/<id> serves the unit's model, serial and MACs.",
+  "wire": "https-eero",
+  "members_transport": null,
+  "session": "per-exchange",
+  "carries": {
+   "mesh-node": [
+    "online",
+    "status",
+    "clients",
+    "last_reboot",
+    "firmware",
+    "update_available",
+    "model",
+    "display_name",
+    "led"
+   ]
+  }
+ },
+ {
+  "driver": "gree",
+  "transport": "udp-gree",
+  "auth": "key-per-device",
+  "auth_ref_pattern": "each unit's own key",
+  "discovery": "A scan on udp/7000 answers from every unit, but the units report an EMPTY name field — so discovery finds addresses and cannot name them. The register is the naming authority and this driver speaks only to an address it is handed.",
+  "calls": [
+   {
+    "body": {
+     "cols": [
+      "Pow",
+      "Mod",
+      "SetTem",
+      "TemRec",
+      "TemSen",
+      "WdSpd",
+      "SwUpDn",
+      "Lig",
+      "Tur",
+      "Quiet"
+     ],
+     "t": "status"
+    },
+    "errors": null,
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "dat[] parallel to cols[]. Pow 0|1, Mod indexes auto|cool|dry|fan|heat, SetTem is whole Celsius, TemRec is the half-degree flag, TemSen is room Celsius PLUS AN OFFSET OF 40 (a unit that has not measured reports the offset itself, which decodes to -40C and is read as unknown).",
+    "verb": "read"
+   },
+   {
+    "$comment": "Named set_on, not set_power, because act.py derives the wire call for the type verbs `on`/`off` from the type's own verify block — field `on`. Matching that name keeps GREE on the generic path instead of adding a per-vendor branch to the dispatch.",
+    "body": {
+     "opt": [
+      "Pow"
+     ],
+     "p": [
+      "{on}"
+     ],
+     "t": "cmd"
+    },
+    "errors": {
+     "non-200 r": "the unit received the command and refused it. A delivered UDP packet is not an accepted command, and r is the only place that distinction is made."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "{t:res, opt, p, r} — r is the unit's verdict and 200 is the only success.",
+    "verb": "set_on"
+   },
+   {
+    "body": {
+     "opt": [
+      "SetTem",
+      "TemRec"
+     ],
+     "p": [
+      "{set_tem}",
+      "{tem_rec}"
+     ],
+     "t": "cmd"
+    },
+    "errors": {
+     "half-degree drift": "SetTem and TemRec MUST travel together. Writing SetTem alone leaves the flag holding its previous value, which is how a 72 becomes a 73 with nobody having written one."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "same res envelope.",
+    "verb": "set_temperature"
+   },
+   {
+    "body": {
+     "opt": [
+      "Mod"
+     ],
+     "p": [
+      "{mode}"
+     ],
+     "t": "cmd"
+    },
+    "errors": null,
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "same res envelope.",
+    "verb": "set_mode"
+   },
+   {
+    "body": {
+     "opt": [
+      "WdSpd"
+     ],
+     "p": [
+      "{speed}"
+     ],
+     "t": "cmd"
+    },
+    "errors": {
+     "refused before the wire": "a speed outside 0..5 is refused out-of-range, never clamped."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "same res envelope.",
+    "verb": "set_fan"
+   },
+   {
+    "body": {
+     "opt": [
+      "SwUpDn"
+     ],
+     "p": [
+      "{vertical}"
+     ],
+     "t": "cmd"
+    },
+    "errors": {
+     "refused before the wire": "a position outside 0..11 is refused out-of-range, never clamped."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "same res envelope.",
+    "verb": "set_swing"
+   },
+   {
+    "body": {
+     "opt": [
+      "Lig"
+     ],
+     "p": [
+      "{on}"
+     ],
+     "t": "cmd"
+    },
+    "errors": {
+     "refused before the wire": "a value that is not true or false is refused out-of-range."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "same res envelope.",
+    "verb": "set_light"
+   },
+   {
+    "body": {
+     "opt": [
+      "Tur"
+     ],
+     "p": [
+      "{on}"
+     ],
+     "t": "cmd"
+    },
+    "errors": {
+     "refused before the wire": "a value that is not true or false is refused out-of-range."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "same res envelope.",
+    "verb": "set_turbo"
+   },
+   {
+    "body": {
+     "opt": [
+      "Quiet"
+     ],
+     "p": [
+      "{on}"
+     ],
+     "t": "cmd"
+    },
+    "errors": {
+     "refused before the wire": "a value that is not true or false is refused out-of-range."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "same res envelope.",
+    "verb": "set_quiet"
+   }
+  ],
+  "limits": null,
+  "probe_port": null,
+  "identity_note": "the units answer a scan packet whose reply is sealed with a generic key this driver does not hold; the per-device keys it does hold open a status pack, and status carries no model.",
+  "wire": "udp-gree",
+  "members_transport": null,
+  "session": "per-exchange",
+  "carries": {
+   "hvac-minisplit": [
+    "on",
+    "mode",
+    "setpoint_f",
+    "room_c",
+    "fan",
+    "swing",
+    "light",
+    "turbo",
+    "quiet"
+   ]
+  }
+ },
+ {
+  "driver": "http-enphase",
+  "transport": "https",
+  "auth": "account-password",
+  "auth_ref_pattern": "the Enlighten account",
+  "discovery": "GET /ivp/meters names each meter; GET /ivp/meters/readings carries each channel's power, voltage, power factor and counters.",
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/ivp/meters",
+    "verb": "members"
+   },
+   {
+    "method": "GET",
+    "path": "/ivp/meters/readings",
+    "verb": "read"
+   },
+   {
+    "method": "GET",
+    "path": "/info.xml",
+    "verb": "identity"
+   },
+   {
+    "body": null,
+    "errors": null,
+    "method": "GET",
+    "path": "/home.json",
+    "query": null,
+    "response": "the gateway's own home document: its zone by name, or its wall clock — the solar gateway row's `tz`, read fifteen minutes after its last attempt. One request at thirty seconds.",
+    "verb": "gateway"
+   }
+  ],
+  "limits": "HTTPS only at software D8.3.5433 (port 80 refused). The token is minted from the Enlighten account and bound to the register's serial; a 401 is a re-mint, never a dark gateway.",
+  "probe_port": 443,
+  "identity_note": "/info.xml serves the gateway's serial and software; the CTs carry no identity of their own.",
+  "wire": "http-enphase",
+  "members_transport": null,
+  "session": "held",
+  "carries": {
+   "solar-ct": [
+    "W",
+    "V",
+    "pf",
+    "whDlvd",
+    "whRcvd"
+   ],
+   "solar-gateway": [
+    "members",
+    "tz"
+   ]
+  }
+ },
+ {
+  "driver": "https-tcc",
+  "transport": "https",
+  "auth": "account-password",
+  "auth_ref_pattern": "the Total Connect Comfort account",
+  "discovery": "POST /portal/Location/GetLocationListData lists every thermostat on the account with its id and name.",
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/portal/Device/CheckDataSession/{gateway_id}",
+    "verb": "read"
+   },
+   {
+    "method": "POST",
+    "path": "/portal/Device/SubmitControlScreenChanges",
+    "verb": "set_and_hold"
+   },
+   {
+    "method": "POST",
+    "path": "/portal/Device/SubmitControlScreenChanges",
+    "verb": "release"
+   },
+   {
+    "method": "POST",
+    "path": "/portal/Device/SubmitControlScreenChanges",
+    "verb": "set_mode"
+   },
+   {
+    "method": "POST",
+    "path": "/portal/Device/SubmitControlScreenChanges",
+    "verb": "set_fan"
+   }
+  ],
+  "limits": "The portal locks the ACCOUNT after a handful of failed sign-ins (/portal/Error/TooManyAttempts) — a lockout is never retried into.",
+  "probe_port": null,
+  "identity_note": "Total Connect Comfort serves a thermostat's id and name; no model or serial reaches this wire.",
+  "wire": "https-tcc",
+  "members_transport": null,
+  "session": "held",
+  "carries": {
+   "thermostat": [
+    "temperature",
+    "mode",
+    "run_mode",
+    "setpoint_heat",
+    "setpoint_cool",
+    "setpoint",
+    "permanent_hold",
+    "reachable",
+    "limits",
+    "fan_mode",
+    "fan_modes"
+   ]
+  }
+ },
+ {
+  "driver": "hue",
+  "transport": "http",
+  "auth": "key-in-path",
+  "auth_ref_pattern": "The bridge's API key. The route names the environment variable that carries it (auth_env); the value is handed in, never held here.",
+  "discovery": "GET /api/{key}/lights returns every light the bridge is paired with, including ones its radio can no longer reach. GET /api/{key}/groups returns the rooms; a Room is the bridge's own grouping and is NOT a light.",
+  "calls": [
+   {
+    "body": null,
+    "errors": null,
+    "method": "GET",
+    "path": "/api/{key}/lights",
+    "query": null,
+    "response": "object keyed by light id (a string of digits). name is the display name, state.on is the switch, state.bri is 1..254, state.reachable is whether the bridge heard from the lamp recently.",
+    "verb": "list"
+   },
+   {
+    "body": null,
+    "errors": null,
+    "method": "GET",
+    "path": "/api/{key}/lights/{light_id}",
+    "query": null,
+    "response": "one light. state.on is the bridge's LAST KNOWN value and survives the lamp losing power — read state.reachable beside it or the answer is a memory, not a measurement.",
+    "verb": "read"
+   },
+   {
+    "body": {
+     "on": "{on}"
+    },
+    "errors": {
+     "1": "unauthorised user — the key is not (or no longer) whitelisted on this bridge. A new one needs a PHYSICAL link-button press.",
+     "201": "parameter not modifiable, device is off — the bridge refuses bri on a light whose on is false. Send on together with bri.",
+     "3": "resource not available — no light with that id on this bridge.",
+     "7": "invalid value for a parameter."
+    },
+    "method": "PUT",
+    "path": "/api/{key}/lights/{light_id}/state",
+    "query": null,
+    "response": "[{\"success\": {\"/lights/<id>/state/on\": true}}] — HTTP 200 either way; see errors.",
+    "verb": "set_on"
+   },
+   {
+    "body": {
+     "bri": "{bri}",
+     "on": true
+    },
+    "errors": {
+     "1": "unauthorised user.",
+     "201": "parameter not modifiable, device is off — which is why this call always writes on:true beside bri.",
+     "3": "resource not available.",
+     "7": "invalid value — bri is 1..254; 0 is not off, it is out of range."
+    },
+    "method": "PUT",
+    "path": "/api/{key}/lights/{light_id}/state",
+    "query": null,
+    "response": "one success object per field written.",
+    "verb": "set_brightness"
+   },
+   {
+    "body": null,
+    "errors": null,
+    "method": "GET",
+    "path": "/api/{key}/lights",
+    "query": null,
+    "response": "the bridge's lights keyed by id, with /api/{key}/groups beside it for each light's room — two requests, the gateway's members reading.",
+    "verb": "members"
+   },
+   {
+    "body": {
+     "ct": "{mired}"
+    },
+    "errors": {
+     "1": "unauthorised user.",
+     "201": "parameter not modifiable, device is off — turn the light on first.",
+     "3": "resource not available.",
+     "7": "invalid value for a parameter."
+    },
+    "method": "PUT",
+    "path": "/api/{key}/lights/{light_id}/state",
+    "query": null,
+    "response": "one success object per field written. The driver module (hue.set_color_temperature) reads GET /api/{key}/lights/{light_id} first and refuses a lamp whose capabilities.control has no ct, or a mired outside its ct.min..ct.max.",
+    "verb": "set_color_temperature"
+   },
+   {
+    "body": {
+     "hue": "{hue}",
+     "sat": "{sat}"
+    },
+    "errors": {
+     "1": "unauthorised user.",
+     "201": "parameter not modifiable, device is off — turn the light on first.",
+     "3": "resource not available.",
+     "7": "invalid value for a parameter."
+    },
+    "method": "PUT",
+    "path": "/api/{key}/lights/{light_id}/state",
+    "query": null,
+    "response": "one success object per field written. The driver module (hue.set_color) reads GET /api/{key}/lights/{light_id} first and refuses a lamp whose capabilities.control states no colorgamuttype.",
+    "verb": "set_color"
+   },
+   {
+    "body": {
+     "alert": "select"
+    },
+    "errors": {
+     "1": "unauthorised user.",
+     "201": "parameter not modifiable, device is off — turn the light on first.",
+     "3": "resource not available.",
+     "7": "invalid value for a parameter."
+    },
+    "method": "PUT",
+    "path": "/api/{key}/lights/{light_id}/state",
+    "query": null,
+    "response": "[{\"success\": {\"/lights/<id>/state/alert\": \"select\"}}] — one breathe cycle; the lamp reports nothing afterwards.",
+    "verb": "alert"
+   }
+  ],
+  "limits": "\"THE BRIDGE ACCEPTS COMMANDS FOR LAMPS THAT ARE NOT THERE. A PUT to a light whose state.reachable is false returns success and changes nothing in the house — the same class of lie as PowerView's err 209, wearing a 200 instead. Every write through this driver is therefore verified against state.reachable as well as against the field it wrote. Brightness on the wire is 1..254 and the register speaks 0..1; the conversion is the driver's, not the caller's.\"",
+  "probe_port": 80,
+  "identity_note": "the bridge gives each lamp a modelid and a swversion, which the register carries. A Zigbee lamp has no serial the bridge will report.",
+  "wire": "http",
+  "members_transport": null,
+  "session": "per-exchange",
+  "carries": {
+   "hue-bridge": [
+    "members"
+   ],
+   "light": [
+    "on",
+    "brightness",
+    "reachable",
+    "ct",
+    "hue",
+    "sat",
+    "colormode"
+   ]
+  }
+ },
+ {
+  "driver": "lutron-ra2",
+  "transport": "telnet-lutron",
+  "auth": "account-password",
+  "auth_ref_pattern": "the repeater's integration login",
+  "discovery": "http://<repeater>/DbXmlInfo.xml, UNAUTHENTICATED by Lutron's design: every output, area, keypad and programmed button. It is the only source of the integration ids — the telnet port will not enumerate them — and it is READ rather than copied.",
+  "calls": [
+   {
+    "body": "?OUTPUT,{gateway_id},1",
+    "errors": {
+     "silence": "an integration id that is not in the program is ACCEPTED and simply unanswered — there is no error to read, which is why the driver refuses on a missing level rather than returning None."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "~OUTPUT,<id>,1,<level> — a percentage 0..100. The LAST such line in the buffer is the answer: a reply can arrive interleaved with unsolicited events.",
+    "verb": "read"
+   },
+   {
+    "body": "#OUTPUT,{gateway_id},1,{level}[,{fade}]",
+    "errors": {
+     "NON_DIM": "a non-dimming output accepts a middle value and lands at an end, reporting the end. Not an error on the wire; the register's model field carries the vendor class so a reader can tell.",
+     "fade": "an optional fourth field: SS.ss below a minute, HH:MM:SS from a minute; a fractional fade of a minute or more has no wire form and is refused out-of-range. During the fade the processor reports the TARGET level, so the verify reads the level asked for."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "nothing a write can be judged by: the processor reports nothing for a write that changes nothing, so the write is ACCEPTED WHEN SENT and the door's verify read — on the held connection — is the read-back.",
+    "verb": "set_level"
+   },
+   {
+    "body": "#OUTPUT,{gateway_id},2",
+    "errors": {
+     "no stop": "the output keeps rising to full until a stop is sent."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "nothing a write can be judged by: ACCEPTED WHEN SENT. The type verifies none — a ramp's end is wherever the stop lands.",
+    "verb": "raise"
+   },
+   {
+    "body": "#OUTPUT,{gateway_id},3",
+    "errors": {
+     "no stop": "the output keeps falling to off until a stop is sent."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "nothing a write can be judged by: ACCEPTED WHEN SENT. The type verifies none — a ramp's end is wherever the stop lands.",
+    "verb": "lower"
+   },
+   {
+    "body": "#OUTPUT,{gateway_id},4",
+    "errors": null,
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "nothing a write can be judged by: ACCEPTED WHEN SENT. The type verifies none — a ramp's end is wherever the stop lands.",
+    "verb": "stop"
+   },
+   {
+    "body": null,
+    "errors": null,
+    "method": "GET",
+    "path": "/DbXmlInfo.xml",
+    "query": null,
+    "response": "the repeater's integration report, XML, on the row's members_transport (http): every output, its type and its area — the processor's members reading.",
+    "verb": "members"
+   },
+   {
+    "body": "?SYSTEM,1 · ?SYSTEM,6 · ?SYSTEM,7",
+    "errors": null,
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "the processor's own row: `~SYSTEM,1,<HH:MM:SS>`, `~SYSTEM,6,<sunset>`, `~SYSTEM,7,<sunrise>` — three sends on the held connection, each answer the first after its send's mark.",
+    "verb": "gateway"
+   }
+  ],
+  "limits": null,
+  "probe_port": 23,
+  "identity_note": "a Lutron OUTPUT is a zone in the processor's program, not a serialised object. The processor is the thing with a model and it is registered separately; `model` on an output row names the output TYPE, which is what the processor knows about it.",
+  "wire": "telnet-lutron",
+  "members_transport": "http",
+  "session": "held-loop",
+  "carries": {
+   "lighting-gateway": [
+    "members",
+    "clock",
+    "sunset",
+    "sunrise"
+   ],
+   "lighting-processor": [
+    "level"
+   ]
+  }
+ },
+ {
+  "driver": "miele",
+  "transport": "https-miele",
+  "auth": "oauth2-rotating-refresh",
+  "auth_ref_pattern": "an application registered with Miele, and its refresh token",
+  "discovery": "GET /v1/devices returns every appliance on the account, keyed by the vendor's device id (the fabrication number). GET /v1/devices/<id>/actions returns what that appliance will accept RIGHT NOW.",
+  "calls": [
+   {
+    "body": null,
+    "errors": {
+     "401": "the bearer was refused: the SESSION IS LOST. The held session is dropped and the next cycle signs in with a refreshed token, past the cached one refused; the read is not retried."
+    },
+    "method": "GET",
+    "path": "/v1/devices",
+    "query": null,
+    "response": "every appliance keyed by device id; state.status carries value_raw AND a value_localized that follows the ACCOUNT's language — the raw number is the fact, the string is presentation.",
+    "verb": "read"
+   },
+   {
+    "body": {
+     "powerOn": "{on}"
+    },
+    "errors": {
+     "500 that is not a failure": "a powerOn the appliance was OFFERING can answer 500 GENERIC_TECHNICAL_ERROR and the machine turn on anyway. Miele's 5xx means the cloud has nothing to say about a command it has already forwarded, so a 5xx is ACCEPTED and the door's verify read decides whether it landed — the driver keeps no wait and no re-read of its own.",
+     "empty offered list": "the appliance is not reachable by the cloud. Miele keeps answering for it with its last known state, so a read alone cannot tell a sleeping machine from an absent one.",
+     "not offered": "powerOn is offered only while the appliance is OFF and powerOff only while it is ON. The driver reads /actions first and refuses HERE rather than sending it, because the vendor's error for an unoffered verb is indistinguishable from the cloud being down."
+    },
+    "method": "PUT",
+    "path": "/v1/devices/{gateway_id}/actions",
+    "query": null,
+    "response": "EMPTY BODY. The status is the whole acknowledgement: a 2xx or a 5xx is ACCEPTED and the door's verify read decides; a 4xx is the vendor's refusal, named from its body; a 401 or 403 is the session lost.",
+    "verb": "set_on"
+   },
+   {
+    "body": {
+     "light": "{light}"
+    },
+    "errors": {
+     "advertised and refused": "THE VENDOR'S CAPABILITY LIST CAN BE WRONG. On a CVA 7840 that was powered on and offering `light: [2]`, the write answered 500 GENERIC_BUSINESS_ERROR and the light did not change. The 5xx is accepted and the door's verify read is what calls it unchanged. The coffee-machine TYPE therefore does not claim this verb; the call stays here so the next person does not rediscover it.",
+     "not offered while off": "the appliance carries an empty `light` list while it is powered down; the driver refuses and says to turn it on first.",
+     "the wire is 1|2, not a boolean": "1 ENABLES and 2 DISABLES. A raw 2 read as truthy reports a disabled light as on, so the driver converts in both directions and the register speaks booleans."
+    },
+    "method": "PUT",
+    "path": "/v1/devices/{gateway_id}/actions",
+    "query": null,
+    "response": "EMPTY BODY, same as set_on.",
+    "verb": "set_light"
+   },
+   {
+    "body": null,
+    "errors": null,
+    "method": "GET",
+    "path": "/v1/devices",
+    "query": null,
+    "response": "every appliance on the account, keyed by its fabrication number, each with its state — one request.",
+    "verb": "list"
+   },
+   {
+    "body": {
+     "programId": "{program}"
+    },
+    "errors": {
+     "not listed": "the driver reads GET /v1/devices/{gateway_id}/programs first and refuses an id the appliance does not list, naming the ones it does; it lists none while powered down."
+    },
+    "method": "PUT",
+    "path": "/v1/devices/{gateway_id}/programs",
+    "query": null,
+    "response": "EMPTY BODY, same as set_on: a 2xx or a 5xx is ACCEPTED, a 4xx is the vendor's refusal named from its body.",
+    "verb": "start_program"
+   }
+  ],
+  "limits": null,
+  "probe_port": 443,
+  "identity_note": "the Miele cloud names the appliance type and its fabNumber; no identity call is built on this driver, and the coffee machine's model and serial are already recorded from the unit.",
+  "wire": "https-miele",
+  "members_transport": null,
+  "session": "held",
+  "carries": {
+   "coffee-machine": [
+    "on",
+    "status",
+    "status_raw",
+    "light",
+    "program",
+    "signals"
+   ]
+  }
+ },
+ {
+  "driver": "nexia",
+  "transport": "https-nexia",
+  "auth": "account-password",
+  "auth_ref_pattern": "the Nexia account",
+  "discovery": "GET /mobile/session gives the houses; each house's items[] carry a features[] list, and a thermostat is an item with a 'thermostat' feature. The FEATURE carries the action URLs — this API reports what it will accept rather than documenting it.",
+  "calls": [
+   {
+    "body": null,
+    "errors": {
+     "setpoints null": "looking for zones[0].setpoints is the shape a DIFFERENT Nexia model uses; on this one both come back null and nothing says why. Read the device."
+    },
+    "method": "GET",
+    "path": "/mobile/houses/{house}",
+    "query": null,
+    "response": "items[] with features[]; the thermostat feature carries temperature, status, both setpoints and their limits FLAT on itself.",
+    "verb": "read"
+   },
+   {
+    "body": {
+     "value": "{mode}"
+    },
+    "errors": {
+     "absent action": "the device is not offering update_thermostat_mode in its current state; the driver refuses rather than constructing the url."
+    },
+    "method": "POST",
+    "path": "{action href from the feature}",
+    "query": null,
+    "response": "the updated feature.",
+    "verb": "set_mode"
+   },
+   {
+    "body": null,
+    "errors": null,
+    "method": "GET",
+    "path": "/mobile/session",
+    "query": null,
+    "response": "the account's houses as _links.child[], then GET each house: every thermostat's item with its features — the session request and one per house. An act lists once before its write, for the item's own action URL, and once after it for the verify.",
+    "verb": "list"
+   },
+   {
+    "body": {
+     "run_mode": {
+      "value": "permanent_hold"
+     },
+     "setpoints": {
+      "cool": "{cool}",
+      "heat": "{heat}"
+     }
+    },
+    "errors": {
+     "absent action": "thermostat_run_mode's update_thermostat_run_mode, or the thermostat feature's set_<mode>_setpoint, is not offered in the device's current state; the driver refuses rather than constructing the url.",
+     "active mode auto or off": "refused driver-cannot before the wire: the active mode has no setpoint.",
+     "two requests": "the hold goes first and the setpoints second, the other mode's setpoint sent as it reads: a failed second leaves the old number held, which the verify reports."
+    },
+    "method": "POST",
+    "path": "{action hrefs from the features}",
+    "query": null,
+    "response": "the updated feature, per request.",
+    "verb": "set_and_hold"
+   },
+   {
+    "body": {
+     "value": "run_schedule"
+    },
+    "errors": {
+     "absent action": "the device is not offering update_thermostat_run_mode in its current state; the driver refuses rather than constructing the url."
+    },
+    "method": "POST",
+    "path": "{action href from the feature}",
+    "query": null,
+    "response": "the updated feature.",
+    "verb": "release"
+   },
+   {
+    "body": {
+     "value": "{mode}"
+    },
+    "errors": {
+     "absent action": "the device is not offering update_thermostat_fan_mode in its current state; the driver refuses rather than constructing the url.",
+     "mode not offered": "a mode outside thermostat_fan_mode's own options is refused out-of-range before the wire."
+    },
+    "method": "POST",
+    "path": "{action href from the feature}",
+    "query": null,
+    "response": "the updated feature.",
+    "verb": "set_fan"
+   }
+  ],
+  "limits": null,
+  "probe_port": 443,
+  "identity_note": "the model is in the device's own name here (Trane XL950) and no identity call is built on this driver; a probe would be the second copy of that fact, not the first.",
+  "wire": "https-nexia",
+  "members_transport": null,
+  "session": "held",
+  "carries": {
+   "thermostat": [
+    "temperature",
+    "status",
+    "operating_state",
+    "mode",
+    "run_mode",
+    "setpoint_heat",
+    "setpoint_cool",
+    "limits",
+    "setpoint",
+    "permanent_hold",
+    "fan_mode",
+    "fan_modes"
+   ]
+  }
+ },
+ {
+  "driver": "pentair",
+  "transport": "tcp-screenlogic",
+  "auth": "none",
+  "auth_ref_pattern": null,
+  "discovery": "The controller's OWN configuration, message 12532 -> 12533, which returns every circuit id with the name it carries on the wall panel. There is no device list anywhere else and none is typed into this register: a circuit renamed at the panel changes on the next read.",
+  "calls": [
+   {
+    "body": "12532 (controller config), 12526 (pool status) and 12584 (pump status) over one connection, opened and closed per read.",
+    "errors": {
+     "31": "the adapter's bad-parameter refusal, and what an index for equipment that is not fitted comes back as. Parsed as an absence, never as an empty record.",
+     "a body's temperature with its pump stopped": "NOT KNOWN to be live. The sensor sits in the plumbing and proving it would mean RUNNING the pump, which is set_circuit on Pool, a first act that is the owner's. The pump's state is returned in the same document so a reader can see the water was not moving.",
+     "pH 0.0 and ORP 0": "an ABSENT IntelliChem, not a reading — a pH of 0.0 is not a measurement of anything. Both are nulled unless in range. Salt is real: the field scales by 50.",
+     "the pump's own state field lies": "it returned -1, -1 and then 1 in nine seconds with watts 0, rpm 0 and the Pool circuit OFF. `running` is DERIVED from watts and rpm and the raw flag is kept beside it — the fifth field of this kind in this estate, after BluOS's `state: stream` on a silent input and Tesla's `vehicle_connected`."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "air, pool and spa temperature in F, each body's setpoint and heat mode, all sixteen circuits with their panel names and on/off, salt ppm, and the pump's watts, rpm and gpm.",
+    "verb": "read"
+   },
+   {
+    "$comment": "the ScreenLogic version query, binary on the adapter's one connection",
+    "method": null,
+    "path": null,
+    "verb": "identity"
+   },
+   {
+    "body": "12530 <III 0, circuit id from the config's names, 1|0>; then 12526 read back",
+    "errors": {
+     "31": "the controller's bad-parameter answer: it declined what was sent, refused device-declined."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "12531, empty (screenlogicpy). The write carries no state.",
+    "verb": "set_circuit"
+   },
+   {
+    "body": "12528 <III 0, body 0 pool | 1 spa, set point F> within the config's range for the body; then 12526 read back",
+    "errors": {
+     "31": "the controller's bad-parameter answer: it declined what was sent, refused device-declined."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "12529, empty (screenlogicpy). The write carries no state.",
+    "verb": "set_heat_temp"
+   },
+   {
+    "body": "12538 <III 0, body, mode 0 off | 1 solar | 2 solar preferred | 3 heater>; then 12526 read back",
+    "errors": {
+     "31": "the controller's bad-parameter answer: it declined what was sent, refused device-declined."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "12539, empty (screenlogicpy). The write carries no state.",
+    "verb": "set_heat_mode"
+   },
+   {
+    "body": "12556 <II 0, command 0..21>",
+    "errors": {
+     "31": "the controller's bad-parameter answer: it declined what was sent, refused device-declined."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "12557, empty (screenlogicpy). The write carries no state.",
+    "verb": "set_color_lights"
+   }
+  ],
+  "limits": null,
+  "probe_port": 80,
+  "identity_note": "the ScreenLogic adapter answers a version query with its firmware string and its own MAC, which this driver reads. It carries no serial on the wire.",
+  "wire": "tcp-screenlogic",
+  "members_transport": null,
+  "session": "held",
+  "carries": {
+   "pool-controller": [
+    "pool_temperature_f",
+    "spa_temperature_f",
+    "air_temperature_f",
+    "pool_setpoint_f",
+    "spa_setpoint_f",
+    "heating",
+    "pump_running",
+    "pump_watts",
+    "pump_rpm",
+    "circuits",
+    "circuits_on",
+    "salt_ppm",
+    "orp",
+    "ph",
+    "model",
+    "firmware"
+   ]
+  }
+ },
+ {
+  "driver": "powerview",
+  "transport": "http",
+  "auth": "none",
+  "auth_ref_pattern": null,
+  "discovery": "GET /home/shades on the gateway returns every shade it is paired with, including ones it can no longer reach.",
+  "calls": [
+   {
+    "body": null,
+    "errors": null,
+    "method": "GET",
+    "path": "/home/shades",
+    "query": null,
+    "response": "array of shades; ptName is the display name, positions.primary is 0..1, batteryStatus 0..4, signalStrength dBm. name is base64 of ptName.",
+    "verb": "list"
+   },
+   {
+    "body": null,
+    "errors": null,
+    "method": "GET",
+    "path": "/home/shades/{gateway_id}",
+    "query": {
+     "refresh": "true"
+    },
+    "response": "one shade. refresh=true asks the shade now instead of serving its last report — NO MOVEMENT.",
+    "verb": "read"
+   },
+   {
+    "body": null,
+    "errors": null,
+    "method": "GET",
+    "path": "/home/shades/{gateway_id}",
+    "query": {
+     "updateBatteryLevel": "true"
+    },
+    "response": "one shade, battery re-read from the shade. NO MOVEMENT on Gen 3. The Gen 2 form of this call jogs the shade; Gen 3 does not.",
+    "verb": "read_battery"
+   },
+   {
+    "body": {
+     "positions": {
+      "primary": "{primary}"
+     }
+    },
+    "errors": {
+     "209": "shade unknown — the gateway has LOST THIS SHADE FROM ITS NETWORK CONFIGURATION. It is not a lost pairing (serial, BLE name, room and firmware still come back on a read) and it is NOT a statement about range: a shade that answered 209 read back at -54 dBm after the fix. THE FIX IS IN THE APP, not on the network and not in hardware: More > Accessories > Gateways > Shade Network Configuration > Reconfigure Network (Hunter Douglas support, help.hunterdouglas.com article 39415701588884).",
+     "8": "command timed out — the gateway reached for the shade and the shade did not answer in time. Distinct from 209: 209 is 'I cannot find it at all', 8 is 'it did not answer this time'. Seen on a healthy shade, so it is transient and a retry is legitimate."
+    },
+    "method": "PUT",
+    "path": "/home/shades/positions",
+    "query": {
+     "ids": "{gateway_id}"
+    },
+    "response": "{err: 0, responses: [{id, err, hex}]} on success.",
+    "verb": "set_position"
+   },
+   {
+    "body": null,
+    "errors": {
+     "209": "shade unknown",
+     "8": "command timed out — the gateway reached for the shade and the shade did not answer in time. Distinct from 209: 209 is 'I cannot find it at all', 8 is 'it did not answer this time'. Seen on a healthy shade, so it is transient and a retry is legitimate."
+    },
+    "method": "PUT",
+    "path": "/home/shades/stop",
+    "query": {
+     "ids": "{gateway_id}"
+    },
+    "response": "{err: 0}",
+    "verb": "stop"
+   },
+   {
+    "body": {
+     "positions": {
+      "tilt": "{tilt}"
+     }
+    },
+    "errors": {
+     "209": "shade unknown — the gateway has LOST THIS SHADE FROM ITS NETWORK CONFIGURATION. It is not a lost pairing (serial, BLE name, room and firmware still come back on a read) and it is NOT a statement about range: a shade that answered 209 read back at -54 dBm after the fix. THE FIX IS IN THE APP, not on the network and not in hardware: More > Accessories > Gateways > Shade Network Configuration > Reconfigure Network (Hunter Douglas support, help.hunterdouglas.com article 39415701588884).",
+     "8": "command timed out — the gateway reached for the shade and the shade did not answer in time. Distinct from 209: 209 is 'I cannot find it at all', 8 is 'it did not answer this time'. Seen on a healthy shade, so it is transient and a retry is legitimate.",
+     "no vanes": "the shade's capability is not 1: refused driver-cannot before the write, naming the shade and its capability.",
+     "not closed": "capability 1 turns its vanes only while closed: refused precondition-unmet before the write, naming the position it read."
+    },
+    "method": "PUT",
+    "path": "/home/shades/positions",
+    "query": {
+     "ids": "{gateway_id}"
+    },
+    "response": "{err: 0, responses: [{id, err, hex}]} on success, as set_position; the tilt reads back within 15 s. The driver reads the shade first (GET /home/shades/{gateway_id}) and sends the tilt only when its capability is 1 (Bottom Up TiltOnClosed) and its primary reads 0.",
+    "verb": "set_tilt"
+   },
+   {
+    "body": {
+     "motion": "jog"
+    },
+    "errors": {
+     "209": "shade unknown — the gateway has LOST THIS SHADE FROM ITS NETWORK CONFIGURATION. It is not a lost pairing (serial, BLE name, room and firmware still come back on a read) and it is NOT a statement about range: a shade that answered 209 read back at -54 dBm after the fix. THE FIX IS IN THE APP, not on the network and not in hardware: More > Accessories > Gateways > Shade Network Configuration > Reconfigure Network (Hunter Douglas support, help.hunterdouglas.com article 39415701588884).",
+     "8": "command timed out — the gateway reached for the shade and the shade did not answer in time. Distinct from 209: 209 is 'I cannot find it at all', 8 is 'it did not answer this time'. Seen on a healthy shade, so it is transient and a retry is legitimate."
+    },
+    "method": "PUT",
+    "path": "/home/shades/{gateway_id}/motion",
+    "query": null,
+    "response": "{err: 0, responses: [{id, err, hex}]}, the same envelope as set_position, and no position: the shade moves a short way and back, and reads the same before and after.",
+    "verb": "jog"
+   },
+   {
+    "body": null,
+    "errors": null,
+    "method": "GET",
+    "path": "/home/shades",
+    "query": null,
+    "response": "every shade the gateway knows, with /home/rooms beside it — two requests, the gateway's members reading.",
+    "verb": "members"
+   }
+  ],
+  "limits": "\"A move takes about 20 s and the position does not read back until it finishes. A read against an unreachable shade returns 200 with every live field null — it does not error.\"",
+  "probe_port": 80,
+  "identity_note": "the gateway names each shade's serial number and firmware in the same document that lists the shades, so the register carries both already.",
+  "wire": "http",
+  "members_transport": null,
+  "session": "per-exchange",
+  "carries": {
+   "shade": [
+    "position",
+    "tilt",
+    "battery",
+    "signal"
+   ],
+   "shade-gateway": [
+    "members"
+   ]
+  }
+ },
+ {
+  "driver": "ring",
+  "transport": "https-ring",
+  "auth": "oauth2-rotating-refresh",
+  "auth_ref_pattern": "the Ring account's refresh token",
+  "discovery": "GET /clients_api/ring_devices returns every device on the account grouped by kind — doorbots, chimes, and an `other` group.",
+  "calls": [
+   {
+    "body": null,
+    "errors": {
+     "403 error code 1010": "CLOUDFLARE, not the token: an UNANSWERED client block, never the session lost. The session is kept and the read is sent again on the next cycle.",
+     "battery_life null": "a WIRED device has no battery. Null means 'no battery', never 'we did not look'."
+    },
+    "method": "GET",
+    "path": "/clients_api/ring_devices",
+    "query": null,
+    "response": "doorbots, chimes and other, each with description, kind, firmware and a health block carrying signal strength.",
+    "verb": "read"
+   },
+   {
+    "body": null,
+    "errors": null,
+    "method": "GET",
+    "path": "/clients_api/ring_devices",
+    "query": null,
+    "response": "every device on the account by kind, each with its health — one request.",
+    "verb": "list"
+   },
+   {
+    "body": null,
+    "errors": {
+     "401": "the session lost: the next cycle signs in with a refreshed token",
+     "403": "a Cloudflare client block, unanswered, never the session lost"
+    },
+    "method": "PUT",
+    "path": "/clients_api/chimes/{gateway_id}",
+    "query": {
+     "chime[description]": "the chime's name",
+     "chime[settings][volume]": "{volume}"
+    },
+    "response": "2xx and no state; the door's verify reads `settings.volume` from the listing. The body sent is JSON null, which Ring requires on a PUT.",
+    "verb": "set_volume"
+   },
+   {
+    "body": null,
+    "errors": {
+     "401": "the session lost: the next cycle signs in with a refreshed token",
+     "403": "a Cloudflare client block, unanswered, never the session lost"
+    },
+    "method": "POST",
+    "path": "/clients_api/chimes/{gateway_id}/play_sound",
+    "query": {
+     "kind": "{kind}"
+    },
+    "response": "2xx; the chime plays once and nothing reads back.",
+    "verb": "test_sound"
+   },
+   {
+    "body": {
+     "motion_settings": {
+      "motion_detection_enabled": "{enabled}"
+     }
+    },
+    "errors": {
+     "401": "the session lost: the next cycle signs in with a refreshed token",
+     "403": "a Cloudflare client block, unanswered, never the session lost"
+    },
+    "method": "PATCH",
+    "path": "https://api.ring.com/devices/v1/devices/{gateway_id}/settings",
+    "query": null,
+    "response": "2xx; the door's verify reads `settings.motion_detection_enabled` from the listing.",
+    "verb": "set_motion_detection"
+   }
+  ],
+  "limits": null,
+  "probe_port": 443,
+  "identity_note": "the Ring cloud names a device KIND — doorbell, chime — rather than a model number, and no identity call is built on this driver.",
+  "wire": "https-ring",
+  "members_transport": null,
+  "session": "held",
+  "carries": {
+   "doorbell": [
+    "name",
+    "kind",
+    "battery_pct",
+    "wifi_rssi",
+    "wifi_quality",
+    "firmware",
+    "connected",
+    "address",
+    "volume",
+    "motion_detection"
+   ]
+  }
+ },
+ {
+  "driver": "rinnai",
+  "transport": "https-rinnai",
+  "auth": "account-password",
+  "auth_ref_pattern": "the Rinnai account",
+  "discovery": "None: the register names the heater and its route carries the device's own path, /device/<id>; getUserByEmail lists the account's devices.",
+  "calls": [
+   {
+    "body": {
+     "query": "getDevice",
+     "variables": {
+      "id": "{id}"
+     }
+    },
+    "errors": {
+     "401": "the held id token was refused: the reach signs in again.",
+     "errors[]": "GraphQL's own refusal, named."
+    },
+    "method": "POST",
+    "path": "<appsync>/graphql getDevice(id)",
+    "query": null,
+    "response": "the device: thing_name, shadow (recirculation_enabled, operation_enabled, schedule_holiday), info (domestic_temperature, m02_outlet_temperature)",
+    "verb": "read"
+   },
+   {
+    "body": {
+     "set_domestic_temperature": "{fahrenheit}",
+     "set_priority_status": true
+    },
+    "errors": {
+     "401": "the held id token was refused."
+    },
+    "method": "PATCH",
+    "path": "<execute-api>/Prod/thing/{thing_name}/shadow",
+    "query": null,
+    "response": "the text \"success\"; the driver reads the device first for its thing_name.",
+    "verb": "set_temperature"
+   },
+   {
+    "body": {
+     "recirculation_duration": "{minutes}",
+     "set_recirculation_enabled": true
+    },
+    "errors": {
+     "401": "the held id token was refused."
+    },
+    "method": "PATCH",
+    "path": "<execute-api>/Prod/thing/{thing_name}/shadow",
+    "query": null,
+    "response": "the text \"success\"; the driver reads the device first for its thing_name.",
+    "verb": "start_recirculation"
+   },
+   {
+    "body": {
+     "set_recirculation_enabled": false
+    },
+    "errors": {
+     "401": "the held id token was refused."
+    },
+    "method": "PATCH",
+    "path": "<execute-api>/Prod/thing/{thing_name}/shadow",
+    "query": null,
+    "response": "the text \"success\"; the driver reads the device first for its thing_name.",
+    "verb": "stop_recirculation"
+   },
+   {
+    "body": {
+     "schedule_enabled": "true when off",
+     "schedule_holiday": "{on}"
+    },
+    "errors": {
+     "401": "the held id token was refused."
+    },
+    "method": "PATCH",
+    "path": "<execute-api>/Prod/thing/{thing_name}/shadow",
+    "query": null,
+    "response": "the text \"success\"; the driver reads the device first for its thing_name.",
+    "verb": "set_vacation"
+   },
+   {
+    "body": {
+     "set_operation_enabled": "{on}"
+    },
+    "errors": {
+     "401": "the held id token was refused."
+    },
+    "method": "PATCH",
+    "path": "<execute-api>/Prod/thing/{thing_name}/shadow",
+    "query": null,
+    "response": "the text \"success\"; the driver reads the device first for its thing_name.",
+    "verb": "set_heater"
+   }
+  ],
+  "limits": null,
+  "probe_port": 443,
+  "identity_note": "getDevice serves the device's thing_name, model and firmware; the plate's model and serial are the device row's.",
+  "wire": "https-rinnai",
+  "members_transport": null,
+  "session": "held",
+  "carries": {
+   "water-heater": [
+    "setpoint_f",
+    "outlet_temp_f",
+    "recirculating",
+    "operating",
+    "vacation"
+   ]
+  }
+ },
+ {
+  "driver": "samsung",
+  "transport": "http-samsung",
+  "auth": "key-per-device",
+  "auth_ref_pattern": "the set's pairing token",
+  "discovery": "GET /api/v2/ on port 8001 of the set itself. There is no device list — a set is one device and it is the address. The MAC in the reply (`wifiMac`, reported even on a wired set) is what ties it back to the sweep's inventory row.",
+  "calls": [
+   {
+    "body": null,
+    "errors": {
+     "firmwareVersion 'Unknown'": "one set reports the literal string 'Unknown'; passed through as given.",
+     "off is silence, not a value": "a Tizen set drops its network interface in deep standby — no ping, no 8001, no 8002 — so the read is refused `unreachable`, naming off, unplugged and gone together. Just after its power key it still answers for a while with PowerState `standby`."
+    },
+    "method": "GET",
+    "path": "/api/v2/",
+    "query": null,
+    "response": "a JSON document under `device`: PowerState, modelName, name, resolution, OS, firmwareVersion, networkType, wifiMac, duid, TokenAuthSupport. Port 8001, unauthenticated.",
+    "verb": "read"
+   },
+   {
+    "body": {
+     "off": "after the set's `ms.channel.connect` event, ms.remote.control Click KEY_POWER",
+     "on": "one Wake-on-LAN magic packet for the set's MAC, to the /24's broadcast and the set's address"
+    },
+    "errors": {
+     "ms.channel.timeOut": "the set did not admit the token: it waited for a person to accept its prompt. A new prompt accepted issues a new token, to be kept as its secret.",
+     "no answer on 8002": "the set is already in deep standby, or unplugged."
+    },
+    "method": null,
+    "path": "udp :9 (on) | wss :8002/api/v2/channels/samsung.remote.control?name=base64('rakhwala')&token=<the set's pairing token> (off)",
+    "query": null,
+    "response": "nothing on UDP; the websocket's first event. No state, which is why the door reads back.",
+    "verb": "set_on"
+   },
+   {
+    "body": "v=<video id>, header Origin: https://www.youtube.com",
+    "errors": {
+     "401": "measured once while YouTube was stopped and before the token was paired; not seen since.",
+     "403": "the request carried no YouTube origin.",
+     "no answer": "the set is in standby."
+    },
+    "method": "POST",
+    "path": "/ws/apps/YouTube (port 8080, DIAL)",
+    "query": null,
+    "response": "201 when the set takes it; YouTube starts if it is not running.",
+    "verb": "play"
+   },
+   {
+    "body": "after ms.channel.connect, ms.remote.control Click KEY_VOLUP",
+    "errors": {
+     "a key dropped": "a key sent about 16 s after a wake was dropped; 60 s after one it landed.",
+     "ms.channel.timeOut": "the set did not admit the token: a person must accept its prompt again, and the new token is kept as its secret.",
+     "no answer on 8002": "the set is in standby, or unplugged."
+    },
+    "method": null,
+    "path": "wss :8002/api/v2/channels/samsung.remote.control?name=base64('rakhwala')&token=<the set's pairing token>",
+    "query": null,
+    "response": "the websocket's first event, ms.channel.connect; no state, and 8001 serves none for a key to be read back by.",
+    "verb": "volume_up"
+   },
+   {
+    "body": "after ms.channel.connect, ms.remote.control Click KEY_VOLDOWN",
+    "errors": {
+     "a key dropped": "a key sent about 16 s after a wake was dropped; 60 s after one it landed.",
+     "ms.channel.timeOut": "the set did not admit the token: a person must accept its prompt again, and the new token is kept as its secret.",
+     "no answer on 8002": "the set is in standby, or unplugged."
+    },
+    "method": null,
+    "path": "wss :8002/api/v2/channels/samsung.remote.control?name=base64('rakhwala')&token=<the set's pairing token>",
+    "query": null,
+    "response": "the websocket's first event, ms.channel.connect; no state, and 8001 serves none for a key to be read back by.",
+    "verb": "volume_down"
+   },
+   {
+    "body": "after ms.channel.connect, ms.remote.control Click KEY_MUTE",
+    "errors": {
+     "a key dropped": "a key sent about 16 s after a wake was dropped; 60 s after one it landed.",
+     "ms.channel.timeOut": "the set did not admit the token: a person must accept its prompt again, and the new token is kept as its secret.",
+     "no answer on 8002": "the set is in standby, or unplugged."
+    },
+    "method": null,
+    "path": "wss :8002/api/v2/channels/samsung.remote.control?name=base64('rakhwala')&token=<the set's pairing token>",
+    "query": null,
+    "response": "the websocket's first event, ms.channel.connect; no state, and 8001 serves none for a key to be read back by.",
+    "verb": "mute"
+   },
+   {
+    "body": "after ms.channel.connect, ms.remote.control Click KEY_CHUP",
+    "errors": {
+     "a key dropped": "a key sent about 16 s after a wake was dropped; 60 s after one it landed.",
+     "ms.channel.timeOut": "the set did not admit the token: a person must accept its prompt again, and the new token is kept as its secret.",
+     "no answer on 8002": "the set is in standby, or unplugged."
+    },
+    "method": null,
+    "path": "wss :8002/api/v2/channels/samsung.remote.control?name=base64('rakhwala')&token=<the set's pairing token>",
+    "query": null,
+    "response": "the websocket's first event, ms.channel.connect; no state, and 8001 serves none for a key to be read back by.",
+    "verb": "channel_up"
+   },
+   {
+    "body": "after ms.channel.connect, ms.remote.control Click KEY_CHDOWN",
+    "errors": {
+     "a key dropped": "a key sent about 16 s after a wake was dropped; 60 s after one it landed.",
+     "ms.channel.timeOut": "the set did not admit the token: a person must accept its prompt again, and the new token is kept as its secret.",
+     "no answer on 8002": "the set is in standby, or unplugged."
+    },
+    "method": null,
+    "path": "wss :8002/api/v2/channels/samsung.remote.control?name=base64('rakhwala')&token=<the set's pairing token>",
+    "query": null,
+    "response": "the websocket's first event, ms.channel.connect; no state, and 8001 serves none for a key to be read back by.",
+    "verb": "channel_down"
+   },
+   {
+    "body": "after ms.channel.connect, ms.remote.control Click <the key's name>, one of the type's `key` range; an input is KEY_HDMI1..KEY_HDMI4",
+    "errors": {
+     "a key dropped": "a key sent about 16 s after a wake was dropped; 60 s after one it landed.",
+     "ms.channel.timeOut": "the set did not admit the token: a person must accept its prompt again, and the new token is kept as its secret.",
+     "no answer on 8002": "the set is in standby, or unplugged."
+    },
+    "method": null,
+    "path": "wss :8002/api/v2/channels/samsung.remote.control?name=base64('rakhwala')&token=<the set's pairing token>",
+    "query": null,
+    "response": "the websocket's first event, ms.channel.connect; no state, and 8001 serves none for a key to be read back by.",
+    "verb": "key"
+   }
+  ],
+  "limits": null,
+  "probe_port": null,
+  "identity_note": "the set names its own MODEL in /api/v2/ (`modelName`, e.g. QN82Q6DTAFXZA) and a stable uuid in `duid`, and reports its MAC as `wifiMac` even when wired. It does NOT report the serial (it is on the set's info screen only), and `firmwareVersion` is the literal 'Unknown'.",
+  "wire": "http-samsung",
+  "members_transport": null,
+  "session": "per-exchange",
+  "carries": {
+   "television": [
+    "on",
+    "power_state",
+    "model",
+    "display_name",
+    "resolution",
+    "os",
+    "firmware",
+    "network",
+    "token_auth"
+   ]
+  }
+ },
+ {
+  "driver": "smarthq",
+  "transport": "https-smarthq",
+  "auth": "account-password",
+  "auth_ref_pattern": "the SmartHQ account",
+  "discovery": "GET /v1/appliance lists every appliance on the account with its applianceId (the MAC without separators). GET /v1/appliance/<id>/erd returns every ERD the unit publishes, each with a VALUE and its own TIME.",
+  "calls": [
+   {
+    "body": null,
+    "errors": {
+     "/oauth2/getoken": "the wrong endpoint — it 400s with 'Missing parameters: mdt'. It is /oauth2/token.",
+     "MFA enrolment page": "GE shows an enrolment interstitial with a SKIP button and the flow takes it.",
+     "no authorization code": "the sign-in did not complete. A changed account password surfaces exactly here."
+    },
+    "method": "GET",
+    "path": "/v1/appliance/{gateway_id}/erd",
+    "query": null,
+    "response": "every ERD as {erd, value, time}. The driver decodes the oven subset and returns each ageing value with its own _as_of.",
+    "verb": "read"
+   },
+   {
+    "body": "{kind: appliance#erdListEntry, userId, applianceId, erd: 0x5100, value: mode byte + six 16-bit words (set point F, cook time, probe, delay, two-temp set point, two-temp time)}",
+    "errors": {
+     "401/403": "the bearer was refused: the session is lost and the next call signs in again.",
+     "remote disabled": "set_cook only: ERD 0x510A reads other than 01 and the cook is refused before the write; the appliance would refuse it."
+    },
+    "method": "POST",
+    "path": "/v1/appliance/{gateway_id}/erd/0x5100",
+    "query": null,
+    "response": "the write's acknowledgement, no state; the door reads back. The userId is the appliance listing's own, read before the write.",
+    "verb": "set_cook"
+   },
+   {
+    "body": "{kind: appliance#erdListEntry, userId, applianceId, erd: 0x5100, value: 00 and six zero words (NOMODE)}",
+    "errors": {
+     "401/403": "the bearer was refused: the session is lost and the next call signs in again."
+    },
+    "method": "POST",
+    "path": "/v1/appliance/{gateway_id}/erd/0x5100",
+    "query": null,
+    "response": "the write's acknowledgement, no state; the door reads back. The userId is the appliance listing's own, read before the write.",
+    "verb": "oven_off"
+   },
+   {
+    "body": "{kind: appliance#erdListEntry, userId, applianceId, erd: 0x5111, value: 01 on | 00 off}",
+    "errors": {
+     "401/403": "the bearer was refused: the session is lost and the next call signs in again."
+    },
+    "method": "POST",
+    "path": "/v1/appliance/{gateway_id}/erd/0x5111",
+    "query": null,
+    "response": "the write's acknowledgement, no state; the door reads back. The userId is the appliance listing's own, read before the write.",
+    "verb": "set_light"
+   }
+  ],
+  "limits": null,
+  "probe_port": 443,
+  "identity_note": "GE's API names the appliance type; no identity call is built on this driver.",
+  "wire": "https-smarthq",
+  "members_transport": null,
+  "session": "held",
+  "carries": {
+   "oven": [
+    "on",
+    "state",
+    "set_point_f",
+    "cavity_temp_f",
+    "elapsed_min",
+    "cook_time_remaining_min",
+    "oven_light",
+    "remote_enabled",
+    "sabbath",
+    "cooktop",
+    "online",
+    "model"
+   ]
+  }
+ },
+ {
+  "driver": "smartthings",
+  "transport": "https-smartthings",
+  "auth": "oauth2-rotating-refresh",
+  "auth_ref_pattern": "the SmartThings application's refresh token",
+  "discovery": "GET https://api.smartthings.com/v1/devices with the account's token — the cloud returns every device the token can see, each with its own deviceId uuid. There is no LAN discovery and no address: SmartThings addresses by deviceId, carried on the route as gateway_id.",
+  "calls": [
+   {
+    "body": null,
+    "errors": {
+     "401/403 is the TOKEN, not the device": "reported as credential-lost. On the OAuth path this means the refresh token was rotated out from under this cache — only ONE holder can use it, so a second process refreshing the same credential invalidates this one — or the app's authorisation was revoked and needs its owner's approval once more. It is never a device fault.",
+     "409 ConflictError is the DEVICE": "the cloud understood and the hardware declined — measured on the television, whose own volume is disabled while its audio is routed out over HDMI. Reported as device-declined, never as unreachable.",
+     "a COMPLETED command is not a done command": "the commands endpoint returns COMPLETED when the CLOUD accepts the order: setVolume 20 returns COMPLETED against a device that is switched off and muted, and its volume does not move.",
+     "stale values look live": "every attribute carries its own timestamp and the cloud keeps reporting the last value it ever saw. The read returns volume_as_of beside volume for exactly that reason — the TV's volume read 0 with a timestamp from the previous year."
+    },
+    "method": "GET",
+    "path": "/v1/devices/{gateway_id}/status",
+    "query": null,
+    "response": "a capability map under components.main — switch, audioVolume, audioMute, samsungvd.mediaInputSource with its supported input list, custom.picturemode, custom.soundmode, mediaPlayback, tvChannel, ocf (mnfv = firmware), samsungvd.deviceCategory. 27 capabilities on one set.",
+    "verb": "read"
+   }
+  ],
+  "limits": null,
+  "probe_port": null,
+  "identity_note": "the cloud names each device's label, its deviceTypeName ('Samsung OCF TV', 'Samsung OCF Network Audio Player') and its OCF block, which carries the RUNNING FIRMWARE as mnfv — T-NKLAKUC-2700.6 on one set, where its own local door reports firmwareVersion as the literal string 'Unknown'. So for this device family the cloud is the better identity source of the two. It does NOT carry the serial printed on the label; that is still a person reading the info screen.",
+  "wire": "https-smartthings",
+  "members_transport": null,
+  "session": "held",
+  "carries": {
+   "television": [
+    "on",
+    "firmware",
+    "volume",
+    "volume_as_of",
+    "muted"
+   ]
+  }
+ },
+ {
+  "driver": "somfy-tahoma",
+  "transport": "https-tahoma",
+  "auth": "bearer-local-token",
+  "auth_ref_pattern": "the hub's local API token",
+  "discovery": "GET /setup/devices on the gateway returns everything it holds — the drapes as rts:// urls, plus the gateway itself, its wifi interface and an empty ZigBee controller.",
+  "calls": [
+   {
+    "body": null,
+    "errors": null,
+    "method": "GET",
+    "path": "/enduser-mobile-web/1/enduserAPI/setup/devices",
+    "query": null,
+    "response": "every device; the drapes are the rts:// ones and carry states:[] forever.",
+    "verb": "list"
+   },
+   {
+    "body": {
+     "actions": [
+      {
+       "commands": [
+        {
+         "name": "{command}",
+         "parameters": []
+        }
+       ],
+       "deviceURL": "{gateway_id}"
+      }
+     ],
+     "label": "rakhwala"
+    },
+    "errors": {
+     "401/403": "the token was refused. It is hand-generated at developer.somfy.com because the North American cloud will not mint one — this needs its owner, not a retry."
+    },
+    "method": "POST",
+    "path": "/enduser-mobile-web/1/enduserAPI/exec/apply",
+    "query": null,
+    "response": "{execId} — the gateway QUEUED the transmission. On one-way RTS that is the only acknowledgement that exists, and it is not proof anything moved.",
+    "verb": "exec"
+   },
+   {
+    "body": null,
+    "errors": null,
+    "method": "GET",
+    "path": "/enduser-mobile-web/1/enduserAPI/setup/devices",
+    "query": null,
+    "response": "every device the gateway holds; the drapes are the rts:// ones — the gateway's members reading.",
+    "verb": "members"
+   }
+  ],
+  "limits": null,
+  "probe_port": 8443,
+  "identity_note": "RTS is one-way. The gateway knows a widget name, which the register carries as the model, and the motor answers nothing at all — there is no wire on which a serial could arrive.",
+  "wire": "https-tahoma",
+  "members_transport": null,
+  "session": "held",
+  "carries": {
+   "drape": [],
+   "drape-gateway": [
+    "members"
+   ]
+  }
+ },
+ {
+  "driver": "sony",
+  "transport": "http-sony",
+  "auth": "key-per-device",
+  "auth_ref_pattern": "the set's pre-shared key",
+  "discovery": "None: the register names each set and its route carries the address; Sony IP control answers on port 80 at the set.",
+  "calls": [
+   {
+    "body": "getPowerStatus (no key), then getSystemInformation and getNetworkSettings with X-Auth-PSK; on an awake set getVolumeInformation (volume, mute) (/sony/audio) and getPlayingContentInfo (/sony/avContent) with it",
+    "errors": {
+     "40005 Display Is Turned off": "the audio and content reads are refused in standby; the read does not ask them of a set in standby.",
+     "401/403": "the pre-shared key is wrong or IP control is off on the set.",
+     "7 Illegal State": "getPlayingContentInfo while an app or the home screen shows: no input is selected, and input reads null."
+    },
+    "method": "POST",
+    "path": "/sony/system | /sony/audio | /sony/avContent",
+    "query": null,
+    "response": "getPowerStatus {status: active|standby}; getSystemInformation {model, serial, name, macAddr}; getNetworkSettings the interface that holds an address; getVolumeInformation per output {target, volume 0..100, mute}; getPlayingContentInfo {uri, source, title}",
+    "verb": "read"
+   },
+   {
+    "body": {
+     "off": "setPowerStatus {status: false}",
+     "on": "X_SendIRCC with the set's own WakeUp code from getRemoteControllerInfo"
+    },
+    "errors": {
+     "no answer": "the set is unplugged, off its Ethernet, or its Remote start is not 'On (networked standby)'.",
+     "setPowerStatus true": "refused [7, Illegal State] from standby, measured on one set; on is the WakeUp key, never that call."
+    },
+    "method": "POST",
+    "path": "/sony/IRCC (on) | /sony/system (off)",
+    "query": null,
+    "response": "HTTP 200 and an empty result, no state, which is why the door reads back.",
+    "verb": "set_on"
+   },
+   {
+    "body": "setAudioVolume [{target: speaker, volume: \"0\"..\"100\"}] — the type's 0..100 as a string; at 0 the set mutes itself",
+    "errors": {
+     "40005 Display Is Turned off": "the set is in standby.",
+     "401/403": "the pre-shared key is wrong or IP control is off on the set.",
+     "no answer": "the set is unplugged, off its Ethernet, or its Remote start is not 'On (networked standby)'."
+    },
+    "method": "POST",
+    "path": "/sony/audio",
+    "query": null,
+    "response": "HTTP 200 and an empty result, no state, which is why the door reads back.",
+    "verb": "set_volume"
+   },
+   {
+    "body": "setAudioMute [{status: true|false}]",
+    "errors": {
+     "40005 Display Is Turned off": "the set is in standby.",
+     "401/403": "the pre-shared key is wrong or IP control is off on the set.",
+     "no answer": "the set is unplugged, off its Ethernet, or its Remote start is not 'On (networked standby)'."
+    },
+    "method": "POST",
+    "path": "/sony/audio",
+    "query": null,
+    "response": "HTTP 200 and an empty result, no state, which is why the door reads back.",
+    "verb": "set_mute"
+   },
+   {
+    "body": "setPlayContent [{uri: extInput:hdmi?port=1..4}] for hdmi1..hdmi4",
+    "errors": {
+     "40005 Display Is Turned off": "the set is in standby.",
+     "401/403": "the pre-shared key is wrong or IP control is off on the set.",
+     "no answer": "the set is unplugged, off its Ethernet, or its Remote start is not 'On (networked standby)'."
+    },
+    "method": "POST",
+    "path": "/sony/avContent",
+    "query": null,
+    "response": "HTTP 200 and an empty result, no state, which is why the door reads back.",
+    "verb": "set_input"
+   }
+  ],
+  "limits": null,
+  "probe_port": 80,
+  "identity_note": "getSystemInformation, with the key, serves the set's model, serial and MAC.",
+  "wire": "http-sony",
+  "members_transport": null,
+  "session": "per-exchange",
+  "carries": {
+   "television": [
+    "on",
+    "power_state",
+    "model",
+    "display_name",
+    "network",
+    "volume",
+    "muted",
+    "input"
+   ]
+  }
+ },
+ {
+  "driver": "tcp-nut",
+  "transport": "tcp-nut",
+  "auth": "account-password",
+  "auth_ref_pattern": "A read needs no login. A command logs in as the upsd user with instcmds rights that the route's `auth_env` label names: label UPS -> UPS_USER and UPS_PASSWORD, handed in, never held here.",
+  "discovery": "None: the upsd name is the route's `gateway_id`, the daemon's `host[:port]` its `auth_env` need.",
+  "calls": [
+   {
+    "body": "LIST VAR {gateway_id}",
+    "errors": {
+     "ERR": "upsd's own refusal line, e.g. UNKNOWN-UPS."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "VAR lines up to `END LIST VAR {gateway_id}` — ups.status, ups.alarm (absent while healthy), battery.charge and the rest; a reply with no terminator is TRUNCATED and refused.",
+    "verb": "read"
+   },
+   {
+    "body": "USERNAME {user}, PASSWORD {password}, INSTCMD {gateway_id} test.battery.start.quick",
+    "errors": {
+     "ERR ACCESS-DENIED": "the login has no instcmds right on this UPS.",
+     "ERR CMD-NOT-SUPPORTED": "the unit's driver does not offer the command."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "`OK` to each line (or `OK TRACKING <id>` to the INSTCMD); no state — the door reads back where the type verifies.",
+    "verb": "test_battery"
+   },
+   {
+    "body": "USERNAME {user}, PASSWORD {password}, INSTCMD {gateway_id} test.battery.stop",
+    "errors": {
+     "ERR ACCESS-DENIED": "the login has no instcmds right on this UPS.",
+     "ERR CMD-NOT-SUPPORTED": "the unit's driver does not offer the command."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "`OK` to each line (or `OK TRACKING <id>` to the INSTCMD); no state — the door reads back where the type verifies.",
+    "verb": "stop_test"
+   },
+   {
+    "body": "USERNAME {user}, PASSWORD {password}, INSTCMD {gateway_id} beeper.enable",
+    "errors": {
+     "ERR ACCESS-DENIED": "the login has no instcmds right on this UPS.",
+     "ERR CMD-NOT-SUPPORTED": "the unit's driver does not offer the command."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "`OK` to each line (or `OK TRACKING <id>` to the INSTCMD); no state — the door reads back where the type verifies.",
+    "verb": "beeper_enable"
+   },
+   {
+    "body": "USERNAME {user}, PASSWORD {password}, INSTCMD {gateway_id} beeper.disable",
+    "errors": {
+     "ERR ACCESS-DENIED": "the login has no instcmds right on this UPS.",
+     "ERR CMD-NOT-SUPPORTED": "the unit's driver does not offer the command."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "`OK` to each line (or `OK TRACKING <id>` to the INSTCMD); no state — the door reads back where the type verifies.",
+    "verb": "beeper_disable"
+   }
+  ],
+  "limits": null,
+  "probe_port": null,
+  "identity_note": "the model and serial are in the reply (device.model, device.serial); no identity call is built on this driver.",
+  "wire": "tcp-nut",
+  "members_transport": null,
+  "session": "per-exchange",
+  "carries": {
+   "ups": [
+    "status",
+    "charge_percent",
+    "alarm",
+    "beeper"
+   ]
+  }
+ },
+ {
+  "driver": "tcp-nut-runtime",
+  "transport": "tcp-nut",
+  "auth": "none",
+  "auth_ref_pattern": null,
+  "discovery": "None: the upsd name is the route's `gateway_id`, the daemon's `host[:port]` its `auth_env` need.",
+  "calls": [
+   {
+    "body": "LIST VAR {gateway_id}",
+    "errors": {
+     "ERR": "upsd's own refusal line, e.g. UNKNOWN-UPS."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "VAR lines up to `END LIST VAR {gateway_id}` — ups.status, ups.alarm (absent while healthy), battery.charge, battery.runtime (seconds, served as minutes) and the rest; a reply with no terminator is TRUNCATED and refused.",
+    "verb": "read"
+   }
+  ],
+  "limits": null,
+  "probe_port": null,
+  "identity_note": "the model and serial are in the reply (device.model, device.serial); no identity call is built on this driver.",
+  "wire": "tcp-nut",
+  "members_transport": null,
+  "session": "per-exchange",
+  "carries": {
+   "ups": [
+    "status",
+    "charge_percent",
+    "runtime_minutes",
+    "alarm"
+   ]
+  }
+ },
+ {
+  "driver": "telnet-wattbox",
+  "transport": "telnet-wattbox",
+  "auth": "account-password",
+  "auth_ref_pattern": "The route names the label its two needs carry (auth_env); the values are handed in, never held here.",
+  "discovery": "None: the box is a device with its own host, the route's address.",
+  "calls": [
+   {
+    "body": "?UPSStatus",
+    "errors": {
+     "no login prompt": "the box serves ONE telnet session at a time: a held session elsewhere is unanswered, busy — not a dark box."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "?UPSStatus=<charge %>,<load %>,<health>,<power lost>,<runtime min>,<alarm enabled>,<alarm muted> — SnapAV Integration Protocol v2.2; a reply short of seven fields is refused.",
+    "verb": "read"
+   }
+  ],
+  "limits": null,
+  "probe_port": null,
+  "identity_note": "no identity call is built on this driver.",
+  "wire": "telnet-wattbox",
+  "members_transport": null,
+  "session": "per-exchange",
+  "carries": {
+   "ups": [
+    "runtime_minutes",
+    "battery_health",
+    "mains_lost"
+   ]
+  }
+ },
+ {
+  "driver": "telnet-wattbox-outlets",
+  "transport": "telnet-wattbox",
+  "auth": "account-password",
+  "auth_ref_pattern": "The route names the label its two needs carry (auth_env); the values are handed in, never held here.",
+  "discovery": "None: the box is a device with its own host, the route's address.",
+  "calls": [
+   {
+    "body": "?OutletName, ?OutletStatus",
+    "errors": {
+     "no login prompt": "the box serves ONE telnet session at a time: a held session elsewhere is unanswered, busy — not a dark box."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "?OutletName={name},{name},… and ?OutletStatus=1,0,… — one entry per outlet, 1 on, 0 off (SnapAV WattBox Integration Protocol v1.7); two lists of different lengths are refused.",
+    "verb": "read"
+   },
+   {
+    "body": "?OutletStatus, then !OutletSet={outlet},ON",
+    "errors": {
+     "#Error": "the box refused the command.",
+     "outlet": "an outlet the box's ?OutletStatus does not list is refused before the command is sent; outlet 0 (every outlet) is never sent."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "OK; no state — the door's read-back is the next ?OutletStatus.",
+    "verb": "outlet_on"
+   },
+   {
+    "body": "?OutletStatus, then !OutletSet={outlet},OFF",
+    "errors": {
+     "#Error": "the box refused the command.",
+     "outlet": "an outlet the box's ?OutletStatus does not list is refused before the command is sent; outlet 0 (every outlet) is never sent."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "OK; no state — the door's read-back is the next ?OutletStatus.",
+    "verb": "outlet_off"
+   },
+   {
+    "body": "?OutletStatus, then !OutletSet={outlet},RESET",
+    "errors": {
+     "#Error": "the box refused the command.",
+     "outlet": "an outlet the box's ?OutletStatus does not list is refused before the command is sent; outlet 0 (every outlet) is never sent."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "OK; no state — the door's read-back is the next ?OutletStatus.",
+    "verb": "outlet_reset"
+   }
+  ],
+  "limits": null,
+  "probe_port": null,
+  "identity_note": "no identity call is built on this driver.",
+  "wire": "telnet-wattbox",
+  "members_transport": null,
+  "session": "per-exchange",
+  "carries": {
+   "power-controller": [
+    "outlets"
+   ]
+  }
+ },
+ {
+  "driver": "tesla",
+  "transport": "http-tesla",
+  "auth": "none",
+  "auth_ref_pattern": null,
+  "discovery": "GET /api/1/vitals, /api/1/lifetime and /api/1/version on the unit itself. There is no device list — a Wall Connector is one device and it is the address.",
+  "calls": [
+   {
+    "body": null,
+    "errors": {
+     "unreachable": "a network or a lease problem, never a credential problem — there is no credential.",
+     "vehicle_connected vs contactor_closed": "TWO FIELDS THAT LOOK LIKE ONE. Connected means a car is plugged in; contactor_closed means current is flowing. A car can sit connected for days without charging. Reporting either alone as 'charging' is wrong half the time."
+    },
+    "method": "GET",
+    "path": "/api/1/vitals",
+    "query": null,
+    "response": "forty engineering values. The driver returns the handful a person would ask about and drops per-phase currents, thermopile microvolts and relay coil voltages — a register that returns everything is a register nobody reads.",
+    "verb": "read"
+   },
+   {
+    "method": "GET",
+    "path": "/api/1/version",
+    "verb": "identity"
+   }
+  ],
+  "limits": null,
+  "probe_port": 80,
+  "identity_note": "the Wall Connector serves its part number and its serial as open JSON on GET /api/1/version, which this driver reads. Both are measurements.",
+  "wire": "http-tesla",
+  "members_transport": null,
+  "session": "per-exchange",
+  "carries": {
+   "ev-charger": [
+    "vehicle_connected",
+    "charging",
+    "state",
+    "vehicle_current_a",
+    "grid_v",
+    "grid_hz",
+    "session_energy_wh",
+    "session_s",
+    "handle_temp_c",
+    "alerts",
+    "uptime_s",
+    "lifetime_energy_wh",
+    "model",
+    "serial"
+   ]
+  }
+ },
+ {
+  "driver": "thinq",
+  "transport": "https-thinq",
+  "auth": "personal-access-token",
+  "auth_ref_pattern": "a ThinQ personal access token",
+  "discovery": "None: the register names each machine and its route carries the machine's own path, /devices/<id>; GET /devices lists the account's.",
+  "calls": [
+   {
+    "body": null,
+    "errors": {
+     "1222": "the machine is not connected to LG's cloud.",
+     "401": "the personal access token was refused (empty body)."
+    },
+    "method": "GET",
+    "path": "/devices/{id}/state",
+    "query": null,
+    "response": "runState, remoteControlEnable, timer; a washer's is a list, one object per location",
+    "verb": "read"
+   },
+   {
+    "body": {
+     "location": {
+      "locationName": "MAIN"
+     },
+     "operation": {
+      "washerOperationMode|dryerOperationMode": "START"
+     }
+    },
+    "errors": {
+     "2301": "remote start is off at the machine.",
+     "2302": "the machine's state does not take the command.",
+     "2304": "the machine is powered off."
+    },
+    "method": "POST",
+    "path": "/devices/{id}/control",
+    "query": null,
+    "response": "the driver reads /devices/{id}/profile first and sends only an operation value it offers; header x-conditional-control: true",
+    "verb": "start"
+   },
+   {
+    "body": {
+     "location": {
+      "locationName": "MAIN"
+     },
+     "operation": {
+      "washerOperationMode|dryerOperationMode": "STOP"
+     }
+    },
+    "errors": {
+     "2301": "remote start is off at the machine.",
+     "2302": "the machine's state does not take the command.",
+     "2304": "the machine is powered off."
+    },
+    "method": "POST",
+    "path": "/devices/{id}/control",
+    "query": null,
+    "response": "the driver reads /devices/{id}/profile first and sends only an operation value it offers; header x-conditional-control: true",
+    "verb": "stop"
+   }
+  ],
+  "limits": null,
+  "probe_port": 443,
+  "identity_note": "GET /devices serves the platform's model code (TLXU7LBQ, BDV_TX_7009), which is not the plate's (WT8600CW, DLGX8601WE).",
+  "wire": "https-thinq",
+  "members_transport": null,
+  "session": "per-exchange",
+  "carries": {
+   "laundry": [
+    "run_state",
+    "remote_control",
+    "remaining_minutes",
+    "total_minutes"
+   ]
+  }
+ },
+ {
+  "driver": "tuya",
+  "transport": "tcp-tuya",
+  "auth": "local-key-per-device",
+  "auth_ref_pattern": "the device's local key",
+  "discovery": "None. Tuya devices broadcast an encrypted announcement, but a device this driver found could not be named or unlocked without its own local key, so the register is the naming authority and this speaks only to an address it is handed.",
+  "calls": [
+   {
+    "body": {
+     "cmd": "DP_QUERY (0x0a)"
+    },
+    "errors": {
+     "empty payload": "on a QUERY this is a wrong local key, which the protocol cannot report as an error.",
+     "return code 1": "the device refused — measured by presenting a wrong key."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "{dps:{...}} — every data point by number. DP 1 is power on this device.",
+    "verb": "read"
+   },
+   {
+    "body": {
+     "cmd": "CONTROL (0x07)",
+     "dps": {
+      "1": "{on}"
+     }
+    },
+    "errors": {
+     "connection refused": "Tuya firmware accepts ONE local connection at a time, so the phone app on the same LAN looks exactly like a device that is off."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "an ACK with a return code and NO STATE, which is why the door reads back rather than believing it.",
+    "verb": "set_on"
+   },
+   {
+    "body": {
+     "cmd": "CONTROL (0x07)",
+     "dps": {
+      "14": "{fahrenheit}"
+     }
+    },
+    "errors": {
+     "out of range": "67..86 F by the device's Tuya specification (temp_set_f); the driver refuses anything else before the wire."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "an ACK with a return code and NO STATE; the door reads setpoint_f back.",
+    "verb": "set_temperature"
+   },
+   {
+    "body": {
+     "cmd": "CONTROL (0x07)",
+     "dps": {
+      "107": "{on}",
+      "108": "{on}"
+     }
+    },
+    "errors": {},
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "an ACK with a return code and NO STATE; the door reads secondary_heat back.",
+    "verb": "set_heater"
+   }
+  ],
+  "limits": null,
+  "probe_port": null,
+  "identity_note": "the Tuya cloud carries a product id per device; no identity call is built on this driver.",
+  "wire": "tcp-tuya",
+  "members_transport": null,
+  "session": "per-exchange",
+  "carries": {
+   "fireplace": [
+    "on",
+    "setpoint_f",
+    "secondary_heat",
+    "dps"
+   ],
+   "plug": [
+    "on",
+    "dps"
+   ]
+  }
+ }
+]

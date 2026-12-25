@@ -1,0 +1,14 @@
+{
+ "reaches": [
+  {"key": "lan:cottage:hue", "kind": "lan", "locality": "cottage", "min_period_seconds": 2, "min_period_source": "kind to the bridge"},
+  {"key": "lan:cottage:powerview", "kind": "lan", "locality": "cottage", "min_period_seconds": 5, "min_period_source": "kind to the gateway"},
+  {"key": "lan:cottage:speakers", "kind": "lan", "locality": "cottage", "min_period_seconds": 5, "min_period_source": "kind to the player"},
+  {"key": "lan:cottage:charger", "kind": "lan", "locality": "cottage", "min_period_seconds": 5, "min_period_source": "kind to the charger"}
+ ],
+ "devices": [
+  {"key": "cottage:player", "name": "Kitchen player", "house": "COTTAGE", "room": "Kitchen", "type": "audio", "controllable": true,
+   "routes": [{"kind": "direct", "driver": "bluos", "reach": "lan:cottage:speakers", "address": "127.0.0.1", "preferred": true}]},
+  {"key": "cottage:charger", "name": "Car charger", "house": "COTTAGE", "room": "Garage", "type": "ev-charger", "controllable": false,
+   "routes": [{"kind": "direct", "driver": "tesla", "reach": "lan:cottage:charger", "address": "127.0.0.1:18093", "preferred": true}]}
+ ]
+}

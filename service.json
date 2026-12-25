@@ -1,0 +1,393 @@
+{
+ "name": "rakhwala",
+ "identity": {
+  "entrypoints": [
+   {
+    "name": "presence",
+    "type": "worker",
+    "command": "python3 rakhwala.py presence --watch",
+    "check_command": "rakhwala.py presence --check"
+   },
+   {
+    "name": "proof",
+    "type": "job",
+    "command": "python3 rakhwala.py proof",
+    "check_command": "rakhwala.py proof"
+   },
+   {
+    "name": "solar-day",
+    "type": "job",
+    "command": "python3 rakhwala.py solar-day",
+    "check_command": "rakhwala.py solar-day --check"
+   },
+   {
+    "name": "api",
+    "type": "service",
+    "command": "python3 rakhwala.py api",
+    "check_command": "rakhwala.py api --check"
+   },
+   {
+    "name": "sweep",
+    "type": "job",
+    "command": "python3 rakhwala.py sweep",
+    "check_command": "rakhwala.py sweep --check"
+   },
+   {
+    "name": "identity",
+    "type": "job",
+    "command": "python3 rakhwala.py identity --write",
+    "check_command": "rakhwala.py identity --check"
+   },
+   {
+    "name": "ups",
+    "type": "job",
+    "command": "python3 rakhwala.py ups",
+    "check_command": "rakhwala.py ups --check"
+   },
+   {
+    "name": "timed",
+    "type": "job",
+    "command": "python3 rakhwala.py timed",
+    "check_command": "rakhwala.py timed --check"
+   },
+   {
+    "name": "shades",
+    "type": "job",
+    "command": "python3 rakhwala.py shades --no-jog",
+    "check_command": "rakhwala.py shades --check"
+   },
+   {
+    "name": "arrive",
+    "type": "service",
+    "command": "python3 rakhwala.py arrive --serve",
+    "check_command": "rakhwala.py arrive --check"
+   },
+   {
+    "name": "register",
+    "type": "job",
+    "command": "python3 rakhwala.py register --publish",
+    "check_command": "rakhwala.py register --check"
+   },
+   {
+    "name": "command-check",
+    "type": "job",
+    "command": "python3 rakhwala.py command-check --report",
+    "check_command": "rakhwala.py command-check --report"
+   }
+  ]
+ },
+ "requires": [
+  {
+   "key": "KHAJANA_URL",
+   "kind": "config",
+   "required_by": [
+    "api",
+    "presence",
+    "arrive",
+    "ups",
+    "shades",
+    "command-check",
+    "timed",
+    "solar-day",
+    "register",
+    "identity",
+    "sweep",
+    "proof"
+   ],
+   "description": "Where khajana answers, which keeps every row rakhwala has."
+  },
+  {
+   "key": "KHAJANA_ENVIRONMENT",
+   "kind": "config",
+   "required_by": [
+    "api",
+    "presence",
+    "arrive",
+    "ups",
+    "shades",
+    "command-check",
+    "timed",
+    "solar-day",
+    "register",
+    "identity",
+    "sweep",
+    "proof"
+   ],
+   "description": "The world that khajana belongs to: production, staging or development. A server refuses a store of another world.",
+   "required": false
+  },
+  {
+   "key": "KHAJANA_KEY_API",
+   "kind": "secret",
+   "required_by": [
+    "api"
+   ],
+   "description": "The API's key at khajana: it saves the command ledger and the readings, and gets the register."
+  },
+  {
+   "key": "KHAJANA_KEY_LOGIC",
+   "kind": "secret",
+   "required_by": [
+    "presence",
+    "arrive",
+    "ups",
+    "shades",
+    "command-check",
+    "timed"
+   ],
+   "description": "The rules' key at khajana: decisions."
+  },
+  {
+   "key": "KHAJANA_KEY_JOBS",
+   "kind": "secret",
+   "required_by": [
+    "solar-day",
+    "register",
+    "identity",
+    "sweep",
+    "proof"
+   ],
+   "description": "The jobs' key at khajana: the register, scans, solar days."
+  },
+  {
+   "key": "KHAJANA_AGE_OK_SECONDS",
+   "kind": "config",
+   "required_by": [
+    "api"
+   ],
+   "description": "How old an answer of khajana's copy may be, while its database is away.",
+   "required": false
+  },
+  {
+   "key": "RAKHWALA_ENVIRONMENT",
+   "kind": "config",
+   "required_by": [
+    "api",
+    "presence",
+    "arrive",
+    "ups",
+    "shades",
+    "command-check",
+    "timed",
+    "solar-day",
+    "register",
+    "identity",
+    "sweep",
+    "proof"
+   ],
+   "description": "Which world this server is: production, staging or development. Only production commands from the rules."
+  },
+  {
+   "key": "RAKHWALA_OWNS_REACHES",
+   "kind": "config",
+   "required_by": [
+    "api"
+   ],
+   "description": "A JSON list of the reaches this server speaks to. One server for each reach, never two."
+  },
+  {
+   "key": "RAKHWALA_REACH_DIRECTORY",
+   "kind": "config",
+   "required_by": [
+    "api"
+   ],
+   "description": "A JSON object, reach to the address of the server that owns it: {} where there is one server."
+  },
+  {
+   "key": "RAKHWALA_FRONT_URL",
+   "kind": "service",
+   "required_by": [
+    "register",
+    "identity",
+    "api"
+   ],
+   "description": "The address where the register job reads this home's composed devices."
+  },
+  {
+   "key": "RAKHWALA_API_BIND",
+   "kind": "config",
+   "required_by": [
+    "api",
+    "presence",
+    "arrive",
+    "ups",
+    "shades",
+    "command-check",
+    "timed"
+   ],
+   "description": "host:port of the anonymous listener, on the loopback. It reads; it commands nothing."
+  },
+  {
+   "key": "RAKHWALA_API_SOCKET",
+   "kind": "config",
+   "required_by": [
+    "api",
+    "presence",
+    "arrive",
+    "ups",
+    "shades",
+    "command-check",
+    "timed"
+   ],
+   "description": "The path of the socket where the rules' commands are taken, by the caller's user."
+  },
+  {
+   "key": "RAKHWALA_SOCKET_GROUP",
+   "kind": "config",
+   "required_by": [
+    "api"
+   ],
+   "description": "The group that holds the API's user and the rules' user."
+  },
+  {
+   "key": "RAKHWALA_LOGIC_USER",
+   "kind": "config",
+   "required_by": [
+    "api"
+   ],
+   "description": "The rules' user. It must not be the API's own.",
+   "required": false
+  },
+  {
+   "key": "RAKHWALA_ENTRY_BIND",
+   "kind": "config",
+   "required_by": [
+    "api"
+   ],
+   "description": "host:port of the listener behind your proxy, with TLS on both sides."
+  },
+  {
+   "key": "RAKHWALA_ENTRY_IDENTITY",
+   "kind": "config",
+   "required_by": [
+    "api"
+   ],
+   "description": "The name in your proxy's client certificate."
+  },
+  {
+   "key": "RAKHWALA_ENTRY_CA",
+   "kind": "mount",
+   "required_by": [
+    "api"
+   ],
+   "description": "The file of the authority that signed it, and only that one."
+  },
+  {
+   "key": "ESTATE_IDENTITY_DIR",
+   "kind": "mount",
+   "required_by": [
+    "api"
+   ],
+   "description": "The folder of this program's own cert.pem and key.pem."
+  },
+  {
+   "key": "RAKHWALA_OIDC_ISSUER",
+   "kind": "config",
+   "required_by": [
+    "api"
+   ],
+   "description": "Whose tokens admit a person's command: any OpenID Connect issuer. Not set, no person is admitted.",
+   "required": false
+  },
+  {
+   "key": "RAKHWALA_SIGN_IN_KEYS_SECONDS",
+   "kind": "config",
+   "required_by": [
+    "api"
+   ],
+   "description": "How long the issuer's public keys are used without asking again.",
+   "required": false
+  },
+  {
+   "key": "HISTORY_QUEUE_CYCLES",
+   "kind": "config",
+   "required_by": [
+    "api"
+   ],
+   "description": "How many rounds of readings are kept in memory while the store is away.",
+   "required": false
+  },
+  {
+   "key": "RAKHWALA_VERDICT_DIR",
+   "kind": "config",
+   "required_by": [
+    "presence",
+    "arrive",
+    "ups",
+    "shades",
+    "command-check",
+    "timed",
+    "sweep"
+   ],
+   "description": "A folder where each rule writes when it last ran."
+  },
+  {
+   "key": "RULE_LATE_SECONDS",
+   "kind": "config",
+   "required_by": [
+    "presence",
+    "arrive",
+    "ups",
+    "shades",
+    "command-check",
+    "timed"
+   ],
+   "description": "How late a rule's run may end before it is told."
+  },
+  {
+   "key": "ALERTS_API_URL",
+   "kind": "config",
+   "required_by": [
+    "presence",
+    "arrive",
+    "ups",
+    "shades",
+    "command-check",
+    "timed"
+   ],
+   "description": "An Alertmanager. Not set, the rules run and nobody is told.",
+   "required": false
+  },
+  {
+   "key": "ALERT_IDENTITY_DIR",
+   "kind": "mount",
+   "required_by": [
+    "presence",
+    "arrive",
+    "ups",
+    "shades",
+    "command-check",
+    "timed"
+   ],
+   "description": "The folder of the client certificate for it.",
+   "required": false
+  },
+  {
+   "key": "RAKHWALA_REQUIRED_SET",
+   "kind": "config",
+   "required_by": [
+    "api"
+   ],
+   "description": "A file that says which of these are required here.",
+   "required": false
+  },
+  {
+   "key": "RAKHWALA_API_URL",
+   "kind": "service",
+   "required_by": [
+    "api"
+   ],
+   "description": "The API's own address, which its check asks.",
+   "required": false
+  },
+  {
+   "key": "HUE_KEY",
+   "kind": "secret",
+   "required_by": [
+    "api"
+   ],
+   "description": "The Hue bridge's key.",
+   "reach": "lan:cottage:hue"
+  }
+ ]
+}

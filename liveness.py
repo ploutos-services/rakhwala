@@ -1,0 +1,53 @@
+"""liveness.py — the declared health route on rakhwala's public doors.
+
+The manifest declares ONE health route, `GET /actuator/health`, and it
+is called on EVERY public name the application answers — the api and the arrival
+endpoint (arrive). A declared route must answer
+wherever it is called, so every door serves it: the same shape as the api's
+(`status`, `broken`, `running_commit`), always 200, `status` DEGRADED naming each prerequisite
+by name whose absence makes the door refuse everything. It is open, carries no estate data and
+no value, and is never announced.
+"""
+import json
+import pathlib
+
+PATH = "/actuator/health"
+
+HERE = pathlib.Path(__file__).resolve().parent
+
+
+def _commit(root=HERE):
+    """HEAD's commit READ FROM THE FILES, never by running git: these doors run as their own
+    users (a uid per role), not the checkout's owner, and git refuses a
+    repository another user owns, which would serve `running_commit: null`."""
+    try:
+        git = root / ".git"
+        head = (git / "HEAD").read_text().strip()
+        if not head.startswith("ref: "):
+            return head or None
+        ref = head[5:]
+        loose = git / ref
+        if loose.exists():
+            return loose.read_text().strip() or None
+        for line in (git / "packed-refs").read_text().splitlines():
+            if line.endswith(" " + ref):
+                return line.split(" ", 1)[0]
+        return None
+    except OSError:
+        return None
+
+
+# Captured ONCE, at import, for the same reason as api/actuator.py's: the carrier advances the
+# checkout before the restart, so only the value read at load says what is running.
+RUNNING_COMMIT = _commit()
+
+
+def is_health(path):
+    """True for the health route, with or without a query string."""
+    return path.split("?", 1)[0] == PATH
+
+
+def body(broken):
+    """The JSON bytes the route answers with 200; `broken` names each missing prerequisite."""
+    return json.dumps({"status": "DEGRADED" if broken else "UP", "broken": list(broken),
+                       "running_commit": RUNNING_COMMIT}).encode()

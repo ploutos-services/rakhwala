@@ -1,0 +1,10 @@
+rakhwala
+Copyright 2026 Ploutos Services LLC
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+It runs on, and does not include, these third-party works, each under its own license, installed by api/requirements.txt:
+fastapi, jsonschema, pyalarmdotcomajax (MIT), uvicorn, lxml (BSD-3-Clause), requests, aiohttp, tzdata, opentelemetry-sdk (Apache-2.0) and
+cryptography (Apache-2.0 or BSD-3-Clause). It keeps its rows in khajana (Apache-2.0). The demo's container uses the image python.
+
+The names of vendors and products are their owners', and are used only to say what rakhwala speaks to. No vendor made or endorses it.

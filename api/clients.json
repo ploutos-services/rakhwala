@@ -1,0 +1,107 @@
+{
+ "$comment": "Every function in rakhwala.py, api/ and logic/ that imports a network client library and is neither a wire (api/wire*.py) nor a driver, each with why it may. A test compares this list with the code: a function that is not here, and an entry that no longer has one, both fail.",
+ "clients": [
+  {
+   "module": "api/actuator.py",
+   "function": "_probe_store",
+   "class": "non-driver client",
+   "why": "the doors hold's probe of khajana's health — the store, not a device"
+  },
+  {
+   "module": "api/catalog.py",
+   "function": "<module>",
+   "class": "non-driver client",
+   "why": "name resolution for the inventory's addresses — no device exchange"
+  },
+  {
+   "module": "api/front.py",
+   "function": "<module>",
+   "class": "non-driver client",
+   "why": "the front's door, read by a no-reach instance — another instance, not a device"
+  },
+  {
+   "module": "api/keep.py",
+   "function": "<module>",
+   "class": "non-driver client",
+   "why": "the one module that asks khajana, where every row is kept"
+  },
+  {
+   "module": "api/listeners.py",
+   "function": "<module>",
+   "class": "non-driver client",
+   "why": "the identity socket the api serves on, and its peer's uid read — a listener, never a device"
+  },
+  {
+   "module": "api/otp_mailbox.py",
+   "function": "_gmail_get",
+   "class": "non-driver client",
+   "why": "the OTP mailbox the owner's mint reads"
+  },
+  {
+   "module": "api/otp_mailbox.py",
+   "function": "_gmail_token",
+   "class": "non-driver client",
+   "why": "the OTP mailbox the owner's mint reads — mail, never a device answer"
+  },
+  {
+   "module": "api/owner.py",
+   "function": "mint_inputs",
+   "class": "non-driver client",
+   "why": "the host's own name, read by the owner and handed to the mint"
+  },
+  {
+   "module": "api/person.py",
+   "function": "<module>",
+   "class": "non-driver client",
+   "why": "the door realm's discovery document and keys, read to verify a person's token at /v1/act — no device exchange"
+  },
+  {
+   "module": "api/serve.py",
+   "function": "<module>",
+   "class": "non-driver client",
+   "why": "the anonymous loopback listener the api serves on — a listener, never a device"
+  },
+  {
+   "module": "logic/alert.py",
+   "function": "<module>",
+   "class": "non-driver client",
+   "why": "the alert POSTed to Alertmanager — a rule's one outbound call beside the door"
+  },
+  {
+   "module": "logic/door.py",
+   "function": "<module>",
+   "class": "non-driver client",
+   "why": "the logic's door client: its reads at its instance's loopback listener and its acts at the identity socket"
+  },
+  {
+   "module": "rakhwala.py",
+   "function": "_store_phase_probe",
+   "class": "non-driver client",
+   "why": "the storage handshake's timing probe"
+  },
+  {
+   "module": "rakhwala.py",
+   "function": "cmd_api",
+   "class": "non-driver client",
+   "why": "`api --check`'s probes of the ground and its own doors"
+  },
+  {
+   "module": "rakhwala.py",
+   "function": "cmd_register",
+   "class": "non-driver client",
+   "why": "`register --check`'s name resolution of the routes' addresses"
+  },
+  {
+   "module": "rakhwala.py",
+   "function": "cmd_sweep",
+   "class": "non-driver client",
+   "why": "the sweep's routers — the inventory"
+  },
+  {
+   "module": "rakhwala.py",
+   "function": "fetch_leases",
+   "class": "non-driver client",
+   "why": "the sweep's routers' lease tables"
+  }
+ ]
+}

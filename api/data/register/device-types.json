@@ -1,0 +1,4301 @@
+[
+ {
+  "type": "alarm-partition",
+  "headline": "state",
+  "label": "Alarm partition",
+  "state": [
+   {
+    "datatype": "string",
+    "field": "state",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": "DISARMED|ARMED_STAY|ARMED_AWAY|ARMED_NIGHT|UNKNOWN",
+    "semantics": "what the panel says the house is doing. DISARMED alone admits a physical-access act; ARMED_STAY and ARMED_NIGHT are armed. Never null.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   }
+  ],
+  "actions": [
+   {
+    "duration_seconds": 5,
+    "effect": "The house arms STAY: perimeter armed, interior motion off. An alarm it raises can dispatch the monitoring centre.",
+    "params": [
+     {
+      "datatype": "boolean",
+      "default": false,
+      "meaning": "arm with any open sensor bypassed. REFUSED when the panel does not offer it for this arm type, never silently left out",
+      "name": "force_bypass",
+      "range": "true|false",
+      "required": false,
+      "unit": null
+     },
+     {
+      "datatype": "boolean",
+      "default": false,
+      "meaning": "arm with no entry delay: an opened entry door alarms at once. REFUSED when the panel does not offer it",
+      "name": "no_entry_delay",
+      "range": "true|false",
+      "required": false,
+      "unit": null
+     },
+     {
+      "datatype": "boolean",
+      "default": false,
+      "meaning": "arm without the keypad's beeps. REFUSED when the panel does not offer it",
+      "name": "silent_arming",
+      "range": "true|false",
+      "required": false,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "arm_stay",
+    "verify": {
+     "expect": "ARMED_STAY",
+     "field": "state"
+    }
+   },
+   {
+    "duration_seconds": 5,
+    "effect": "The house arms AWAY: every sensor armed, after the panel's exit delay. An alarm it raises can dispatch the monitoring centre.",
+    "params": [
+     {
+      "datatype": "boolean",
+      "default": false,
+      "meaning": "arm with any open sensor bypassed. REFUSED when the panel does not offer it for this arm type, never silently left out",
+      "name": "force_bypass",
+      "range": "true|false",
+      "required": false,
+      "unit": null
+     },
+     {
+      "datatype": "boolean",
+      "default": false,
+      "meaning": "arm with no entry delay: an opened entry door alarms at once. REFUSED when the panel does not offer it",
+      "name": "no_entry_delay",
+      "range": "true|false",
+      "required": false,
+      "unit": null
+     },
+     {
+      "datatype": "boolean",
+      "default": false,
+      "meaning": "arm without the keypad's beeps. REFUSED when the panel does not offer it",
+      "name": "silent_arming",
+      "range": "true|false",
+      "required": false,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "arm_away",
+    "verify": {
+     "expect": "ARMED_AWAY",
+     "field": "state"
+    }
+   },
+   {
+    "duration_seconds": 5,
+    "effect": "The house arms NIGHT. REFUSED on a panel that offers no night arming: the library would arm STAY in its place. An alarm it raises can dispatch the monitoring centre.",
+    "params": [
+     {
+      "datatype": "boolean",
+      "default": false,
+      "meaning": "arm with any open sensor bypassed. REFUSED when the panel does not offer it for this arm type, never silently left out",
+      "name": "force_bypass",
+      "range": "true|false",
+      "required": false,
+      "unit": null
+     },
+     {
+      "datatype": "boolean",
+      "default": false,
+      "meaning": "arm with no entry delay: an opened entry door alarms at once. REFUSED when the panel does not offer it",
+      "name": "no_entry_delay",
+      "range": "true|false",
+      "required": false,
+      "unit": null
+     },
+     {
+      "datatype": "boolean",
+      "default": false,
+      "meaning": "arm without the keypad's beeps. REFUSED when the panel does not offer it",
+      "name": "silent_arming",
+      "range": "true|false",
+      "required": false,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "arm_night",
+    "verify": {
+     "expect": "ARMED_NIGHT",
+     "field": "state"
+    }
+   },
+   {
+    "duration_seconds": 5,
+    "effect": "The house disarms: no sensor raises an alarm.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "disarm",
+    "verify": {
+     "expect": "DISARMED",
+     "field": "state"
+    }
+   }
+  ],
+  "$comment": "An alarm panel's one partition: the device a garage door's `requires` resolves to. Read by the call that refuses — none or two partitions is unknown-precondition for every caller. Armed and disarmed by four verbs on the reach's held session. Reversible in the mechanical sense, as the garage door is: the opposite verb exists. Not harmless: an armed house can dispatch police. The read after the command is the held controller's, so a panel still in its exit delay may read the old state."
+ },
+ {
+  "type": "appliance",
+  "headline": null,
+  "label": "Appliance",
+  "state": [],
+  "actions": [],
+  "$comment": "A machine that reports nothing over the network. One that does has a type of its own."
+ },
+ {
+  "type": "audio",
+  "headline": "playing",
+  "label": "Audio",
+  "state": [
+   {
+    "datatype": "boolean",
+    "field": "playing",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "true|false",
+    "semantics": "DERIVED: the player is streaming AND a track is present. This is the field a person means by 'is it playing' — `state` alone says stream for a silent HDMI input. Never null.",
+    "staleness": "served held, read from the player by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "state",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "play|stream|pause|stop|connecting",
+    "semantics": "the player's own word, kept raw so a reader can disagree with `playing`. Never null.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "float",
+    "field": "volume",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "0..1",
+    "semantics": "1 = full. The wire carries 0..100 and the driver converts, the same trade as hue's 1..254 brightness. Never null.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "boolean",
+    "field": "muted",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "true|false",
+    "semantics": "mute is independent of volume — a muted player keeps its level. Never null.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "source",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": true,
+    "range": null,
+    "semantics": "the BluOS service in use, e.g. Capture for a physical input. Null: an idle player — no service is playing. Nullable.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "now_playing",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": true,
+    "range": null,
+    "semantics": "artist and album where the source provides them, else null. Null: an idle player — nothing is playing. Nullable.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "input",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": true,
+    "range": null,
+    "semantics": "title1 — the physical input or the track title depending on the source. Null: an idle player — nothing is playing. Nullable.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "integer",
+    "field": "position_s",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "how far into the track. Never null.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": "seconds"
+   },
+   {
+    "datatype": "integer",
+    "field": "length_s",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": true,
+    "range": null,
+    "semantics": "track length, or null for a live input. Null: an idle player, or a stream with no length. Nullable.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": "seconds"
+   },
+   {
+    "datatype": "string",
+    "field": "model",
+    "freshness": "meta",
+    "max_age_seconds": null,
+    "nullable": false,
+    "range": null,
+    "semantics": "the player's model as it names itself. an identifier read once from the device's own identity call and held Never null.",
+    "staleness": "meta",
+    "unit": null
+   }
+  ],
+  "actions": [
+   {
+    "duration_seconds": 2,
+    "effect": "The player's volume moves to the given level.",
+    "params": [
+     {
+      "datatype": "float",
+      "meaning": "1 = full. REFUSED out of range rather than clamped — a caller asking for 1.5 has a bug and clamping hides it",
+      "name": "volume",
+      "range": "0..1",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_volume",
+    "verify": {
+     "expect_from_param": "volume",
+     "field": "volume"
+    }
+   },
+   {
+    "$comment": "Measured on a player: each command read back 4 s later had settled; a shorter settle is not measured.",
+    "duration_seconds": 4,
+    "effect": "The player plays what is loaded. A player with nothing loaded answers and stays stopped (measured), and the read-back says so.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "play",
+    "verify": {
+     "expect": true,
+     "field": "playing"
+    }
+   },
+   {
+    "$comment": "Measured on a player: each command read back 4 s later had settled; a shorter settle is not measured.",
+    "duration_seconds": 4,
+    "effect": "The player pauses where it is.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "pause",
+    "verify": {
+     "expect": "pause",
+     "field": "state"
+    }
+   },
+   {
+    "$comment": "Measured on a player: each command read back 4 s later had settled; a shorter settle is not measured.",
+    "duration_seconds": 4,
+    "effect": "The player stops.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "stop",
+    "verify": {
+     "expect": "stop",
+     "field": "state"
+    }
+   },
+   {
+    "duration_seconds": 0,
+    "effect": "The player moves to the next track. A radio stream answers and stays on its station (measured). Nothing is verified: what plays next is the source's choice.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": false,
+    "verb": "skip",
+    "verify": null
+   },
+   {
+    "duration_seconds": 0,
+    "effect": "The player goes to the start of the track or the previous one. A radio stream declines it ('back disabled', measured), refused device-declined. Nothing is verified.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": false,
+    "verb": "back",
+    "verify": null
+   },
+   {
+    "$comment": "Measured on a player: each command read back 4 s later had settled; a shorter settle is not measured.",
+    "duration_seconds": 4,
+    "effect": "The player is muted or unmuted. Its level is kept: a muted player keeps its volume.",
+    "params": [
+     {
+      "datatype": "boolean",
+      "meaning": "true mutes, false unmutes. Anything else is refused, never read as truthy",
+      "name": "muted",
+      "range": "true|false",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_mute",
+    "verify": {
+     "expect_from_param": "muted",
+     "field": "muted"
+    }
+   },
+   {
+    "duration_seconds": 0,
+    "effect": "The player loads and plays its own preset. Nothing is verified: no field of the read names a preset.",
+    "params": [
+     {
+      "datatype": "integer",
+      "meaning": "the player's own preset number, from 1. A number the player has no preset for is refused device-declined by the player's 404",
+      "name": "id",
+      "range": null,
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": false,
+    "verb": "preset",
+    "verify": null
+   }
+  ],
+  "$comment": "Bluesound Node players, read live over local HTTP on port 11000 with no credential. THE `audio` TYPE IS BROADER THAN THIS DRIVER: a television, an Echo, a Chromecast or a Roku may be classified the same, and only a row with a bluos route is driven here; the others say why they have none, because an unbuilt route and an impossible one must not look the same. THE FIELD THAT LIES BY OMISSION is `state`: a Node on an HDMI input with silence still reports `stream`, so `playing` is DERIVED from state and the presence of a track, and the raw state is kept beside it. Volume is 0..1 here and 0..100 on the wire."
+ },
+ {
+  "type": "camera",
+  "headline": null,
+  "label": "Camera",
+  "state": [],
+  "actions": [],
+  "$comment": "Read-only by nature."
+ },
+ {
+  "type": "coffee-machine",
+  "headline": "status",
+  "label": "Coffee machine",
+  "state": [
+   {
+    "datatype": "boolean",
+    "field": "on",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": "true|false",
+    "semantics": "true = the machine is awake. DERIVED from status, because the appliance reports no separate power field: status_raw 1 is off and every other value is some flavour of on. Stated rather than hidden, since this is the field a caller writes against. Never null.",
+    "staleness": "the cloud's last push from the appliance. Miele is cloud_push, so this follows the machine within seconds while it is on the network; an appliance that has lost wifi keeps reporting its last state and says so nowhere",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "status",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": "off|on|programmed|waiting to start|running|paused|end|failure|abort|idle|rinse hold|service|locked|…",
+    "semantics": "Miele's own status vocabulary, mapped from status_raw by the driver. The LOCALISED string the vendor sends beside it follows the account's language and is presentation, not fact — so the raw number is what this is derived from. Never null.",
+    "staleness": "same as on",
+    "unit": null
+   },
+   {
+    "datatype": "integer",
+    "field": "status_raw",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": "1..146",
+    "semantics": "the vendor's own code, carried so a status this map does not know is readable rather than lost. Never null.",
+    "staleness": "same as on",
+    "unit": null
+   },
+   {
+    "datatype": "boolean",
+    "field": "light",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": "true|false",
+    "semantics": "true = the appliance light is enabled. The WIRE speaks 1 for enable and 2 for disable — not a boolean, and not zero-based — so a raw 2 read as truthy would report a disabled light as on. null means the appliance is not reporting a light at all. Null: the cloud reports no light state for the machine (absent, or 0). Nullable.",
+    "staleness": "same as on",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "program",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": null,
+    "semantics": "the running programme's localised name. Null: nothing is running — the machine is idle or off. Nullable.",
+    "staleness": "same as on",
+    "unit": null
+   },
+   {
+    "datatype": "json",
+    "field": "signals",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": null,
+    "semantics": "door / info / failure, as the appliance reports them. Carried because a machine that has STOPPED for a reason says so here and nowhere else — a caller reading only `on` sees a machine that looks awake A JSON object (datatype json). Never null.",
+    "staleness": "same as on",
+    "unit": null
+   }
+  ],
+  "actions": [
+   {
+    "$comment": "No verify: a brew ends within a minute, and `program` names it only while it runs. The range is the appliance's own list, read by the driver at the write.",
+    "duration_seconds": 5,
+    "effect": "The coffee machine starts the programme at once: it brews.",
+    "params": [
+     {
+      "datatype": "integer",
+      "meaning": "the programId of a programme the appliance lists right now (GET /v1/devices/<id>/programs). The driver reads that list first and refuses any other id, naming the ones listed; the appliance lists none while it is powered down",
+      "name": "program",
+      "range": null,
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": false,
+    "verb": "start_program",
+    "verify": null
+   },
+   {
+    "duration_seconds": 5,
+    "effect": "The coffee machine powers on and begins its warm-up.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "on",
+    "verify": {
+     "expect": true,
+     "field": "on"
+    }
+   },
+   {
+    "duration_seconds": 5,
+    "effect": "The coffee machine powers off. It runs a rinse on the way down if it has brewed since it was last cleaned.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "off",
+    "verify": {
+     "expect": false,
+     "field": "on"
+    }
+   }
+  ],
+  "$comment": "A Miele coffee machine, tried on a CVA 7840, through Miele's third-party cloud. NEVER COMMISSION THE LOCAL API: /Security/Commissioning breaks the owner's phone app and buys nothing this cloud does not give. The API is HATEOAS: GET /v1/devices/<id>/actions reports what the appliance will accept RIGHT NOW and it changes with its own state — powerOn is offered only while it is off, powerOff only while it is on, and `light` only while it is on. The driver reads that list and refuses a verb the appliance is not offering rather than sending it and reading the vendor's error as an outage. SET_LIGHT IS NOT CLAIMED HERE AND THE DRIVER STILL CARRIES IT: a verb is claimed only where a write was read back. Miele advertises the light on the CVA 7840 (`light: [2]` while it is enabled and `[1]` while it is disabled) and then refuses the write: `{\"light\": 2}` answers 500 GENERIC_BUSINESS_ERROR and the light does not change. The vendor's own capability list is wrong about this appliance, and the type says so rather than offering a verb that fails."
+ },
+ {
+  "type": "doorbell",
+  "headline": "connected",
+  "label": "Doorbell / chime",
+  "state": [
+   {
+    "datatype": "string",
+    "field": "name",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": null,
+    "semantics": "Ring's own description for the device. Never null.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "kind",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": "lpd_v4|chime_pro_v2|third_party_gdo|…",
+    "semantics": "Ring's model class. Never null.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "integer",
+    "field": "battery_pct",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": "0..100",
+    "semantics": "NULL means the device is WIRED and has no battery — not that the value was unavailable. Ring reports it as a string on battery models. Null: the device has no battery — a wired model — or reports a value that is not a percentage. Nullable.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": "%"
+   },
+   {
+    "datatype": "integer",
+    "field": "wifi_rssi",
+    "freshness": "last-known",
+    "max_age_seconds": 3600,
+    "nullable": true,
+    "range": null,
+    "semantics": "latest signal strength Ring recorded. Null: Ring's health report carries no signal strength for the device. Nullable.",
+    "staleness": "Ring's own last health report, not this call",
+    "unit": "dBm"
+   },
+   {
+    "datatype": "string",
+    "field": "wifi_quality",
+    "freshness": "last-known",
+    "max_age_seconds": 3600,
+    "nullable": true,
+    "range": null,
+    "semantics": "Ring's own category for that signal. Null: Ring's health report carries no signal category for the device. Nullable.",
+    "staleness": "same as wifi_rssi",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "firmware",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": null,
+    "semantics": "firmware version. Never null.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "boolean",
+    "field": "connected",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": "true|false",
+    "semantics": "Ring's connectivity flag where it reports one; null where it does not. Null: Ring's health report carries no `connected` for the device. Nullable.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "address",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": null,
+    "semantics": "the street address Ring holds for the device, which tells homes on one account apart. Never null.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "integer",
+    "field": "volume",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": "0..11",
+    "semantics": "a chime's volume as Ring's listing holds it under `settings`; the library allows 0..11. Null: the device is not a chime. Nullable.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "boolean",
+    "field": "motion_detection",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": "true|false",
+    "semantics": "a doorbell's `settings.motion_detection_enabled`. Null: the device is not a doorbell, or carries no such setting. Nullable.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   }
+  ],
+  "actions": [
+   {
+    "duration_seconds": 3,
+    "effect": "A chime's volume moves to the given level. REFUSED on a device that is not a chime.",
+    "params": [
+     {
+      "datatype": "integer",
+      "meaning": "the chime's volume, 0 silent. REFUSED out of range, never clamped",
+      "name": "volume",
+      "range": "0..10",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_volume",
+    "verify": {
+     "expect_from_param": "volume",
+     "field": "volume"
+    }
+   },
+   {
+    "duration_seconds": 0,
+    "effect": "A chime plays its ding or its motion sound once. REFUSED on a device that is not a chime.",
+    "params": [
+     {
+      "datatype": "string",
+      "meaning": "which of the chime's two sounds it plays",
+      "name": "kind",
+      "range": "ding|motion",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "test_sound",
+    "verify": null
+   },
+   {
+    "duration_seconds": 3,
+    "effect": "A doorbell's motion detection turns on or off: off, it records and alerts on no motion. REFUSED on a device that is not a doorbell.",
+    "params": [
+     {
+      "datatype": "boolean",
+      "meaning": "true turns the doorbell's motion detection on, false off",
+      "name": "enabled",
+      "range": "true|false",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_motion_detection",
+    "verify": {
+     "expect_from_param": "enabled",
+     "field": "motion_detection"
+    }
+   }
+  ],
+  "$comment": "Ring doorbells and chimes, read through Ring's cloud: a chime's volume and test sound, a doorbell's motion detection, on the endpoints python-ring-doorbell 0.11.2 uses. Ring's location modes are not declared: the library carries no endpoint for them. A garage door opener can appear in a Ring account (kind third_party_gdo) and is not routed."
+ },
+ {
+  "type": "drape",
+  "headline": null,
+  "label": "Drapes",
+  "state": [],
+  "actions": [
+   {
+    "duration_seconds": 0,
+    "effect": "The drape opens. Nothing reports back — see this type's comment.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "open",
+    "verify": null,
+    "wire_command": "open"
+   },
+   {
+    "duration_seconds": 0,
+    "effect": "The drape closes. Nothing reports back.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "close",
+    "verify": null,
+    "wire_command": "close"
+   },
+   {
+    "duration_seconds": 0,
+    "effect": "The drape stops where it is.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "stop",
+    "verify": null,
+    "wire_command": "stop"
+   },
+   {
+    "duration_seconds": 0,
+    "effect": "The drape travels to its MY position — the favourite somebody set on the remote. It is stored in the motor and cannot be read.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "my",
+    "verify": null,
+    "wire_command": "my"
+   }
+  ],
+  "$comment": "Somfy RTS drapes behind a TaHoma gateway, driven LOCALLY — no cloud. RTS IS ONE-WAY RADIO and that is the whole character of this type: a command is transmitted and nothing comes back, `/setup/devices` reports states:[] on every drape permanently, so NO ACTION HERE CAN CARRY A `verify` BLOCK. /v1/act answers verified:null — not false, which would claim a failed write, and not true, which would be a lie. Motors of the two-way io-homecontrol kind would change this and no software can. The gateway's vocabulary is ten commands; the four below are the ones that mean something to a caller — openConfiguration, identify, rest and test are installer verbs and are deliberately not exposed."
+ },
+ {
+  "type": "drape-gateway",
+  "headline": null,
+  "label": "Drape gateway",
+  "state": [
+   {
+    "datatype": "json",
+    "field": "members",
+    "freshness": "last-known",
+    "max_age_seconds": 600,
+    "nullable": false,
+    "range": null,
+    "semantics": "what the gateway reports it holds — the composition's input for its family. Required of a gateway row that has a route of its own. Never null.",
+    "staleness": "last-known",
+    "unit": null
+   }
+  ],
+  "actions": [],
+  "$comment": "The Somfy TaHoma hub itself. It carries no verb of its own: everything is done to the drapes behind it, so a device of this type is a via-target and never an action target."
+ },
+ {
+  "type": "ev-charger",
+  "headline": "charging",
+  "label": "Electric vehicle",
+  "state": [
+   {
+    "datatype": "boolean",
+    "field": "vehicle_connected",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "true|false",
+    "semantics": "a car is plugged in. NOT the same as charging. Never null.",
+    "staleness": "served held, read from the unit by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "boolean",
+    "field": "charging",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "true|false",
+    "semantics": "the contactor is closed and current can flow. This is the field that means charging. Never null.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "state",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "booting|ready|negotiating|connected, not charging|charging|reduced current|fault|charging complete|…",
+    "semantics": "the unit's own evse_state, mapped. An unseen value is reported as its NUMBER rather than guessed at. Never null.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "float",
+    "field": "vehicle_current_a",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "current the vehicle is drawing. Never null.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": "A"
+   },
+   {
+    "datatype": "float",
+    "field": "grid_v",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "supply voltage at the unit. Never null.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": "V"
+   },
+   {
+    "datatype": "float",
+    "field": "grid_hz",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "supply frequency. Never null.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": "Hz"
+   },
+   {
+    "datatype": "float",
+    "field": "session_energy_wh",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "energy delivered in the current session. Never null.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": "Wh"
+   },
+   {
+    "datatype": "integer",
+    "field": "session_s",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "how long the current session has lasted — counts while merely CONNECTED, so a large value does not mean a long charge. Never null.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": "seconds"
+   },
+   {
+    "datatype": "float",
+    "field": "handle_temp_c",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "connector handle temperature; the unit folds back current when this climbs. Never null.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": "C"
+   },
+   {
+    "datatype": "json",
+    "field": "alerts",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "the unit's current alerts. An EMPTY LIST is the healthy state and is reported as an empty list rather than null — 'no alerts' and 'we did not look' are different answers A JSON list (datatype json). Never null.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "integer",
+    "field": "uptime_s",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "since the unit last restarted. Never null.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": "seconds"
+   },
+   {
+    "datatype": "float",
+    "field": "lifetime_energy_wh",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "total energy this unit has ever delivered. Never null.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": "Wh"
+   },
+   {
+    "datatype": "integer",
+    "field": "lifetime_charge_starts",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "how many charges it has ever begun. Never null.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "model",
+    "freshness": "meta",
+    "max_age_seconds": null,
+    "nullable": false,
+    "range": null,
+    "semantics": "the part number. an identifier read once from the device's own identity call and held Never null.",
+    "staleness": "meta",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "serial",
+    "freshness": "meta",
+    "max_age_seconds": null,
+    "nullable": false,
+    "range": null,
+    "semantics": "the unit's serial. an identifier read once from the device's own identity call and held Never null.",
+    "staleness": "meta",
+    "unit": null
+   }
+  ],
+  "actions": [],
+  "$comment": "Tesla Wall Connector Gen 3. Read live through its LOCAL API — no cloud, no account, no token, because the unit serves JSON on port 80 to its LAN by Tesla's design. NO ACTIONS AND THAT IS THE HARDWARE rather than a decision: the local API has no endpoint that writes, and charging is commanded through the car. THE TWO FIELDS THAT MUST NOT BE COLLAPSED are `vehicle_connected` (a car is plugged in) and `charging` (current is actually flowing) — a car can sit connected for days without drawing anything."
+ },
+ {
+  "type": "fireplace",
+  "headline": "on",
+  "label": "Fireplace",
+  "state": [
+   {
+    "datatype": "boolean",
+    "field": "on",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "true|false",
+    "semantics": "DP 1. true = running. THIS is the data point a write drives. Never null.",
+    "staleness": "served held, read from the device by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "integer",
+    "field": "setpoint_c",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "DP 2. Never null.",
+    "staleness": "served held, read by the reach's loop; at most max_age_seconds old",
+    "unit": "C"
+   },
+   {
+    "datatype": "integer",
+    "field": "setpoint_f",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "67..86",
+    "semantics": "DP 14, the Fahrenheit setpoint; 67..86 by the device's own Tuya specification (temp_set_f, step 1). Never null.",
+    "staleness": "served held, read by the reach's loop; at most max_age_seconds old",
+    "unit": "F"
+   },
+   {
+    "datatype": "integer",
+    "field": "room_c",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "DP 3. Never null.",
+    "staleness": "served held, read by the reach's loop; at most max_age_seconds old",
+    "unit": "C"
+   },
+   {
+    "datatype": "integer",
+    "field": "room_f",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "DP 15. Never null.",
+    "staleness": "served held, read by the reach's loop; at most max_age_seconds old",
+    "unit": "F"
+   },
+   {
+    "datatype": "string",
+    "field": "display_unit",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "c|f",
+    "semantics": "DP 13. Never null.",
+    "staleness": "served held, read by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "json",
+    "field": "flame",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "DP 101-105, the flame effect settings A JSON object (datatype json). Never null.",
+    "staleness": "served held, read by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "json",
+    "field": "secondary_elements",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "DP 107 and 108, the secondary heating elements A JSON object (datatype json). Never null.",
+    "staleness": "served held, read by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "boolean",
+    "field": "secondary_heat",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": true,
+    "range": "true|false",
+    "semantics": "DP 107 and DP 108 together, the secondary heating elements: true when both are on, false when both are off. Null: the two data points differ. Nullable: declared from code.",
+    "staleness": "served held, read by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "json",
+    "field": "dps",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "every data point verbatim by number, carried beside the named ones so a device that gains a DP is not silently narrowed by this list A JSON object (datatype json). Never null.",
+    "staleness": "served held, read by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   }
+  ],
+  "actions": [
+   {
+    "duration_seconds": 3,
+    "effect": "The fireplace starts, at whatever settings it last held. It is a heater.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "on",
+    "verify": {
+     "expect": true,
+     "field": "on"
+    }
+   },
+   {
+    "duration_seconds": 3,
+    "effect": "The fireplace stops.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "off",
+    "verify": {
+     "expect": false,
+     "field": "on"
+    }
+   },
+   {
+    "duration_seconds": 3,
+    "effect": "The fireplace holds the given setpoint. It does not start a stopped fireplace.",
+    "params": [
+     {
+      "datatype": "integer",
+      "meaning": "the setpoint to hold, DP 14. 67..86 is the device's own Tuya specification; a value outside it is refused, never clamped",
+      "name": "fahrenheit",
+      "range": "67..86",
+      "required": true,
+      "unit": "F"
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_temperature",
+    "verify": {
+     "expect_from_param": "fahrenheit",
+     "field": "setpoint_f"
+    }
+   },
+   {
+    "$comment": "DP 101..105 are stated only as 'the flame effect settings', with no meaning per data point, so no flame verb is built.",
+    "duration_seconds": 3,
+    "effect": "The secondary heating elements switch on or off. On, the fireplace heats.",
+    "params": [
+     {
+      "datatype": "boolean",
+      "meaning": "true switches the secondary heating elements (DP 107 and DP 108) on, false off; both in one command",
+      "name": "on",
+      "range": "true|false",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_heater",
+    "verify": {
+     "expect_from_param": "on",
+     "field": "secondary_heat"
+    }
+   }
+  ],
+  "$comment": "An electric fireplace on Tuya's local protocol 3.3 — no cloud — tried on a Touchstone Sideline Elite 72 inch. WHY LOCAL: Tuya schedules run in Tuya's CLOUD and are pushed to the device, so a device off wifi or a missed push is a silent no-op with no error in the app. Driving DP 1 locally has no such failure mode. The map of data points lives here, because this is what /v1/act reads."
+ },
+ {
+  "type": "garage-door",
+  "headline": "state",
+  "label": "Garage door",
+  "state": [
+   {
+    "datatype": "string",
+    "field": "state",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": "OPEN|CLOSED|OPENING|CLOSING|UNKNOWN",
+    "semantics": "what the panel reports. A door takes seconds to travel, so a read immediately after a command usually still reports the OLD state — that is the truth at that moment, not a failure. Never null.",
+    "staleness": "the panel's last report from the opener",
+    "unit": null
+   }
+  ],
+  "actions": [
+   {
+    "$comment": "The door reads the partition live before the write and refuses `precondition-unmet` unless it reads DISARMED, for every caller. `close` carries neither, so a door can be shut behind an armed house.",
+    "duration_seconds": 18,
+    "effect": "The door opens. THIS IS PHYSICAL ACCESS TO THE HOUSE — the only verb in this register that is.",
+    "params": [],
+    "physical_access": true,
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "requires": [
+     {
+      "device": "alarm-partition",
+      "equals": "DISARMED",
+      "field": "state"
+     }
+    ],
+    "reversible": true,
+    "verb": "open",
+    "verify": {
+     "expect": "OPEN",
+     "field": "state"
+    }
+   },
+   {
+    "duration_seconds": 18,
+    "effect": "The door closes.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "close",
+    "verify": {
+     "expect": "CLOSED",
+     "field": "state"
+    }
+   }
+  ],
+  "$comment": "Garage doors through an alarm.com panel: PHYSICAL ACCESS. Alarm.com is cloud only by design and its two-factor cookie is bound to the MACHINE, not the account, so an untrusted machine is a named refusal and a person's SMS, never a retry. Reversible is TRUE in the mechanical sense — the opposite verb exists — and that is not the same as harmless: a door left open is open until something closes it. MyQ is no path: Chamberlain blocks third parties."
+ },
+ {
+  "type": "hue-bridge",
+  "headline": null,
+  "label": "Hue bridge",
+  "state": [
+   {
+    "datatype": "json",
+    "field": "members",
+    "freshness": "last-known",
+    "max_age_seconds": 600,
+    "nullable": false,
+    "range": null,
+    "semantics": "what the gateway reports it holds — the composition's input for its family. Required of a gateway row that has a route of its own. Never null.",
+    "staleness": "last-known",
+    "unit": null
+   }
+  ],
+  "actions": [],
+  "$comment": "The bridge itself is not the thing that moves; the bulbs behind it are, and they are not registered as devices yet."
+ },
+ {
+  "type": "hvac-minisplit",
+  "headline": "on",
+  "label": "Mini-split HVAC",
+  "state": [
+   {
+    "datatype": "boolean",
+    "field": "on",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "true|false",
+    "semantics": "true = the unit is running. Never null.",
+    "staleness": "served held, read from the unit itself by the reach's loop; at most max_age_seconds old — there is no gateway holding a memory, so unlike Hue a reading IS a measurement",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "mode",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "auto|cool|dry|fan|heat",
+    "semantics": "what the unit is doing when it is on. A setpoint written while mode is fan or dry changes nothing anybody can feel. Never null.",
+    "staleness": "served held, read by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "integer",
+    "field": "setpoint_f",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "59..88",
+    "semantics": "the temperature the unit is holding, in the values it can actually express. Never null.",
+    "staleness": "served held, read by the reach's loop; at most max_age_seconds old",
+    "unit": "F"
+   },
+   {
+    "datatype": "integer",
+    "field": "room_c",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "-39..59",
+    "semantics": "the unit's own room sensor, whole degrees. NULL rather than -40 when the unit has not measured yet — the vendor reports its offset back, which is the estate's fourth zero-that-is-not-a-zero. Never null.",
+    "staleness": "served held, read by the reach's loop; at most max_age_seconds old",
+    "unit": "C"
+   },
+   {
+    "datatype": "integer",
+    "field": "fan",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "0..5",
+    "semantics": "vendor fan step (WdSpd), 0 = auto, 1..5 low to high; set_fan writes it. Never null.",
+    "staleness": "served held, read by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "integer",
+    "field": "swing",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "0..11",
+    "semantics": "vendor vertical vane position (SwUpDn): 0 = the unit's default, 1 = full swing, 2..11 fixed positions and partial swings; set_swing writes it. Never null.",
+    "staleness": "served held, read by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "integer",
+    "field": "light",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "0|1",
+    "semantics": "the unit's own display lamp (Lig), 1 = lit; set_light writes it. Never null.",
+    "staleness": "served held, read by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "integer",
+    "field": "turbo",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "0|1",
+    "semantics": "the unit's turbo (Tur), 1 = on: the fan at its strongest for the fastest cool or heat; set_turbo writes it. Never null.",
+    "staleness": "served held, read by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "integer",
+    "field": "quiet",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "0|1",
+    "semantics": "the unit's quiet mode (Quiet), 1 = on: the fan at its quietest; set_quiet writes it. Never null.",
+    "staleness": "served held, read by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   }
+  ],
+  "actions": [
+   {
+    "duration_seconds": 2,
+    "effect": "The unit starts, in whatever mode and at whatever setpoint it last held.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "on",
+    "verify": {
+     "expect": true,
+     "field": "on"
+    }
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "The unit stops. It keeps its mode and setpoint.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "off",
+    "verify": {
+     "expect": false,
+     "field": "on"
+    }
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "The unit holds the given temperature. It does not start a stopped unit and it does not change the mode.",
+    "params": [
+     {
+      "datatype": "integer",
+      "meaning": "the temperature to hold. Only values the wire can express are accepted — the driver REFUSES anything else rather than rounding, because a silent round is a house set to a temperature nobody asked for",
+      "name": "fahrenheit",
+      "range": "59..88",
+      "required": true,
+      "unit": "F"
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_temperature",
+    "verify": {
+     "expect_from_param": "fahrenheit",
+     "field": "setpoint_f"
+    }
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "The unit switches mode, keeping its setpoint.",
+    "params": [
+     {
+      "datatype": "string",
+      "meaning": "what the unit should do when running",
+      "name": "mode",
+      "range": "auto|cool|dry|fan|heat",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_mode",
+    "verify": {
+     "expect_from_param": "mode",
+     "field": "mode"
+    }
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "The unit's fan runs at the given step. Mode, setpoint and power are untouched.",
+    "params": [
+     {
+      "datatype": "integer",
+      "meaning": "the fan step: 0 = auto, 1..5 low to high. Anything else is refused, never clamped",
+      "name": "speed",
+      "range": "0..5",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_fan",
+    "verify": {
+     "expect_from_param": "speed",
+     "field": "fan"
+    }
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "The unit's vertical vane moves to the given position or swing.",
+    "params": [
+     {
+      "datatype": "integer",
+      "meaning": "the vertical vane: 0 = the unit's default, 1 = full swing, 2..11 the vendor's fixed positions and partial swings",
+      "name": "vertical",
+      "range": "0..11",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_swing",
+    "verify": {
+     "expect_from_param": "vertical",
+     "field": "swing"
+    }
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "The unit's display lamp lights or goes dark. Nothing else changes.",
+    "params": [
+     {
+      "datatype": "boolean",
+      "meaning": "true lights the unit's display lamp, false darkens it",
+      "name": "on",
+      "range": "true|false",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_light",
+    "verify": {
+     "expect_from_param": "on",
+     "field": "light"
+    }
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "The unit runs its fan at its strongest until turbo is ended, or ends turbo.",
+    "params": [
+     {
+      "datatype": "boolean",
+      "meaning": "true starts turbo, false ends it",
+      "name": "on",
+      "range": "true|false",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_turbo",
+    "verify": {
+     "expect_from_param": "on",
+     "field": "turbo"
+    }
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "The unit runs its fan at its quietest, or ends quiet mode. Ending it leaves the fan at step 1, not at the step it held before.",
+    "params": [
+     {
+      "datatype": "boolean",
+      "meaning": "true starts quiet mode, false ends it",
+      "name": "on",
+      "range": "true|false",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_quiet",
+    "verify": {
+     "expect_from_param": "on",
+     "field": "quiet"
+    }
+   }
+  ],
+  "$comment": "GREE mini-splits, each with a key of its own. FAHRENHEIT IS A LOOKUP, NOT A CONVERSION — the wire carries whole Celsius plus a half-degree flag and the panel shows F = 2C + 27 + flag, so the setpoint range below is what the units can actually hold, not a rounded interval. The units report an EMPTY name field; the names a person gave them live in GREE's cloud, so identity here is the MAC and the register is the naming authority."
+ },
+ {
+  "type": "laundry",
+  "headline": "run_state",
+  "label": "Washer or dryer",
+  "state": [
+   {
+    "datatype": "string",
+    "field": "run_state",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": "ADD_DRAIN|COOLING|DETECTING|DETERGENT_AMOUNT|DISPENSING|DRYING|END|ERROR|FROZEN_PREVENT_INITIAL|FROZEN_PREVENT_PAUSE|FROZEN_PREVENT_RUNNING|INITIAL|PAUSE|POWER_OFF|PREWASH|REFRESHING|RESERVED|RINSE_HOLD|RINSING|RUNNING|SOAKING|SPINNING|STEAM_SOFTENING|WRINKLE_CARE",
+    "semantics": "the machine's `runState.currentState`; the range is the union of a washer's and a dryer's profiles. Nullable.",
+    "staleness": "served held, read from the LG ThinQ cloud by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "boolean",
+    "field": "remote_control",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": "true|false",
+    "semantics": "remote start is on at the machine (`remoteControlEnabled`); LG refuses a command while it is false. Nullable: declared from code.",
+    "staleness": "served held, read from the LG ThinQ cloud by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "integer",
+    "field": "remaining_minutes",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": "0..",
+    "semantics": "time left in the cycle (`remainHour`, `remainMinute`). Nullable: declared from code.",
+    "staleness": "served held, read from the LG ThinQ cloud by the reach's loop; at most max_age_seconds old",
+    "unit": "min"
+   },
+   {
+    "datatype": "integer",
+    "field": "total_minutes",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": "0..",
+    "semantics": "the cycle's whole length (`totalHour`, `totalMinute`). Nullable: declared from code.",
+    "staleness": "served held, read from the LG ThinQ cloud by the reach's loop; at most max_age_seconds old",
+    "unit": "min"
+   }
+  ],
+  "actions": [
+   {
+    "$comment": "No verify: a started cycle reads INITIAL, DETECTING or RUNNING by the machine's own pace; the driver sends only an operation the machine's profile offers.",
+    "duration_seconds": 30,
+    "effect": "The machine starts the cycle set at its panel.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "requires": [
+     {
+      "$comment": "LG refuses a control while remote start is off (2301); a person turns it on at the machine.",
+      "device": "self",
+      "equals": true,
+      "field": "remote_control"
+     }
+    ],
+    "reversible": true,
+    "verb": "start",
+    "verify": null
+   },
+   {
+    "$comment": "No verify: what a stopped cycle reads (END, PAUSE, POWER_OFF) is the machine's; the profile offers no PAUSE.",
+    "duration_seconds": 30,
+    "effect": "The machine stops the running cycle.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "requires": [
+     {
+      "$comment": "LG refuses a control while remote start is off (2301); a person turns it on at the machine.",
+      "device": "self",
+      "equals": true,
+      "field": "remote_control"
+     }
+    ],
+    "reversible": true,
+    "verb": "stop",
+    "verify": null
+   }
+  ],
+  "$comment": "An LG washer or dryer, one type: both profiles carry the same run state, remote-start flag, timer and operations."
+ },
+ {
+  "type": "light",
+  "headline": "on",
+  "label": "Lights",
+  "state": [
+   {
+    "datatype": "boolean",
+    "field": "on",
+    "freshness": "last-known",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "true|false",
+    "semantics": "true = lit. Never null.",
+    "staleness": "the bridge's LAST KNOWN value. It survives the lamp being cut at a wall switch, so it is only a measurement when `reachable` is true",
+    "unit": null
+   },
+   {
+    "datatype": "float",
+    "field": "brightness",
+    "freshness": "last-known",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "0..1",
+    "semantics": "1 = full. The wire carries 1..254; the driver converts. Brightness is remembered while the light is off, so a non-zero brightness does not mean a lit lamp. Never null.",
+    "staleness": "same as on",
+    "unit": null
+   },
+   {
+    "datatype": "boolean",
+    "field": "reachable",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "true|false",
+    "semantics": "whether the bridge has heard from the lamp recently. FALSE MEANS THE OTHER TWO FIELDS ARE MEMORY — and that a write the bridge accepted changed nothing in the house. Never null.",
+    "staleness": "the bridge's own view, re-evaluated on its polling interval",
+    "unit": null
+   },
+   {
+    "datatype": "integer",
+    "field": "ct",
+    "freshness": "last-known",
+    "max_age_seconds": 120,
+    "nullable": true,
+    "range": "153..500",
+    "semantics": "the lamp's white as colour temperature, state.ct; 153 is the coolest (6500 K), 500 the warmest (2000 K). A colour lamp reports it in every colormode, so read colormode beside it. Null: a lamp with no colour temperature in its capabilities reports none. Nullable.",
+    "staleness": "the bridge's LAST KNOWN value, like on",
+    "unit": "mired"
+   },
+   {
+    "datatype": "integer",
+    "field": "hue",
+    "freshness": "last-known",
+    "max_age_seconds": 120,
+    "nullable": true,
+    "range": "0..65535",
+    "semantics": "the lamp's hue, state.hue; 0 and 65535 are red, 25500 green, 46920 blue. Meaningful when colormode is hs. Null: a lamp with no colour reports none. Nullable.",
+    "staleness": "the bridge's LAST KNOWN value, like on",
+    "unit": null
+   },
+   {
+    "datatype": "float",
+    "field": "sat",
+    "freshness": "last-known",
+    "max_age_seconds": 120,
+    "nullable": true,
+    "range": "0..1",
+    "semantics": "the lamp's saturation, 1 = full colour, 0 = white. The wire carries 0..254; the driver converts. Null: a lamp with no colour reports none. Nullable.",
+    "staleness": "the bridge's LAST KNOWN value, like on",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "colormode",
+    "freshness": "last-known",
+    "max_age_seconds": 120,
+    "nullable": true,
+    "range": "hs|xy|ct",
+    "semantics": "which of the lamp's colour settings is in force: hs (hue and sat), xy (a CIE point) or ct (colour temperature). Null: a lamp with neither colour nor colour temperature reports none. Nullable.",
+    "staleness": "the bridge's LAST KNOWN value, like on",
+    "unit": null
+   }
+  ],
+  "actions": [
+   {
+    "duration_seconds": 2,
+    "effect": "The light turns on, at whatever brightness it was last set to.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable",
+     "reachable"
+    ],
+    "reversible": true,
+    "verb": "on",
+    "verify": {
+     "expect": true,
+     "field": "on"
+    }
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "The light turns off.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable",
+     "reachable"
+    ],
+    "reversible": true,
+    "verb": "off",
+    "verify": {
+     "expect": false,
+     "field": "on"
+    }
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "The light turns on and travels to the given brightness.",
+    "params": [
+     {
+      "datatype": "float",
+      "meaning": "1 = full brightness. The floor is 1/254 because the wire has no zero: bri=0 is refused as out of range rather than meaning off. To make a room dark, use `off`",
+      "name": "brightness",
+      "range": "0.004..1",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable",
+     "reachable"
+    ],
+    "reversible": true,
+    "verb": "set_brightness",
+    "verify": {
+     "expect_from_param": "brightness",
+     "field": "brightness"
+    }
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "The lit light changes its white to the given colour temperature. A lamp that is off refuses it (the bridge's error 201); a lamp whose capabilities state no colour temperature is refused before anything is sent.",
+    "params": [
+     {
+      "datatype": "integer",
+      "meaning": "colour temperature as 1,000,000 / kelvin: 153 is 6500 K (cool), 500 is 2000 K (warm). A lamp's own range is narrower and the driver refuses a mired outside it rather than letting the bridge clamp",
+      "name": "mired",
+      "range": "153..500",
+      "required": true,
+      "unit": "mired"
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable",
+     "reachable"
+    ],
+    "reversible": true,
+    "verb": "set_color_temperature",
+    "verify": {
+     "expect_from_param": "mired",
+     "field": "ct"
+    }
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "The lit light changes to the given hue and saturation. A lamp that is off refuses it (the bridge's error 201); a lamp whose capabilities state no colour gamut is refused before anything is sent.",
+    "params": [
+     {
+      "datatype": "integer",
+      "meaning": "the hue: 0 and 65535 are red, 25500 green, 46920 blue",
+      "name": "hue",
+      "range": "0..65535",
+      "required": true,
+      "unit": null
+     },
+     {
+      "datatype": "float",
+      "meaning": "1 = full colour, 0 = white. The wire carries 0..254; the driver converts",
+      "name": "saturation",
+      "range": "0..1",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable",
+     "reachable"
+    ],
+    "reversible": true,
+    "verb": "set_color",
+    "verify": [
+     {
+      "expect_from_param": "hue",
+      "field": "hue"
+     },
+     {
+      "expect_from_param": "saturation",
+      "field": "sat"
+     }
+    ]
+   },
+   {
+    "duration_seconds": 0,
+    "effect": "The light breathes once so a person can see which lamp it is, and returns to what it was. Nothing is left changed, so nothing is read back.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable",
+     "reachable"
+    ],
+    "reversible": true,
+    "verb": "alert",
+    "verify": null
+   }
+  ],
+  "$comment": "Philips Hue lights, tried on BSB002 bridges, API 1.78.0. `reachable` is a state field rather than a note because the bridge answers for a lamp it cannot hear: on/brightness are its last known values and outlive the lamp's power. A verb here is claimed only where a write was read back."
+ },
+ {
+  "type": "lighting-gateway",
+  "headline": null,
+  "label": "Lighting gateway",
+  "state": [
+   {
+    "datatype": "json",
+    "field": "members",
+    "freshness": "last-known",
+    "max_age_seconds": 600,
+    "nullable": false,
+    "range": null,
+    "semantics": "what the gateway reports it holds — the composition's input for its family. Required of a gateway row that has a route of its own. Never null.",
+    "staleness": "last-known",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "clock",
+    "freshness": "last-known",
+    "max_age_seconds": 3600,
+    "nullable": false,
+    "range": null,
+    "semantics": "the processor's own clock, HH:MM:SS, re-stamped by the reach's confirmation read; a reader advances it by the time elapsed, modulo a day. Never null.",
+    "staleness": "last-known",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "sunset",
+    "freshness": "last-known",
+    "max_age_seconds": 86400,
+    "nullable": false,
+    "range": null,
+    "semantics": "the processor's sunset for today, HH:MM. Never null.",
+    "staleness": "last-known",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "sunrise",
+    "freshness": "last-known",
+    "max_age_seconds": 86400,
+    "nullable": false,
+    "range": null,
+    "semantics": "the processor's sunrise for today, HH:MM. Never null.",
+    "staleness": "last-known",
+    "unit": null
+   }
+  ],
+  "actions": [],
+  "$comment": "A Lutron processor: the box its outputs are reached through. Its outputs stay `lighting-processor` with their `level`. `arrive` reads its clock and sun times by state() and holds no Lutron credential."
+ },
+ {
+  "type": "lighting-processor",
+  "headline": "level",
+  "label": "Lighting control processor",
+  "state": [
+   {
+    "datatype": "float",
+    "field": "level",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "0..100",
+    "semantics": "an output's level; 0 is off. NON_DIM outputs answer only 0 or 100. Never null.",
+    "staleness": "served held, read from the processor with ?OUTPUT by the reach's loop; at most max_age_seconds old",
+    "unit": "%"
+   }
+  ],
+  "actions": [
+   {
+    "duration_seconds": 2,
+    "effect": "The output travels to the level. Keypad LEDs follow, so the processor drives the real load rather than its own register.",
+    "params": [
+     {
+      "datatype": "float",
+      "meaning": "0 is off, 100 is full. A NON_DIM output takes only the ends",
+      "name": "level",
+      "range": "0..100",
+      "required": true,
+      "unit": "%"
+     },
+     {
+      "datatype": "float",
+      "meaning": "seconds the output takes to reach the level; absent is the processor's own one second. Below a minute it rounds down to a quarter second; from a minute up it is whole seconds",
+      "name": "fade",
+      "range": "0..14400",
+      "required": false,
+      "unit": "s"
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_level",
+    "verify": {
+     "expect_from_param": "level",
+     "field": "level"
+    }
+   },
+   {
+    "duration_seconds": 0,
+    "effect": "The output starts rising toward full and keeps rising until a stop, or until it reaches full.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "raise",
+    "verify": null
+   },
+   {
+    "duration_seconds": 0,
+    "effect": "The output starts falling toward off and keeps falling until a stop, or until it reaches off.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "lower",
+    "verify": null
+   },
+   {
+    "duration_seconds": 0,
+    "effect": "A raise or lower in progress halts where it is.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "stop",
+    "verify": null
+   }
+  ],
+  "$comment": "A Lutron processor. RadioRA 2 answers its integration protocol on telnet 23, under a login its owner sets, and needs no vendor's help; a Connect Bridge is a different box and does not. RadioRA 3 speaks LEAP (8081 pairing, 8083 mutual TLS) instead of telnet and is not driven here."
+ },
+ {
+  "type": "mesh-node",
+  "headline": "online",
+  "label": "Mesh Wi-Fi unit",
+  "state": [
+   {
+    "datatype": "boolean",
+    "field": "online",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": "true|false",
+    "semantics": "derived from `status`: green is true. Never null: declared from code.",
+    "staleness": "served held, read from the eero cloud by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "status",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": "green|yellow|red",
+    "semantics": "the eero cloud's own word for the unit, kept raw so a reader can disagree with `online`. Never null: declared from code.",
+    "staleness": "served held, read from the eero cloud by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "integer",
+    "field": "clients",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": "0..",
+    "semantics": "clients the unit serves now. Nullable: declared from code.",
+    "staleness": "served held, read from the eero cloud by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "last_reboot",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": null,
+    "semantics": "when the unit last restarted, as the cloud reports it (ISO 8601); a restart moves it. Nullable: declared from code.",
+    "staleness": "served held, read from the eero cloud by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "firmware",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": null,
+    "semantics": "the unit's software version. Nullable: declared from code.",
+    "staleness": "served held, read from the eero cloud by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "boolean",
+    "field": "update_available",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": "true|false",
+    "semantics": "the cloud says newer software is waiting. Nullable: declared from code.",
+    "staleness": "served held, read from the eero cloud by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "model",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": null,
+    "semantics": "the unit's model, e.g. eero PoE 6. Nullable: declared from code.",
+    "staleness": "served held, read from the eero cloud by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "display_name",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": null,
+    "semantics": "the unit's location name in the eero app (Garage, Office …). Nullable: declared from code.",
+    "staleness": "served held, read from the eero cloud by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "boolean",
+    "field": "led",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": "true|false",
+    "semantics": "the unit's status light is on: the cloud's `led_on`. Nullable: declared from code.",
+    "staleness": "served held, read from the eero cloud by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   }
+  ],
+  "actions": [
+   {
+    "duration_seconds": 240,
+    "effect": "The unit restarts; its clients move to the other units or drop for about two minutes.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "restart",
+    "verify": {
+     "expect": true,
+     "field": "online"
+    }
+   },
+   {
+    "$comment": "No verify: the param is a MAC the unit's state carries no field for. The driver reads the client back and refuses when `paused` does not hold.",
+    "duration_seconds": 10,
+    "effect": "The client loses internet on the unit's network; it stays on the LAN.",
+    "params": [
+     {
+      "datatype": "string",
+      "meaning": "the client's MAC as the unit's network lists it. The unit's own network: a unit of one home does not pause a client of another",
+      "name": "client",
+      "range": "aa:bb:cc:dd:ee:ff",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "pause"
+   },
+   {
+    "$comment": "The driver reads the client back, as for pause.",
+    "duration_seconds": 10,
+    "effect": "The client's internet comes back.",
+    "params": [
+     {
+      "datatype": "string",
+      "meaning": "the client's MAC as the unit's network lists it. The unit's own network: a unit of one home does not pause a client of another",
+      "name": "client",
+      "range": "aa:bb:cc:dd:ee:ff",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "resume"
+   },
+   {
+    "duration_seconds": 5,
+    "effect": "The unit's status light turns on or off. Nothing else on the unit changes.",
+    "params": [
+     {
+      "datatype": "boolean",
+      "meaning": "true turns the unit's status light on, false off",
+      "name": "on",
+      "range": "true|false",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_led",
+    "verify": {
+     "expect_from_param": "on",
+     "field": "led"
+    }
+   },
+   {
+    "$comment": "No verify: the guest network is the network's, and the unit's state carries no field for it. The driver reads it first, skips a write that changes nothing, and reads it back, as pause does.",
+    "duration_seconds": 10,
+    "effect": "The guest network of the unit's network is enabled or disabled; its guest clients drop while the change takes effect.",
+    "params": [
+     {
+      "datatype": "boolean",
+      "meaning": "true enables the guest network of the unit's own network, false disables it",
+      "name": "on",
+      "range": "true|false",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_guest_network"
+   }
+  ],
+  "$comment": "The eero units. pause and resume act on a client of the unit's own network: actions live on a type (register.find_action), so the client is a param, not a row."
+ },
+ {
+  "type": "oven",
+  "headline": "state",
+  "label": "Oven / range",
+  "state": [
+   {
+    "datatype": "boolean",
+    "field": "on",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": "true|false",
+    "semantics": "true = the oven is doing something. Derived from state: ERD 0x5101 zero is off and every other value is a cooking or cleaning mode. Never null.",
+    "staleness": "as_of state_as_of. GE pushes on change; a unit that has lost wifi keeps reporting its last state and says so nowhere but the timestamp",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "state",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": "off|bake preheat|bake|conv bake|conv roast|broil low|broil high|warm|proof|sabbath|clean stage 1|…",
+    "semantics": "GE's own mode vocabulary, decoded from ERD 0x5101. Never null.",
+    "staleness": "state_as_of",
+    "unit": null
+   },
+   {
+    "datatype": "integer",
+    "field": "set_point_f",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": "170..550",
+    "semantics": "the temperature the oven was told to reach, from ERD 0x5100. Meaningless while off. Never null.",
+    "staleness": "state_as_of",
+    "unit": "F"
+   },
+   {
+    "datatype": "integer",
+    "field": "cavity_temp_f",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": null,
+    "semantics": "the actual cavity temperature, ERD 0x510D. Never null.",
+    "staleness": "cavity_as_of, which is its OWN timestamp and routinely differs from state_as_of",
+    "unit": "F"
+   },
+   {
+    "datatype": "integer",
+    "field": "elapsed_min",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": null,
+    "semantics": "how long the current cook has run. NULL when the appliance reports 0xFFFF, its sentinel for not-applicable — read as an integer that is 65,535 minutes, which an oven that is off reports. Null: the oven reports no elapsed time (0xFFFF, or no value) — nothing is cooking. Nullable.",
+    "staleness": "state_as_of",
+    "unit": "minutes"
+   },
+   {
+    "datatype": "integer",
+    "field": "cook_time_remaining_min",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": null,
+    "semantics": "the timer, or null when none is set. NULL when the appliance reports 0xFFFF, its sentinel for not-applicable — read as an integer that is 65,535 minutes, which an oven that is off reports. Never null.",
+    "staleness": "state_as_of",
+    "unit": "minutes"
+   },
+   {
+    "datatype": "boolean",
+    "field": "oven_light",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": "true|false",
+    "semantics": "the cavity light, ERD 0x5111. Never null.",
+    "staleness": "state_as_of",
+    "unit": null
+   },
+   {
+    "datatype": "boolean",
+    "field": "remote_enabled",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": "true|false",
+    "semantics": "whether the appliance is accepting remote control at all, ERD 0x510A. set_cook is refused precondition-unmet while this reads false: remote-disabled is a refusal at the appliance, not a failure of the cloud. Never null.",
+    "staleness": "state_as_of",
+    "unit": null
+   },
+   {
+    "datatype": "boolean",
+    "field": "sabbath",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": "true|false",
+    "semantics": "Sabbath mode, ERD 0x0009. Never null.",
+    "staleness": "state_as_of",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "cooktop",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": "unknown",
+    "semantics": "ALWAYS the string 'unknown', by design. The gas burners are not reported by this appliance and ERD 0x5520 can stay frozen for years. An all-zero raw value is NOT evidence the burners are off, and this field exists to make that impossible to misread. Never null.",
+    "staleness": "cooktop_as_of — which on this unit is years old and is the point",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "cooktop_raw",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": null,
+    "semantics": "the frozen ERD 0x5520 value, carried so a reader can see what is being refused rather than take the word 'unknown' on trust. Never null.",
+    "staleness": "cooktop_as_of",
+    "unit": null
+   },
+   {
+    "datatype": "boolean",
+    "field": "online",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": "true|false",
+    "semantics": "GE's own connectivity flag. NOT a freshness signal for any field above — an appliance can be online and still be reporting a value from 2023. Never null. A reading of the cycle's own read, never `meta`.",
+    "staleness": "served held, read from the appliance listing by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "model",
+    "freshness": "meta",
+    "max_age_seconds": null,
+    "nullable": false,
+    "range": null,
+    "semantics": "the model string the appliance reports, ERD 0x0001. Never null.",
+    "staleness": "n/a",
+    "unit": null
+   }
+  ],
+  "actions": [
+   {
+    "$comment": "Refused precondition-unmet while the oven reads remote_enabled false: the appliance refuses a cook until Remote Enable is pressed on its panel.",
+    "duration_seconds": 10,
+    "effect": "The oven starts the cook mode, and for bake or convection bake heats the cavity to the set point.",
+    "params": [
+     {
+      "datatype": "string",
+      "meaning": "GE's cook mode, sent as its NOOPTION code in ERD 0x5100 (gehomesdk ErdOvenCookMode)",
+      "name": "mode",
+      "range": "bake|convection bake|broil high|broil low|warm|proof",
+      "required": true,
+      "unit": null
+     },
+     {
+      "datatype": "integer",
+      "meaning": "the set point, for bake and convection bake only, and refused for the other modes, which set their own; the driver also refuses one outside the oven's own range, ERD 0x5008",
+      "name": "temperature_f",
+      "range": "170..550",
+      "required": false,
+      "unit": "F"
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_cook",
+    "verify": {
+     "expect": true,
+     "field": "on"
+    }
+   },
+   {
+    "duration_seconds": 10,
+    "effect": "The oven stops whatever it is cooking and turns off.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "oven_off",
+    "verify": {
+     "expect": false,
+     "field": "on"
+    }
+   },
+   {
+    "duration_seconds": 5,
+    "effect": "The oven's cavity light turns on or off.",
+    "params": [
+     {
+      "datatype": "boolean",
+      "meaning": "true = the cavity light on (ERD 0x5111 01), false = off (00)",
+      "name": "on",
+      "range": "true|false",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_light",
+    "verify": {
+     "expect_from_param": "on",
+     "field": "oven_light"
+    }
+   }
+  ],
+  "$comment": "A GE oven through GE's SmartHQ v1 API, tried on a Monogram ZGP366NT1SS. CLOUD-ONLY BECAUSE THE HARDWARE IS: it refuses every TCP port and answers no SSDP. Cook mode and set point, off, and the cavity light are each one ERD write; whether one is sent is the caller's decision. THREE TRAPS. (1) COOKTOP: ERD 0x5520 can keep a stamp years old, and the gas burners are not reported by the appliance at all — so `cooktop` is the string 'unknown', permanently, and never a boolean and never 'off'. (2) FRESHNESS IS PER VALUE: every ERD carries its own timestamp and the ages diverge by YEARS, so a field's age is never inferred from the appliance being ONLINE. Each ageing field's `as_of` is the appliance's own stamp for it. (3) 0xFFFF is GE's not-applicable sentinel for durations and decodes to 65,535 minutes. It is nulled: a MAXIMUM standing in for absent."
+ },
+ {
+  "type": "plug",
+  "headline": "on",
+  "label": "Smart plug",
+  "state": [
+   {
+    "datatype": "boolean",
+    "field": "on",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "true|false",
+    "semantics": "DP 1. true = the relay closed, power to the outlet. THIS is the data point a write drives. Never null.",
+    "staleness": "served held, read from the device by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "json",
+    "field": "dps",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "every data point verbatim by number, carried beside the named ones so a device that gains a DP is not silently narrowed by this list A JSON object (datatype json). Never null.",
+    "staleness": "served held, read by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   }
+  ],
+  "actions": [
+   {
+    "duration_seconds": 3,
+    "effect": "The plug's relay closes: whatever is plugged into it gets power.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "on",
+    "verify": {
+     "expect": true,
+     "field": "on"
+    }
+   },
+   {
+    "duration_seconds": 3,
+    "effect": "The plug's relay opens: whatever is plugged into it loses power.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "off",
+    "verify": {
+     "expect": false,
+     "field": "on"
+    }
+   }
+  ],
+  "$comment": "A switched outlet. The Tuya 'Smart Plug Energy Monitoring Pro' speaks Tuya 3.5: DP 1 is the relay; DP 18 current mA, DP 19 power in tenths of a W, DP 20 voltage in tenths of a V, DP 38 the relay's state after a power cut ('memory'), all carried in dps."
+ },
+ {
+  "type": "pool-controller",
+  "headline": "pool_temperature_f",
+  "label": "Pool controller",
+  "state": [
+   {
+    "datatype": "integer",
+    "field": "pool_temperature_f",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "the pool body's water temperature as the controller reports it. WHETHER THIS IS LIVE WITH THE PUMP STOPPED IS NOT KNOWN — the sensor sits in the plumbing, and proving it would mean running the pump, which is set_circuit on Pool. Read pump_running beside it. Never null.",
+    "staleness": "served held, read from the controller by the reach's loop; at most max_age_seconds old; the controller's own reading may be last-circulated",
+    "unit": "F"
+   },
+   {
+    "datatype": "integer",
+    "field": "spa_temperature_f",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "the spa body's water temperature, same caveat as the pool's. Never null.",
+    "staleness": "served held, read from the controller by the reach's loop; at most max_age_seconds old; the controller's own reading may be last-circulated",
+    "unit": "F"
+   },
+   {
+    "datatype": "integer",
+    "field": "air_temperature_f",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "ambient at the controller's own sensor. Never null.",
+    "staleness": "served held, read from the controller by the reach's loop; at most max_age_seconds old",
+    "unit": "F"
+   },
+   {
+    "datatype": "integer",
+    "field": "pool_setpoint_f",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "40..104",
+    "semantics": "the pool body's heat setpoint. The controller declares this range itself. Never null.",
+    "staleness": "served held, read from the controller by the reach's loop; at most max_age_seconds old",
+    "unit": "F"
+   },
+   {
+    "datatype": "integer",
+    "field": "spa_setpoint_f",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "40..104",
+    "semantics": "the spa body's heat setpoint. Never null.",
+    "staleness": "served held, read from the controller by the reach's loop; at most max_age_seconds old",
+    "unit": "F"
+   },
+   {
+    "datatype": "boolean",
+    "field": "heating",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "true|false",
+    "semantics": "either body's heater is actually calling for heat. Derived from heat STATUS, never from heat MODE — a mode is what the panel is set to and a status is what is happening. Never null.",
+    "staleness": "served held, read from the controller by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "boolean",
+    "field": "pump_running",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "true|false",
+    "semantics": "DERIVED from watts and rpm. The pump's own state flag returned -1, -1 and then 1 in nine seconds with the pump stopped, so it cannot answer this question; the raw flag is kept in the `pump` block for anyone who wants to disagree. Never null.",
+    "staleness": "served held, read from the controller by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "integer",
+    "field": "pump_watts",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "the variable-speed pump's draw. 0 with the pump stopped. Never null.",
+    "staleness": "served held, read from the controller by the reach's loop; at most max_age_seconds old",
+    "unit": "W"
+   },
+   {
+    "datatype": "integer",
+    "field": "pump_rpm",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "the variable-speed pump's speed. Never null.",
+    "staleness": "served held, read from the controller by the reach's loop; at most max_age_seconds old",
+    "unit": "rpm"
+   },
+   {
+    "datatype": "json",
+    "field": "circuits",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "every circuit the controller carries: id, its name AS TYPED AT THE WALL PANEL, and on/off. The names come from the controller's own configuration on each read rather than from this register, so renaming a circuit at the panel changes them here A JSON list (datatype json). Never null.",
+    "staleness": "served held, read from the controller by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "json",
+    "field": "circuits_on",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "the names of the circuits that are on, so the common question does not need a filter A JSON list (datatype json). Never null.",
+    "staleness": "served held, read from the controller by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "integer",
+    "field": "salt_ppm",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "the salt cell's reading. The wire field scales by 50. Never null.",
+    "staleness": "served held, read from the controller by the reach's loop; at most max_age_seconds old",
+    "unit": "ppm"
+   },
+   {
+    "datatype": "float",
+    "field": "ph",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": true,
+    "range": "0..14",
+    "semantics": "NULL when no chemistry controller is fitted. The wire returns 0.0 in that case and 0.0 is not a measurement of anything — publishing it would put a strong acid in the pool on somebody's dashboard. Null: no pH probe fitted, or a reading outside 0..14. Nullable.",
+    "staleness": "served held, read from the controller by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "integer",
+    "field": "orp",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": true,
+    "range": null,
+    "semantics": "oxidation-reduction potential. NULL for the same reason as ph — no chemistry controller is fitted and the wire returns 0. Declared beside ph rather than left out, because they are one instrument and half a pair reads like a gap. Null: no ORP probe fitted. Nullable.",
+    "staleness": "served held, read from the controller by the reach's loop; at most max_age_seconds old",
+    "unit": "mV"
+   },
+   {
+    "datatype": "boolean",
+    "field": "freeze_protection",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "true|false",
+    "semantics": "the controller is running its freeze routine. Never null.",
+    "staleness": "served held, read from the controller by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "boolean",
+    "field": "alarm",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "true|false",
+    "semantics": "the controller is raising an alarm. Never null.",
+    "staleness": "served held, read from the controller by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "model",
+    "freshness": "meta",
+    "max_age_seconds": null,
+    "nullable": false,
+    "range": null,
+    "semantics": "the adapter's firmware text — the only identity its wire gives. an identifier read once from the device's own identity call and held Never null.",
+    "staleness": "meta",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "firmware",
+    "freshness": "meta",
+    "max_age_seconds": null,
+    "nullable": false,
+    "range": null,
+    "semantics": "the adapter's firmware. an identifier read once from the device's own identity call and held Never null.",
+    "staleness": "meta",
+    "unit": null
+   }
+  ],
+  "actions": [
+   {
+    "$comment": "No verify field: `circuits` is a list. The wire reads the status once after the write and returns the circuit's state as `reads`.",
+    "duration_seconds": 5,
+    "effect": "The named circuit switches on or off; Pool and Spa start or stop the pump.",
+    "params": [
+     {
+      "datatype": "string",
+      "meaning": "a circuit's name exactly as the controller names it, which the `circuits` field lists; a name the controller does not hold is refused",
+      "name": "circuit",
+      "range": null,
+      "required": true,
+      "unit": null
+     },
+     {
+      "datatype": "boolean",
+      "meaning": "true = on, false = off",
+      "name": "on",
+      "range": "true|false",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_circuit",
+    "verify": null
+   },
+   {
+    "$comment": "No verify field: the set point read back is pool_setpoint_f or spa_setpoint_f by `body`, and a verify names one field. The wire reads the status once after the write and returns the body's set point as `reads`.",
+    "duration_seconds": 5,
+    "effect": "The body's heat set point moves to the given temperature.",
+    "params": [
+     {
+      "datatype": "string",
+      "meaning": "the body of water",
+      "name": "body",
+      "range": "pool|spa",
+      "required": true,
+      "unit": null
+     },
+     {
+      "datatype": "integer",
+      "meaning": "the heat set point; the driver also refuses one outside the range the controller's own config gives that body",
+      "name": "temperature_f",
+      "range": "40..104",
+      "required": true,
+      "unit": "F"
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_heat_temp",
+    "verify": null
+   },
+   {
+    "$comment": "No verify field, for the reason set_heat_temp gives; the wire returns the body's heat mode read back as `reads`.",
+    "duration_seconds": 5,
+    "effect": "The body's heat source changes; heater lets the gas heater fire while the pump runs below the set point.",
+    "params": [
+     {
+      "datatype": "string",
+      "meaning": "the body of water",
+      "name": "body",
+      "range": "pool|spa",
+      "required": true,
+      "unit": null
+     },
+     {
+      "datatype": "string",
+      "meaning": "Pentair's heat mode, screenlogicpy HEAT_MODE 0..3",
+      "name": "mode",
+      "range": "off|solar|solar preferred|heater",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_heat_mode",
+    "verify": null
+   },
+   {
+    "$comment": "Nothing reads it back: the controller pushes colour progress only to a connection that subscribed.",
+    "duration_seconds": 5,
+    "effect": "Every colour-capable pool light takes the command: off, on, a colour or a show.",
+    "params": [
+     {
+      "datatype": "string",
+      "meaning": "Pentair's colour-light command, screenlogicpy COLOR_MODE 0..21",
+      "name": "mode",
+      "range": "all off|all on|color set|color sync|color swim|party|romance|caribbean|american|sunset|royal|save|recall|blue|green|red|white|magenta|thumper|next mode|reset|hold",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_color_lights",
+    "verify": null
+   }
+  ],
+  "$comment": "A Pentair pool controller behind a ScreenLogic adapter, tried on an EasyTouch2. It speaks Pentair's BINARY protocol on port 80, which is not a web server and which curl cannot probe. NO CREDENTIAL EXISTS: the login's sixteen-byte password field is not checked on a local connection, so the LAN can simply command it. Circuits (Pool and Spa start the pump), heat set point, heat mode and the colour lights are written; whether one is sent is the caller's decision. The names of the circuits are the controller's: one fact has one owner, and the wall panel is it."
+ },
+ {
+  "type": "power-controller",
+  "headline": "outlets",
+  "label": "Power controller",
+  "state": [
+   {
+    "datatype": "json",
+    "field": "outlets",
+    "freshness": "last-known",
+    "max_age_seconds": 7200,
+    "nullable": false,
+    "range": null,
+    "semantics": "the box's outlets as it lists them: [{outlet, name, on}], outlet numbered from 1, `on` true when the outlet has power. Never null: declared from code.",
+    "staleness": "served held, read by the reach's loop at a connection per exchange; at most max_age_seconds old",
+    "unit": null
+   }
+  ],
+  "actions": [
+   {
+    "$comment": "No verify: `outlets` is a list and a verify reads one field. The driver refuses an outlet the box does not list; the next read shows the state.",
+    "duration_seconds": 10,
+    "effect": "The outlet gets power, after the box's power-on delay for it.",
+    "params": [
+     {
+      "datatype": "integer",
+      "meaning": "the outlet's number as the box lists it in `outlets`",
+      "name": "outlet",
+      "range": "1..12",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "outlet_on",
+    "verify": null
+   },
+   {
+    "$comment": "Not reversible: on an outlet that feeds the network the outlet_on that would undo it cannot arrive. No verify, as for outlet_on.",
+    "duration_seconds": 5,
+    "effect": "The outlet loses power, and whatever it feeds goes dark. An outlet that feeds the modem, the router or a switch cuts the path this command travels, and only a person at the house turns it back on.",
+    "params": [
+     {
+      "datatype": "integer",
+      "meaning": "the outlet's number as the box lists it in `outlets`",
+      "name": "outlet",
+      "range": "1..12",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": false,
+    "verb": "outlet_off",
+    "verify": null
+   },
+   {
+    "$comment": "Needs confirm: it interrupts the equipment on the outlet. The box brings the outlet back itself. No verify, as for outlet_on.",
+    "duration_seconds": 30,
+    "effect": "The outlet loses power and gets it back after the box's power-on delay: whatever it feeds restarts.",
+    "params": [
+     {
+      "datatype": "integer",
+      "meaning": "the outlet's number as the box lists it in `outlets`",
+      "name": "outlet",
+      "range": "1..12",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": false,
+    "verb": "outlet_reset",
+    "verify": null
+   }
+  ],
+  "$comment": "A WattBox IP power controller, tried on a WB-800-IPVM-12, read and commanded over its own telnet integration (SnapAV WattBox Integration Protocol v1.7) on the `telnet-wattbox-outlets` driver. Its outlets are its own, and actions live on a type, so the outlet is a param, not a row."
+ },
+ {
+  "type": "sensor",
+  "headline": "state",
+  "label": "Sensor",
+  "state": [
+   {
+    "datatype": "string",
+    "field": "state",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": "…",
+    "semantics": "the panel's word for the sensor — an open range until the library's names are recorded Never null.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   }
+  ],
+  "actions": [],
+  "$comment": "Read-only by definition."
+ },
+ {
+  "type": "shade",
+  "headline": "position",
+  "label": "Shades",
+  "state": [
+   {
+    "datatype": "float",
+    "field": "position",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": "0..1",
+    "semantics": "1 = fully open, 0 = fully closed. Never null.",
+    "staleness": "served from the shade's last report; a shade reports when it moves, and on a ?refresh=true / ?updateBatteryLevel=true read",
+    "unit": null
+   },
+   {
+    "datatype": "float",
+    "field": "tilt",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": "0..1",
+    "semantics": "the vanes' tilt, 0 = shut, 1 = fully turned, on a shade whose gateway capability has vanes (capability 1, Bottom Up TiltOnClosed). Null on every other shade: the gateway reports tilt 0 for a shade with no vanes, and that 0 is not a reading. Nullable: declared from code.",
+    "staleness": "same as position",
+    "unit": null
+   },
+   {
+    "datatype": "enum",
+    "field": "battery",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": "0|1|2|3|4",
+    "semantics": "batteryStatus on the wire: 0 dead, 1 low, 2 medium, 3 good, 4 plugged-in. Null: the hub has had no contact with the shade — battery and signal both null after a movement command is no-contact, not staleness. Nullable.",
+    "staleness": "same as position. null battery AND null signal after a movement command is no-contact, not staleness",
+    "unit": null
+   },
+   {
+    "datatype": "integer",
+    "field": "signal",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": "-100..0",
+    "semantics": "signalStrength on the wire. Null: the hub has had no contact with the shade (see battery). Nullable.",
+    "staleness": "same as position",
+    "unit": "dBm"
+   }
+  ],
+  "actions": [
+   {
+    "$comment": "duration_seconds is the author's number, not a measurement. So is the jog's step, 0.03: it exceeds the door's 0.02 numeric verify tolerance, so `verified: false` on the away act is the unmoved shade.",
+    "duration_seconds": 25,
+    "effect": "The shade travels to the given position.",
+    "params": [
+     {
+      "datatype": "float",
+      "meaning": "1 = open, 0 = closed",
+      "name": "primary",
+      "range": "0..1",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable",
+     "reachable"
+    ],
+    "reversible": true,
+    "verb": "set_position",
+    "verify": {
+     "expect_from_param": "primary",
+     "field": "position"
+    }
+   },
+   {
+    "$comment": "duration_seconds is the author's number, not a measurement.",
+    "duration_seconds": 25,
+    "effect": "The shade travels fully open.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable",
+     "reachable"
+    ],
+    "reversible": true,
+    "verb": "open",
+    "verify": {
+     "expect": 1,
+     "field": "position"
+    }
+   },
+   {
+    "$comment": "duration_seconds is the author's number, not a measurement.",
+    "duration_seconds": 25,
+    "effect": "The shade travels fully closed.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable",
+     "reachable"
+    ],
+    "reversible": true,
+    "verb": "close",
+    "verify": {
+     "expect": 0,
+     "field": "position"
+    }
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "The shade halts where it is.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable",
+     "reachable"
+    ],
+    "reversible": true,
+    "verb": "stop",
+    "verify": null
+   },
+   {
+    "$comment": "duration_seconds is the author's number, not a measurement.",
+    "duration_seconds": 10,
+    "effect": "The shade's vanes turn to the given tilt. Admitted only on a shade whose capability has vanes, and on a TiltOnClosed shade only while it is closed; the driver reads the shade first and refuses any other by its name and capability.",
+    "params": [
+     {
+      "datatype": "float",
+      "meaning": "0 = vanes shut, 1 = vanes fully turned",
+      "name": "tilt",
+      "range": "0..1",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable",
+     "reachable"
+    ],
+    "reversible": true,
+    "verb": "set_tilt",
+    "verify": {
+     "expect_from_param": "tilt",
+     "field": "tilt"
+    }
+   },
+   {
+    "duration_seconds": 3,
+    "effect": "The shade moves a short way and back, where it was — a way to find which shade is which. Its position does not change, so nothing is read back.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable",
+     "reachable"
+    ],
+    "reversible": true,
+    "verb": "jog",
+    "verify": null
+   }
+  ],
+  "$comment": "Hunter Douglas shades, tried on a PowerView Gen 3 gateway. A type with actions: [] is read-only BECAUSE NOTHING HAS BEEN PROVEN, not because the thing cannot move — the register says what is known, and 'no verb here yet' is a fact about us."
+ },
+ {
+  "type": "shade-gateway",
+  "headline": null,
+  "label": "Shade gateway",
+  "state": [
+   {
+    "datatype": "json",
+    "field": "members",
+    "freshness": "last-known",
+    "max_age_seconds": 600,
+    "nullable": false,
+    "range": null,
+    "semantics": "what the gateway reports it holds — the composition's input for its family. Required of a gateway row that has a route of its own. Never null.",
+    "staleness": "last-known",
+    "unit": null
+   }
+  ],
+  "actions": [],
+  "$comment": "The PowerView gateway itself. It carries no verb of its own -- everything is done to the shades behind it, so a device of this type is via-target, never an action target."
+ },
+ {
+  "type": "solar-ct",
+  "headline": "W",
+  "label": "Solar CT",
+  "state": [
+   {
+    "datatype": "float",
+    "field": "W",
+    "freshness": "live",
+    "history_seconds": 60,
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "active power through the CT. Never null.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": "W"
+   },
+   {
+    "datatype": "float",
+    "field": "V",
+    "freshness": "live",
+    "history_seconds": 60,
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "voltage at the CT. Never null.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": "V"
+   },
+   {
+    "datatype": "float",
+    "field": "pf",
+    "freshness": "live",
+    "history_seconds": 60,
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "power factor. Never null.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "float",
+    "field": "whDlvd",
+    "freshness": "live",
+    "history_seconds": 60,
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "the delivered-energy counter. Never null.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": "Wh"
+   },
+   {
+    "datatype": "float",
+    "field": "whRcvd",
+    "freshness": "live",
+    "history_seconds": 60,
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "the received-energy counter. Never null.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": "Wh"
+   }
+  ],
+  "actions": [],
+  "$comment": "One current transformer of an Enphase IQ Gateway, keyed enphase:<eid>:<channel> and composed from the gateway's members reading as a lamp is from its bridge. A meter: it reads and drives nothing."
+ },
+ {
+  "type": "solar-gateway",
+  "headline": null,
+  "label": "Solar",
+  "state": [
+   {
+    "datatype": "json",
+    "field": "members",
+    "freshness": "last-known",
+    "max_age_seconds": 600,
+    "nullable": false,
+    "range": null,
+    "semantics": "what the gateway reports it holds — the composition's input for its family. Required of a gateway row that has a route of its own. Never null.",
+    "staleness": "last-known",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "tz",
+    "freshness": "last-known",
+    "max_age_seconds": 3600,
+    "nullable": false,
+    "range": null,
+    "semantics": "the site's UTC offset as text (-0400), read from the gateway's /home.json: its zone by name, else its own wall clock rounded to a quarter hour. The gateway is the authority for its own site, never the reading host. Never null.",
+    "staleness": "last-known",
+    "unit": null
+   }
+  ],
+  "actions": [],
+  "$comment": "Read-only by nature."
+ },
+ {
+  "type": "television",
+  "headline": "on",
+  "label": "Television",
+  "state": [
+   {
+    "datatype": "boolean",
+    "field": "on",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": "true|false",
+    "semantics": "BY ROUTE. samsung: the set answered its local door — a Tizen set drops its network in standby, so off reads as no answer, never false. smartthings: the cloud's switch capability, which answers while the set sleeps. The preferred route's value is served. Never null.",
+    "staleness": "served held, read from the set by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "power_state",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "on|standby|…",
+    "semantics": "the set's own word, kept raw so a reader can disagree with `on`. Never null.",
+    "staleness": "served held, read from the set by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "model",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "the set's model code as it reports it, e.g. QN82Q6DTAFXZA. Never null.",
+    "staleness": "served held, read from the set by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "display_name",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "the name the set answers to on the network, which is the vendor's and not this register's. Never null.",
+    "staleness": "served held, read from the set by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "resolution",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "panel resolution as the set reports it, e.g. 3840x2160. Never null.",
+    "staleness": "served held, read from the set by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "os",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": null,
+    "semantics": "Tizen on a Samsung set. Never null.",
+    "staleness": "served held, read from the set by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "firmware",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": null,
+    "semantics": "BY ROUTE. samsung: the version the set's local door reports. smartthings: the version the cloud last recorded for it. Never null.",
+    "staleness": "served held, read from the set by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "network",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "wired|wireless",
+    "semantics": "how the set is attached. Never null.",
+    "staleness": "served held, read from the set by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "boolean",
+    "field": "token_auth",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "true|false",
+    "semantics": "the set requires a pairing token for control. It is the reason this type declares NO actions: the token is issued once, behind a prompt somebody accepts on the screen with the remote in hand. Never null.",
+    "staleness": "served held, read from the set by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "integer",
+    "field": "volume",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": "0..100",
+    "semantics": "BY ROUTE, the SET'S OWN volume, 0..100 on every route — NOT the register's usual 0..1. smartthings: as the cloud holds it; READ IT WITH `volume_as_of`: on one set this is 0 with an old timestamp, because the set's volume is disabled while its audio is routed out over HDMI. sony: the speaker output's volume from getVolumeInformation. Null: a Sony set in standby, which refuses the audio read [40005, Display Is Turned off]. Nullable.",
+    "staleness": "served held, read from the cloud by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "volume_as_of",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": "ISO 8601 timestamp",
+    "semantics": "WHEN the cloud last saw that volume. Carried because SmartThings keeps reporting the last value it ever saw, so a stale attribute and a live one are indistinguishable without it. This is the field that turns a wrong-looking 0 into a true statement. Never null.",
+    "staleness": "served held, read from the cloud by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "boolean",
+    "field": "muted",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": "true|false",
+    "semantics": "BY ROUTE. smartthings: the set's mute state as the cloud holds it. sony: the speaker output's mute from getVolumeInformation; at volume 0 the set reports itself muted. Null: a Sony set in standby, which refuses the audio read [40005, Display Is Turned off]. Nullable.",
+    "staleness": "served held, read from the cloud by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "input",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": "dtv|HDMI1|HDMI2|…",
+    "semantics": "BY ROUTE. smartthings: the selected input's id. sony: hdmi1..hdmi4 for an HDMI port, else the set's own source name (tv:atsct, extInput:composite). Null: a Sony set in standby, or showing an app or its home screen (getPlayingContentInfo refused [7, Illegal State]). Nullable.",
+    "staleness": "served held, read from the cloud by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "json",
+    "field": "inputs",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": null,
+    "semantics": "every input the set declares, by NAME rather than id — e.g. 'TV' and a soundbar, which is how the soundbar shows up in the television's own row Range: list of names. A JSON list (datatype json). Never null.",
+    "staleness": "served held, read from the cloud by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "picture_mode",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": null,
+    "semantics": "the selected picture mode. Never null.",
+    "staleness": "served held, read from the cloud by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "sound_mode",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": null,
+    "semantics": "the selected sound mode. Never null.",
+    "staleness": "served held, read from the cloud by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "playback",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": "playing|paused|stopped",
+    "semantics": "playback state, null when the set reports none. Null: SmartThings reports no playback status for the set. Nullable.",
+    "staleness": "served held, read from the cloud by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "channel_name",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": null,
+    "semantics": "what the set says it is showing — an app id such as '9Ur5IzDKqV.TizenYouTube' when the source is an app rather than a broadcast channel. Never null.",
+    "staleness": "served held, read from the cloud by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "category",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": null,
+    "semantics": "the cloud's own device category, e.g. 'tv'. Never null.",
+    "staleness": "served held, read from the cloud by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   }
+  ],
+  "actions": [
+   {
+    "duration_seconds": 3,
+    "effect": "The set wakes from networked standby (its Remote start at 'On (networked standby)').",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "on",
+    "verify": {
+     "expect": true,
+     "field": "on"
+    }
+   },
+   {
+    "duration_seconds": 3,
+    "effect": "The set goes to standby.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "off",
+    "verify": {
+     "expect": false,
+     "field": "on"
+    }
+   },
+   {
+    "duration_seconds": null,
+    "effect": "The set opens YouTube and plays the video.",
+    "params": [
+     {
+      "datatype": "string",
+      "meaning": "a YouTube video id, the 11 characters after watch?v= — REFUSED when it is not one",
+      "name": "video",
+      "range": null,
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "play",
+    "verify": null
+   },
+   {
+    "duration_seconds": 1,
+    "effect": "One volume-up key on the set's remote (Samsung). Verifies nothing: the set's local door serves no volume.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "volume_up",
+    "verify": null
+   },
+   {
+    "duration_seconds": 1,
+    "effect": "One volume-down key on the set's remote (Samsung). Verifies nothing: the set's local door serves no volume.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "volume_down",
+    "verify": null
+   },
+   {
+    "duration_seconds": 1,
+    "effect": "The set's mute key (Samsung), a toggle: the same verb again undoes it. Verifies nothing: the set's local door serves no mute.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "mute",
+    "verify": null
+   },
+   {
+    "duration_seconds": 1,
+    "effect": "One channel-up key on the set's remote (Samsung). Verifies nothing: the set's local door serves no channel.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "channel_up",
+    "verify": null
+   },
+   {
+    "duration_seconds": 1,
+    "effect": "One channel-down key on the set's remote (Samsung). Verifies nothing: the set's local door serves no channel.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "channel_down",
+    "verify": null
+   },
+   {
+    "duration_seconds": 1,
+    "effect": "One named key on the set's remote (Samsung). Verifies nothing: the set's local door serves no state a key moves.",
+    "params": [
+     {
+      "datatype": "string",
+      "meaning": "the remote key's name. KEY_POWER is not one: power is on and off, which read back. REFUSED when not in the list",
+      "name": "button",
+      "range": "KEY_HOME|KEY_RETURN|KEY_EXIT|KEY_MENU|KEY_SOURCE|KEY_GUIDE|KEY_INFO|KEY_UP|KEY_DOWN|KEY_LEFT|KEY_RIGHT|KEY_ENTER|KEY_PLAY|KEY_PAUSE|KEY_STOP|KEY_FF|KEY_REWIND|KEY_0|KEY_1|KEY_2|KEY_3|KEY_4|KEY_5|KEY_6|KEY_7|KEY_8|KEY_9|KEY_VOLUP|KEY_VOLDOWN|KEY_MUTE|KEY_CHUP|KEY_CHDOWN|KEY_HDMI1|KEY_HDMI2|KEY_HDMI3|KEY_HDMI4",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "key",
+    "verify": null
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "The set's speaker mutes or unmutes (Sony).",
+    "params": [
+     {
+      "datatype": "boolean",
+      "meaning": "true mutes the set's speaker, false unmutes it (Sony)",
+      "name": "muted",
+      "range": "true|false",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_mute",
+    "verify": {
+     "expect_from_param": "muted",
+     "field": "muted"
+    }
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "The set's speaker volume moves to the given level (Sony).",
+    "params": [
+     {
+      "datatype": "integer",
+      "meaning": "the set's own volume, 0..100, the same scale as the `volume` field (Sony). REFUSED out of range rather than clamped. At 0 the set mutes itself",
+      "name": "volume",
+      "range": "0..100",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_volume",
+    "verify": {
+     "expect_from_param": "volume",
+     "field": "volume"
+    }
+   },
+   {
+    "duration_seconds": 3,
+    "effect": "The set switches to the given HDMI input (Sony). A Samsung switches inputs with `key` KEY_HDMI1..4, which verifies nothing.",
+    "params": [
+     {
+      "datatype": "string",
+      "meaning": "the HDMI port. REFUSED when not one of the four",
+      "name": "input",
+      "range": "hdmi1|hdmi2|hdmi3|hdmi4",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_input",
+    "verify": {
+     "expect_from_param": "input",
+     "field": "input"
+    }
+   }
+  ],
+  "$comment": "TWO ROUTES, TWO FIELD SETS, ONE TYPE — and the state list is their UNION. A Samsung's LOCAL door (api/samsung.py, port 8001) answers only while the set is awake and gives identity: model, display_name, resolution, os, network, token_auth. Its CLOUD (api/smartthings.py) reaches a set in standby and gives behaviour: volume, mute, input, modes, playback, channel. A reader gets whichever route answered, so every field says which one it comes from in its semantics rather than the type pretending both always arrive. ACTIONS: on and off on a Sony or a Samsung; play (a YouTube video) on a Samsung alone, whose DIAL door takes it, with no verify: no route reads which video is playing. A Samsung's remote keys — volume_up, volume_down, mute, channel_up, channel_down, key — verify nothing: its local door serves no volume, mute, input or channel. set_mute, set_volume and set_input are a Sony's, verified on `muted`, `volume` and `input`; a Samsung refuses set_input driver-cannot and switches inputs with `key` KEY_HDMI1..4.",
+  "sleeps": true
+ },
+ {
+  "type": "thermostat",
+  "headline": "temperature",
+  "label": "Thermostat",
+  "state": [
+   {
+    "datatype": "integer",
+    "field": "temperature",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": null,
+    "semantics": "what the thermostat measures now. Never null.",
+    "staleness": "the cloud's last report from the device",
+    "unit": "F"
+   },
+   {
+    "datatype": "string",
+    "field": "status",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": null,
+    "semantics": "what the system is doing — Cooling, Heating, System Idle. Never null.",
+    "staleness": "same",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "operating_state",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": null,
+    "semantics": "the vendor's machine-readable form of status. Never null.",
+    "staleness": "same",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "mode",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": "auto|cool|heat|off|emheat",
+    "semantics": "what the system is allowed to do, in the register's words; each driver maps its wire's words both ways (TCC's two auto positions both read auto) Never null.",
+    "staleness": "same",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "run_mode",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": "schedule|temporary|permanent",
+    "semantics": "the ACTIVE mode's hold: null in auto and off, as setpoint is Null in `auto` and `off`: the active mode holds nothing. Nullable.",
+    "staleness": "same",
+    "unit": null
+   },
+   {
+    "datatype": "integer",
+    "field": "setpoint_heat",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": "55..90",
+    "semantics": "the heat setpoint. The RANGE IS THE DEVICE'S OWN and is read from it, not declared here. Never null.",
+    "staleness": "same",
+    "unit": "F"
+   },
+   {
+    "datatype": "integer",
+    "field": "setpoint_cool",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": "60..99",
+    "semantics": "the cool setpoint, same rule. Never null.",
+    "staleness": "same",
+    "unit": "F"
+   },
+   {
+    "datatype": "json",
+    "field": "limits",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": null,
+    "semantics": "the device's own setpoint bounds, increment and the minimum gap it enforces between heat and cool (4F here). Carried because the vendor refuses an out-of-range value WITHOUT saying what the range is. A JSON object (datatype json). Null when the portal's answer omits a bound: a null reading, which set_and_hold refuses `stale-precondition` naming `limits` before the wire — a number is never written against an unread bound. Nullable declared from code; graded against the recording once it is taken.",
+    "staleness": "same",
+    "unit": null
+   },
+   {
+    "datatype": "integer",
+    "field": "setpoint",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": null,
+    "semantics": "the active mode's setpoint — null in auto and off Null in `auto` and `off`: the active mode has no setpoint. Nullable.",
+    "staleness": "last-known",
+    "unit": "F"
+   },
+   {
+    "datatype": "boolean",
+    "field": "permanent_hold",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": null,
+    "semantics": "true when either mode is held — the fact `release` clears. Never null.",
+    "staleness": "last-known",
+    "unit": null
+   },
+   {
+    "datatype": "boolean",
+    "field": "reachable",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": false,
+    "range": null,
+    "semantics": "whether the portal reports the thermostat on its network: null where the portal's answer carries no such flag, false only when the portal says so. Never null.",
+    "staleness": "served held, refreshed by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "fan_mode",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": "auto|on|circulate|follow_schedule",
+    "semantics": "the system fan's mode, in the register's words: auto runs it with heating and cooling, on runs it always, circulate runs it part of each hour, follow_schedule lets the schedule choose (TCC alone). Null where the vendor's answer carries no fan. Nullable: declared from code.",
+    "staleness": "same",
+    "unit": null
+   },
+   {
+    "datatype": "json",
+    "field": "fan_modes",
+    "freshness": "last-known",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": null,
+    "semantics": "the fan modes this thermostat offers now, a list in the register's words — read from the device, never assumed; set_fan refuses any other. A JSON list (datatype json). Null where the vendor's answer carries no fan. Nullable: declared from code.",
+    "staleness": "same",
+    "unit": null
+   }
+  ],
+  "actions": [
+   {
+    "duration_seconds": 5,
+    "effect": "The system changes mode. The schedule and both setpoints are untouched.",
+    "params": [
+     {
+      "datatype": "string",
+      "meaning": "what the system may do. OFF means no heating and no cooling — in a hot or a cold season that is a decision, not a convenience",
+      "name": "mode",
+      "range": "auto|cool|heat|off|emheat",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "requires": [
+     {
+      "device": "self",
+      "equals": true,
+      "field": "reachable"
+     }
+    ],
+    "reversible": true,
+    "verb": "set_mode",
+    "verify": {
+     "expect_from_param": "mode",
+     "field": "mode"
+    }
+   },
+   {
+    "$comment": "duration_seconds 5 is set_mode's, seeded here by the author — not measured.",
+    "duration_seconds": 5,
+    "effect": "The active mode's setpoint moves and a permanent hold is set, in one request.",
+    "params": [
+     {
+      "datatype": "integer",
+      "meaning": "the setpoint for the active mode; its bound is the device's own limits for that mode, refused out-of-range by the driver",
+      "name": "temperature",
+      "range": null,
+      "required": true,
+      "unit": "F"
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "requires": [
+     {
+      "device": "self",
+      "equals": true,
+      "field": "reachable"
+     }
+    ],
+    "reversible": true,
+    "verb": "set_and_hold",
+    "verify": [
+     {
+      "expect_from_param": "temperature",
+      "field": "setpoint"
+     },
+     {
+      "expect": true,
+      "field": "permanent_hold"
+     }
+    ]
+   },
+   {
+    "$comment": "duration_seconds 5 is set_mode's, seeded here by the author — not measured.",
+    "duration_seconds": 5,
+    "effect": "The hold is released and the schedule has its thermostat back.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "requires": [
+     {
+      "device": "self",
+      "equals": true,
+      "field": "reachable"
+     }
+    ],
+    "reversible": true,
+    "verb": "release",
+    "verify": {
+     "expect": false,
+     "field": "permanent_hold"
+    }
+   },
+   {
+    "$comment": "duration_seconds 5 is set_mode's, seeded here by the author — not measured.",
+    "duration_seconds": 5,
+    "effect": "The system fan changes mode. The system mode, the setpoints and the hold are untouched.",
+    "params": [
+     {
+      "datatype": "string",
+      "meaning": "the fan mode; a mode this thermostat does not offer (its own `fan_modes`) is refused out-of-range by the driver",
+      "name": "mode",
+      "range": "auto|on|circulate|follow_schedule",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "requires": [
+     {
+      "device": "self",
+      "equals": true,
+      "field": "reachable"
+     }
+    ],
+    "reversible": true,
+    "verb": "set_fan",
+    "verify": {
+     "expect_from_param": "mode",
+     "field": "fan_mode"
+    }
+   }
+  ],
+  "$comment": "A Trane or American Standard thermostat on Nexia, tried on an XL950, or a Honeywell one on Total Connect Comfort. The XL950 has NO local API and no local listener, so 'no cloud' is not available at any price. It is driven through mynexia.com, the mobile API the phone app uses. The API is HATEOAS — a thermostat reports the action URLs it will accept RIGHT NOW and they change with its state — so the driver follows links and refuses rather than constructing a path the device is not offering."
+ },
+ {
+  "type": "unclassified",
+  "headline": null,
+  "label": "Unclassified",
+  "state": [],
+  "actions": [],
+  "$comment": "A device the classifier could not place. It is registered rather than dropped — silence about a device is the one outcome this must not have."
+ },
+ {
+  "type": "ups",
+  "headline": "status",
+  "label": "UPS",
+  "state": [
+   {
+    "datatype": "json",
+    "field": "status",
+    "freshness": "last-known",
+    "max_age_seconds": 7200,
+    "nullable": true,
+    "range": null,
+    "semantics": "the UPS's own words for its power, as a list of ONLINE, ON_BATTERY and LOW_BATTERY — each driver mapping its door's tokens; `[]` where the reply carries a status none maps, null where it carries none. Nullable.",
+    "staleness": "served held, read by the reach's loop at a connection per exchange; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "float",
+    "field": "charge_percent",
+    "freshness": "last-known",
+    "max_age_seconds": 7200,
+    "nullable": false,
+    "range": "0..100",
+    "semantics": "the battery's charge, percent. Never null.",
+    "staleness": "served held, read by the reach's loop at a connection per exchange; at most max_age_seconds old",
+    "unit": "%"
+   },
+   {
+    "datatype": "float",
+    "field": "runtime_minutes",
+    "freshness": "last-known",
+    "max_age_seconds": 7200,
+    "nullable": false,
+    "range": null,
+    "semantics": "minutes of battery left at the present load, as the door that reports one says. Never null.",
+    "staleness": "served held, read by the reach's loop at a connection per exchange; at most max_age_seconds old",
+    "unit": "min"
+   },
+   {
+    "datatype": "string",
+    "field": "alarm",
+    "freshness": "last-known",
+    "max_age_seconds": 7200,
+    "nullable": true,
+    "range": null,
+    "semantics": "the UPS's alarm text; NUT serves none while healthy, so null is a measured `no alarm` on a route that carries the field. Nullable.",
+    "staleness": "served held, read by the reach's loop at a connection per exchange; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "battery_health",
+    "freshness": "last-known",
+    "max_age_seconds": 7200,
+    "nullable": false,
+    "range": null,
+    "semantics": "the battery's health in the WattBox's word (Good, …) Never null.",
+    "staleness": "served held, read by the reach's loop at a connection per exchange; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "boolean",
+    "field": "mains_lost",
+    "freshness": "last-known",
+    "max_age_seconds": 7200,
+    "nullable": false,
+    "range": null,
+    "semantics": "whether the door fed from the wall says mains is lost. Never null.",
+    "staleness": "served held, read by the reach's loop at a connection per exchange; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "beeper",
+    "freshness": "last-known",
+    "max_age_seconds": 7200,
+    "nullable": true,
+    "range": null,
+    "semantics": "the UPS's beeper in upsd's own word — enabled, disabled or muted (`ups.beeper.status`) Null: the unit publishes no beeper status. Nullable: declared from code.",
+    "staleness": "served held, read by the reach's loop at a connection per exchange; at most max_age_seconds old",
+    "unit": null
+   }
+  ],
+  "actions": [
+   {
+    "$comment": "No verify: this unit publishes no test result variable, and its status maps no test token. The upsd `OK` is the act's answer.",
+    "duration_seconds": 30,
+    "effect": "The UPS runs its quick battery test (NUT `test.battery.start.quick`): the load moves to the battery for a few seconds and back. On a failing pack the load can drop — a pack can be electrically gone while the unit reads on line.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": false,
+    "verb": "test_battery",
+    "verify": null
+   },
+   {
+    "$comment": "No verify: nothing read says a test is running. The upsd `OK` is the act's answer.",
+    "duration_seconds": 5,
+    "effect": "A running battery test stops (NUT `test.battery.stop`); the load returns to mains.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "stop_test",
+    "verify": null
+   },
+   {
+    "duration_seconds": 5,
+    "effect": "The UPS's beeper sounds its alarms again (NUT `beeper.enable`).",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "beeper_enable",
+    "verify": {
+     "expect": "enabled",
+     "field": "beeper"
+    }
+   },
+   {
+    "duration_seconds": 5,
+    "effect": "The UPS's beeper is silenced for every alarm until it is enabled (NUT `beeper.disable`).",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "beeper_disable",
+    "verify": {
+     "expect": "disabled",
+     "field": "beeper"
+    }
+   }
+  ],
+  "$comment": "A UPS. Its fields are the ones the `ups` rule's verdict reads, each `max_age_seconds` 7200, so the derived period is an hourly read. THE COMMANDS ARE NUT's INSTANT COMMANDS through a `tcp-nut` route: only those an APC unit's upsd LISTs, which has no beeper mute. A `tcp-nut-runtime` row carries no command call, so a command there refuses `driver-cannot`. Outlets switched by a WattBox are that device's, a `power-controller`."
+ },
+ {
+  "type": "water-heater",
+  "headline": "setpoint_f",
+  "label": "Water heater",
+  "state": [
+   {
+    "datatype": "integer",
+    "field": "setpoint_f",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": "100..140",
+    "semantics": "the temperature the heater holds, as the heater last reported it (`info.domestic_temperature`). Nullable: declared from code.",
+    "staleness": "served held, read from the Rinnai's cloud by the reach's loop; at most max_age_seconds old",
+    "unit": "F"
+   },
+   {
+    "datatype": "integer",
+    "field": "outlet_temp_f",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": "0..",
+    "semantics": "the water leaving the heater, as the heater last reported it (`info.m02_outlet_temperature`). Nullable: declared from code.",
+    "staleness": "served held, read from the Rinnai's cloud by the reach's loop; at most max_age_seconds old",
+    "unit": "F"
+   },
+   {
+    "datatype": "boolean",
+    "field": "recirculating",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": "true|false",
+    "semantics": "the recirculation pump is running (`shadow.recirculation_enabled`). Nullable: declared from code.",
+    "staleness": "served held, read from the Rinnai's cloud by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "boolean",
+    "field": "operating",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": "true|false",
+    "semantics": "the heater is switched on (`shadow.operation_enabled`). Nullable: declared from code.",
+    "staleness": "served held, read from the Rinnai's cloud by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "boolean",
+    "field": "vacation",
+    "freshness": "live",
+    "max_age_seconds": 900,
+    "nullable": true,
+    "range": "true|false",
+    "semantics": "vacation (holiday) mode is on (`shadow.schedule_holiday`). Nullable: declared from code.",
+    "staleness": "served held, read from the Rinnai's cloud by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   }
+  ],
+  "actions": [
+   {
+    "duration_seconds": 30,
+    "effect": "The heater holds the given outlet temperature.",
+    "params": [
+     {
+      "datatype": "integer",
+      "meaning": "the hot-water temperature to hold, in steps of 5. The driver REFUSES a value off the step rather than rounding it.",
+      "name": "fahrenheit",
+      "range": "100..140",
+      "required": true,
+      "unit": "F"
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_temperature",
+    "verify": {
+     "expect_from_param": "fahrenheit",
+     "field": "setpoint_f"
+    }
+   },
+   {
+    "duration_seconds": 30,
+    "effect": "The recirculation pump runs for the given minutes, heating the hot-water loop.",
+    "params": [
+     {
+      "datatype": "integer",
+      "meaning": "how long the recirculation pump runs",
+      "name": "minutes",
+      "range": "1..60",
+      "required": true,
+      "unit": "min"
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "start_recirculation",
+    "verify": {
+     "expect": true,
+     "field": "recirculating"
+    }
+   },
+   {
+    "duration_seconds": 30,
+    "effect": "The recirculation pump stops.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "stop_recirculation",
+    "verify": {
+     "expect": false,
+     "field": "recirculating"
+    }
+   },
+   {
+    "duration_seconds": 30,
+    "effect": "Vacation mode turns on or off; off restores the heater's schedule.",
+    "params": [
+     {
+      "datatype": "boolean",
+      "meaning": "true puts the heater in vacation mode; false returns it to its schedule",
+      "name": "on",
+      "range": null,
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_vacation",
+    "verify": {
+     "expect_from_param": "on",
+     "field": "vacation"
+    }
+   },
+   {
+    "duration_seconds": 30,
+    "effect": "The heater switches on or off.",
+    "params": [
+     {
+      "datatype": "boolean",
+      "meaning": "true switches the heater on; false switches it off, and no hot water is made",
+      "name": "on",
+      "range": null,
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_heater",
+    "verify": {
+     "expect_from_param": "on",
+     "field": "operating"
+    }
+   }
+  ],
+  "$comment": "A Rinnai tankless water heater through the Control-R cloud, tried on an RXP199iN."
+ }
+]

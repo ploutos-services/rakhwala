@@ -1,0 +1,19 @@
+{
+ "alert_owner": "cottage",
+ "homes": [
+  {"name": "COTTAGE", "entry": "property:cottage", "zone": "Europe/Lisbon"}
+ ],
+ "gateways": [
+  {"family": "hue", "home": "COTTAGE", "template": "hue_light", "key_prefix": "hue:cottage:"},
+  {"family": "shades", "home": "COTTAGE", "template": "powerview_shade", "key_prefix": "powerview:"}
+ ],
+ "credentials": {
+  "router": {},
+  "hue": {"HUE_KEY": ["HUE_KEY"]}
+ },
+ "vendor_apps": {},
+ "templates": {
+  "hue_light": {"type": "light", "controllable": true, "via": "Hue bridge", "routes": [{"kind": "direct", "driver": "hue", "reach": "lan:cottage:hue", "address": "127.0.0.1:18091", "auth_ref": "the bridge's key", "auth_env": "HUE_KEY", "preferred": true}]},
+  "powerview_shade": {"type": "shade", "controllable": true, "via": "PowerView gateway", "routes": [{"kind": "direct", "driver": "powerview", "reach": "lan:cottage:powerview", "address": "127.0.0.1:18092", "auth_ref": null, "preferred": true}]}
+ }
+}

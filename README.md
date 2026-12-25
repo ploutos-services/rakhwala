@@ -1,0 +1,123 @@
+# rakhwala
+
+*Rakhwala* (रखवाला) is Hindi for a keeper. rakhwala keeps a home: one API over the devices in it, whoever made them, and rules that run beside
+it. It runs in the home, on your own machine.
+
+By Umesh Mittal. Copyright Ploutos Services LLC, under the Apache License 2.0.
+
+**This is an alpha, 0.1.0.** It has run two homes. **Each driver has been tried only on the devices of those homes:** another model or firmware may
+answer differently. The API may still change. Those homes run the private repository this was taken from; they will move to this one.
+
+## What a home gets
+
+- **One list of devices.** Each with its room, its type, and how it is reached. A device that cannot be reached is listed, and says why.
+- **One way to command.** You name a device and a verb. rakhwala finds the wire, the address and the vendor's own words for it.
+- **The truth about a command.** `accepted`: the device took it. `verified`: the device was read again and did it. They are two answers, because vendors
+  answer "success" for a lamp that is switched off at the wall.
+- **A refusal with its reason.** Nothing is guessed: an unclear name, a value out of range, or a person who may not is refused by name, before anything is sent.
+- **Every reading with its age.** Reading rakhwala costs a device nothing: one session for each device or gateway, read at a pace you set.
+- **Rules that own up.** Each rule keeps what it saw, what it decided and what it did. A rule that fails or stops is reported.
+- **Everything is kept.** Readings, commands and decisions, in [khajana](https://github.com/ploutos-services/khajana).
+
+**What it does not have:** pages, a phone app, voice, or buttons to add a device. It is an API, and a home is set up in files.
+
+## Try it
+
+With Docker:
+
+    git clone https://github.com/ploutos-services/rakhwala && cd rakhwala
+    docker build -t rakhwala . && docker run --rm rakhwala
+
+Or with Python 3.11 or later, on Linux:
+
+    pip install -r api/requirements.txt
+    python3 demo/run.py --try
+
+It starts a cottage that does not exist, with pretend lamps, shades, a music player and a car charger. It lists them, switches a lamp on, and is refused
+twice. `python3 demo/run.py` alone leaves it running, and `demo/try.py` shows each request.
+
+The demo's store and sign-in are pretend too. A home that is kept needs the real ones, below.
+
+## Use it
+
+    GET  /v1/register/devices         every device
+    GET  /v1/state/Hall%20lamp        what it last said, each value with its age
+    GET  /v1/attention                the devices that need a person, and why
+    POST /v1/act                      {"device": "Hall lamp", "verb": "on"}
+
+`/v1/act` wants to know who asks: a program by its certificate, a person by a token from your sign-in, with the role `operator` on the client `rakhwala`.
+The readings are open to whoever can reach the server, so put it behind your own proxy. [api/ACT-API.md](api/ACT-API.md) has every field and every refusal.
+
+## What it speaks to
+
+| Kind | Drivers |
+|---|---|
+| Lights and shades | Philips Hue, Lutron RadioRA 2, Hunter Douglas PowerView (Gen 3), Somfy TaHoma |
+| Climate and water | Honeywell Total Connect Comfort, Trane Nexia, Gree mini-splits, Rinnai, Pentair ScreenLogic |
+| Kitchen and laundry | Miele, GE SmartHQ, LG ThinQ |
+| Sound and pictures | BluOS, Sony Bravia, Samsung |
+| Security and doors | alarm.com, Ring |
+| Power | Enphase, Tesla Wall Connector, UPSes by NUT, WattBox |
+| Network and the rest | eero, MikroTik (the list of devices on the network), Tuya |
+
+Lutron's protocol is Lutron's own document, *Lutron Integration Protocol* (040249), on their site; the repeater must have integration switched on.
+
+**Three vendors ask for a key of their app,** which is theirs and is not here. Without it that driver is off, and the others run. You supply it in
+`homes.json`, under `vendor_apps`:
+
+| Vendor | Names |
+|---|---|
+| `rinnai` | `pool_id`, `client_id`, `api_key` |
+| `thinq` | `api_key` |
+| `smarthq` | `client_id`, `client_secret`, `redirect_uri` |
+
+Miele and SmartThings want an application of your own, registered with them. Some of these clouds are not documented for the public: read the vendor's terms.
+
+## Keep a home with it
+
+**Around it** it needs:
+
+| | |
+|---|---|
+| A store | [khajana](https://github.com/ploutos-services/khajana), with one key for the API, one for the rules and one for the jobs |
+| A proxy | it ends the caller's TLS, and shows its own client certificate to rakhwala |
+| Sign-in, for people | any OpenID Connect issuer. Without one, only programs command |
+| Alerts | an Alertmanager. Without one, the rules run and nobody is told |
+
+[neenv](https://github.com/ploutos-services/neenv) sets up such ground.
+
+**The home is four files.** The ones here are the cottage's; put yours in their place.
+
+| File | Says |
+|---|---|
+| `homes.json` | the homes and their time zones, the gateways, and the *names* of the variables that carry each login. Never a password |
+| `devices.json` | the devices that no gateway lists, each with its address. With a MikroTik router, its leases list them |
+| `rules.json` | the rules this home runs, and their settings. A rule that is not here does not run |
+| `service.json` | every variable rakhwala reads, and what it is for |
+
+**The programs:**
+
+    python3 rakhwala.py api                    the server
+    python3 rakhwala.py register --publish     saves the devices in the store; daily
+    python3 rakhwala.py <rule> --watch         one process for each rule
+    python3 rakhwala.py <any of them> --check  what it lacks, by name; changes nothing
+
+**The rules:** `timed` (a device on and off by the clock), `arrive` (lights and garage door when a phone comes home), `presence` (thermostats follow the
+alarm panel), `shades` (weak batteries), `ups` (weak batteries and lost power).
+
+**Only one server commands.** Each path to a device belongs to one server, named in `RAKHWALA_OWNS_REACHES`. A copy you develop on owns none: it reads
+through the first, and cannot switch anything.
+
+## Safety
+
+- **Start with a lamp.** Read a device for some days before you command it. Then try locks, doors, ovens and heaters while standing beside them.
+- A command that cannot be undone wants `"confirm": true`.
+- The garage rule opens the door only when the alarm panel says that nobody armed it.
+- No smoke alarm, lock or medical device should depend on this.
+
+## The tests
+
+    pip install -r requirements-tests.txt
+    python3 run-tests.py
+
+They need git and this folder writable, and no device, no network and no store.

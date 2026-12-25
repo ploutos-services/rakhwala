@@ -1,0 +1,105 @@
+"""The OTP mailbox the owner's alarm.com mint reads.
+
+A NON-DRIVER CLIENT, IN A MODULE OF ITS OWN. Reading the mailbox is not a device exchange: it is
+not recorded, and its answers — mail, the code — never reach `recording()`. The owner imports this
+module and hands the mint `read_code` as a callable; the alarm.com driver and its wire import no
+non-driver client, so the wire walk's rule stands unchanged. It is on the scan's list of
+non-driver clients (api/clients.json).
+
+    read_code(after_epoch, deadline)   the first six-digit run in a message newer than
+                                       `after_epoch`, polled until `deadline`; blocking — the mint
+                                       awaits it on a thread of its own
+    mailbox_row()                      `api --check`'s row: the newest message the matcher
+                                       considers, by subject and age — never its code
+"""
+import time
+
+# The mailbox poll inside one mint, and its pace.
+MAILBOX_POLL_SECONDS = 10
+
+
+class NotConfigured(Exception):
+    """The mailbox the mint reads is not handed to this process."""
+
+
+OTP_QUERY = ('newer_than:1h (from:alarm.com OR subject:"verification" OR subject:"code" '
+             'OR subject:"one-time")')
+
+
+def _gmail_blob():
+    import json
+    import os
+    raw = os.environ.get("ADC_OTP_GMAIL_JSON") or ""
+    if not raw:
+        raise NotConfigured("ADC_OTP_GMAIL_JSON is not set — the owner's mint reads the code "
+                            "from that mailbox")
+    try:
+        return json.loads(raw)
+    except ValueError:
+        if not os.path.exists(raw):
+            raise NotConfigured("ADC_OTP_GMAIL_JSON is neither JSON nor a path to it")
+        return json.load(open(raw))
+
+
+def _gmail_token():
+    import json
+    import urllib.parse
+    import urllib.request
+    j = _gmail_blob()
+    body = urllib.parse.urlencode({"client_id": j["client_id"],
+                                   "client_secret": j["client_secret"],
+                                   "refresh_token": j["refresh_token"],
+                                   "grant_type": "refresh_token"}).encode()
+    r = json.load(urllib.request.urlopen(urllib.request.Request(j["token_uri"], data=body),
+                                         timeout=20))
+    return r["access_token"]
+
+
+def _gmail_get(url, token):
+    import json
+    import urllib.request
+    return json.load(urllib.request.urlopen(
+        urllib.request.Request(url, headers={"Authorization": "Bearer " + token}), timeout=20))
+
+
+def mailbox_messages(after_epoch=0, limit=10):
+    """[(epoch, subject, from, text)] — the messages the matcher would consider, newest first."""
+    import urllib.parse
+    token = _gmail_token()
+    base = "https://gmail.googleapis.com/gmail/v1/users/me/messages"
+    out = []
+    lst = _gmail_get(f"{base}?q={urllib.parse.quote(OTP_QUERY)}&maxResults={limit}", token)
+    for m in lst.get("messages", []):
+        full = _gmail_get(f"{base}/{m['id']}?format=full", token)
+        at = int(full.get("internalDate", 0)) / 1000
+        if at < after_epoch:
+            continue
+        hdrs = {h["name"].lower(): h["value"]
+                for h in full.get("payload", {}).get("headers", [])}
+        out.append((at, hdrs.get("subject", ""), hdrs.get("from", ""),
+                    full.get("snippet", "") + " " + hdrs.get("subject", "")))
+    return out
+
+
+def read_code(after_epoch, deadline):
+    """THE MAILBOX SEAM: the first six-digit run in a message newer than `after_epoch`, polled
+    until `deadline` (an epoch). Blocking; the mint awaits it on a thread of its own."""
+    import re
+    code = re.compile(r"\b(\d{6})\b")
+    while time.time() < deadline:
+        for _at, _subject, _from, text in mailbox_messages(after_epoch):
+            hit = code.search(text)
+            if hit:
+                return hit.group(1)
+        time.sleep(MAILBOX_POLL_SECONDS)
+    return None
+
+
+def mailbox_row():
+    """`api --check`'s mailbox row: the newest message the matcher considers, by subject and
+    age — never its code."""
+    msgs = sorted(mailbox_messages(), reverse=True)
+    if not msgs:
+        return "no message the matcher considers in the last hour"
+    at, subject, sender, _text = msgs[0]
+    return f"newest {int(time.time() - at)}s old, subject {subject!r} from {sender!r}"

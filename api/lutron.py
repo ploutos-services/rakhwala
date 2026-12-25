@@ -1,0 +1,244 @@
+"""The Lutron RadioRA 2 driver: what the processor answers, in the register's words.
+
+Its state wire is `wire_telnet_lutron.py` (the socket, the login, the recording); its members
+read — the integration report — rides the generic HTTP wire, the row's `members_transport`. This
+module says what to send and reads what came back, and imports no network client.
+
+WHY THIS FILE EXISTS, like api/gree.py and unlike every other driver
+
+`act.py` renders a driver's `calls` into an HTTP request. RadioRA 2 is neither HTTP nor
+request/response: it is a login prompt followed by a command stream, and the processor
+emits UNSOLICITED lines whenever anything in the house changes — including a hand at a
+keypad. So the wire lives in code and the driver row keeps the verb table.
+
+TWO BOXES, AND ONLY ONE TAKES THE INTEGRATION
+
+A Connect Bridge has telnet CLOSED. **The main repeater is a separate box and its
+integration port is open**, on Lutron's documented default logins unless they are changed.
+
+THE INTEGRATION IDS ARE NOT IN THIS FILE AND MUST NOT BE
+
+`http://<repeater>/DbXmlInfo.xml` serves the whole program unauthenticated — every
+output, area, keypad and programmed button. The repeater owns that document; a copy here
+would be a second owner that ages the first time somebody re-programs a keypad. The
+register reads it live, the same way the PowerView shades are read from their gateway.
+
+ONE CONNECTION PER CALL, DELIBERATELY
+
+A held connection would be the better shape for WATCHING (the unsolicited events are the
+only way this estate can see a human touch a switch) and it is the wrong shape for a door
+that acts: a dropped socket then fails the next command for a reason that happened
+minutes ago. Watching is a different job from acting, and when it is built it gets its own
+long-lived reader rather than sharing this one.
+"""
+
+import re
+import xml.etree.ElementTree as ET
+
+import wire
+
+PROMPT = b"GNET> "
+
+
+class WireError(Exception):
+    """The processor answered something this driver cannot read."""
+
+
+class CannotExpress(Exception):
+    """A value this system has no way to hold. NOT a transport fault — act.py maps the
+    two onto different refusals, and a caller told 'unreachable' goes looking at the
+    network for a fault that is in their own request."""
+
+
+def _output_level(buf, output_id):
+    """The last ~OUTPUT,<id>,1,<level> in the buffer, as a float.
+
+    The LAST one, not the first: a command echoes its own result and the processor may
+    also be reporting a change somebody else caused. Taking the earliest would answer
+    with the state before the write.
+    """
+    hits = re.findall(rb"~OUTPUT,%d,1,([0-9.]+)" % output_id, buf)
+    return float(hits[-1]) if hits else None
+
+
+def read_level(w, address, username, password, output_id):
+    """One output's level, on a connection of its own."""
+    with w.connect(address, username, password) as c:
+        buf = c.send(b"?OUTPUT,%d,1" % output_id, PROMPT)
+    level = _output_level(buf, output_id)
+    if level is None:
+        raise wire.Unanswered(
+            f"the processor answered without a level for output {output_id}. An "
+            f"integration id that is not in DbXmlInfo.xml is accepted and silently "
+            f"unanswered, which is what this looks like.")
+    return level
+
+
+# THE OUTPUT ACTION NUMBERS, from the Maestro Dimmer's OUTPUT page of Lutron document 040249
+# (api/lutron-integration-protocol-output.txt): 1 sets the level with an optional fade, 2 starts
+# raising, 3 starts lowering, 4 stops either. A raise or lower runs toward the end until a stop.
+SET_LEVEL, RAISE, LOWER, STOP = 1, 2, 3, 4
+RAMPS = {"raise": RAISE, "lower": LOWER, "stop": STOP}
+# The protocol's own bound on a fade: 0 seconds to 4 hours.
+FADE_MAX = 4 * 3600
+
+
+def fade_text(fade):
+    """A fade in seconds as the protocol writes it: SS.ss below a minute, HH:MM:SS from a minute.
+    The processor rounds SS.ss down to a quarter second; a fractional fade of a minute or more has
+    no form on the wire and is refused rather than rounded."""
+    if not 0 <= fade <= FADE_MAX:
+        raise CannotExpress(f"a fade of {fade} s is outside 0..{FADE_MAX} — the protocol's "
+                            f"fade runs from 0 seconds to 4 hours.")
+    if fade < 60:
+        return "%g" % round(fade, 2)
+    if fade != int(fade):
+        raise CannotExpress(f"a fade of {fade} s has no form on the wire: from a minute up the "
+                            f"protocol takes whole seconds (HH:MM:SS).")
+    fade = int(fade)
+    return "%02d:%02d:%02d" % (fade // 3600, fade % 3600 // 60, fade % 60)
+
+
+def _level_line(output_id, level, fade):
+    if not 0 <= level <= 100:
+        raise CannotExpress(f"{level} is outside 0..100 — a Lutron level is a percentage.")
+    line = "#OUTPUT,%d,%d,%s" % (output_id, SET_LEVEL, "%g" % level)
+    return line if fade is None else f"{line},{fade_text(fade)}"
+
+
+def set_level(w, address, username, password, output_id, level, fade=None):
+    """Write a level, over `fade` seconds when one is given (the processor's own default is one
+    second). ACCEPTED WHEN SENT: the processor reports nothing for a write
+    that changes nothing, so the wire cannot judge it; the door's verify decides. The driver keeps
+    no wait for the event and no read-back of its own. During a fade the processor reports the
+    TARGET level, so the verify reads the level asked for."""
+    # THE WRITE GATE, AT THE WIRE. Ownership, asked of the reach the door
+    # named for this call (ownership.py): the owner writes only a reach it owns, and any other
+    # process writes nothing — the logic acts at its door.
+    # It is HERE, in the function that moves the thing, and not only at the door that calls it:
+    # a gate a caller must remember is a gate with as many holes as there are callers, and this
+    # application has two — /v1/act and the worker's own subcommands. Reads are untouched.
+    import ownership
+    ownership.assert_may_write(f"lutron: set_level output_id={output_id} level={level} "
+                               f"fade={fade} at {address}")
+    line = _level_line(output_id, level, fade)
+    with w.connect(address, username, password) as c:
+        c.send(line.encode())
+    return {"sent": True}
+
+
+def ramp(w, address, username, password, output_id, verb):
+    """Start raising, start lowering, or stop either (`raise`, `lower`, `stop`). Accepted when
+    sent; nothing reads back a ramp, so the type verifies none."""
+    import ownership
+    ownership.assert_may_write(f"lutron: {verb} output_id={output_id} at {address}")
+    with w.connect(address, username, password) as c:
+        c.send(b"#OUTPUT,%d,%d" % (output_id, RAMPS[verb]))
+    return {"sent": True}
+
+
+# ── ON THE HELD CONNECTION ───────────────────────────────────────
+
+def read_held(conn, output_id):
+    """One output's level on the reach's held connection: the first `~OUTPUT` for it after this
+    send's mark — never an event that arrived before it."""
+    m = conn.query(f"?OUTPUT,{output_id},1", rf"~OUTPUT,{output_id},1,([0-9.]+)")
+    return float(m.group(1))
+
+
+def set_level_held(conn, output_id, level, fade=None):
+    """A write on the held connection — the act's arm when its own connection's open is refused.
+    Accepted when sent."""
+    import ownership
+    ownership.assert_may_write(f"lutron: set_level output_id={output_id} level={level} "
+                               f"fade={fade} on the held connection")
+    conn.send(_level_line(output_id, level, fade))
+    return {"sent": True}
+
+
+def ramp_held(conn, output_id, verb):
+    """A raise, lower or stop on the held connection — the same arm as set_level_held."""
+    import ownership
+    ownership.assert_may_write(f"lutron: {verb} output_id={output_id} on the held connection")
+    conn.send("#OUTPUT,%d,%d" % (output_id, RAMPS[verb]))
+    return {"sent": True}
+
+
+# THE PROCESSOR ROW'S OWN READING: three `?SYSTEM` sends on the held connection, each answer
+# the first `~SYSTEM,<code>,` after its mark — `clock`, `sunset`, `sunrise`.
+GATEWAY_SYSTEM = (("clock", 1), ("sunset", 6), ("sunrise", 7))
+
+
+def gateway(conn):
+    out = {}
+    for name, code in GATEWAY_SYSTEM:
+        m = conn.query(f"?SYSTEM,{code}", rf"~SYSTEM,{code},(\S+)", cls="gateway")
+        out[name] = m.group(1).strip()
+    return out
+
+
+# What the processor answers about ITSELF. ?SYSTEM,3 is ~ERROR,3 on the
+# firmware tested and is left out rather than guessed at.
+SYSTEM = {"time": 1, "date": 2, "latlong": 4, "timezone": 5, "sunset": 6, "sunrise": 7,
+          "firmware": 8}
+
+
+def system(w, address, username, password):
+    """The processor's own clock, location and today's sun times.
+
+    THIS IS WHY THE ESTATE NEEDS NO COORDINATES AND NO SUNSET LIBRARY. RadioRA 2 supports
+    astronomic timeclocks, so the processor already computes today's sunrise and sunset
+    from the location its installer configured — and those are the very times the house's
+    own keypad timeclock uses. Asking it means the rule and the house can never disagree
+    about when dark begins, which a second calculation elsewhere would eventually do.
+    """
+    out = {}
+    with w.connect(address, username, password) as c:
+        for name, code in SYSTEM.items():
+            buf = c.send(b"?SYSTEM,%d" % code, PROMPT)
+            m = re.search(rb"~SYSTEM,%d,([^\r\n]+)" % code, buf)
+            if m:
+                out[name] = m.group(1).decode().strip()
+            else:
+                # Firmware answers this one as free text with no ~SYSTEM prefix.
+                m = re.search(rb"([^\r\n]*Firmware[^\r\n]*)", buf)
+                if m:
+                    out[name] = m.group(1).decode().strip()
+    return out
+
+
+def members(w, address):
+    """THE PROCESSOR'S MEMBERS READ — its integration report, DbXmlInfo.xml, on the HTTP wire its
+    row declares as `members_transport`. No credentials, by Lutron's design.
+
+    Returns {"outputs": [...]}: each output's id, name, type and area. Keypads are inputs and are
+    not returned. The reading the loop holds is the one copy; no module caches it beside the loop.
+    """
+    url = f"http://{address}/DbXmlInfo.xml"
+    a = w.send("members", "GET", url)
+    if a.status != 200:
+        raise wire.Unanswered(f"{url} answered {a.status}")
+    try:
+        root = ET.fromstring(a.body)
+    except ET.ParseError as e:
+        raise wire.Unanswered(f"{url} did not return the integration report: {e}") from e
+    area_of = {}
+    for area in root.iter("Area"):
+        for out in area.iter("Output"):
+            area_of[out.get("IntegrationID")] = area.get("Name")
+    outputs = []
+    for out in root.iter("Output"):
+        iid = out.get("IntegrationID")
+        outputs.append({
+            "id": int(iid),
+            "name": out.get("Name"),
+            "output_type": out.get("OutputType"),
+            "area": area_of.get(iid),
+        })
+    return {"outputs": outputs}
+
+
+# A non-dimming output holds only the ends. Writing 50 to one is not an error the
+# processor reports — it simply lands at one end — so the register's type declares the
+# range and this names the vendor's own classes for whoever reads a refusal.
+NON_DIMMING = {"NON_DIM", "AUTO_DETECT"}

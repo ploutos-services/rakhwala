@@ -1,0 +1,4 @@
+{
+ "timed": {"name": "porch-light", "home": "COTTAGE", "reaches": ["lan:cottage:hue"], "device": "hue:cottage:3", "on": "18:00", "off": "22:30"},
+ "shades": {"home": "COTTAGE", "reaches": ["lan:cottage:powerview"], "low_battery": [0, 1], "jog_step": 0.03}
+}

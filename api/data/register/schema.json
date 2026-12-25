@@ -1,0 +1,2891 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ploutos-services/rakhwala/blob/main/api/data/register/schema.json",
+  "title": "The register — ten kinds",
+  "$comment": "What rakhwala holds. A thing is everything it can sense, detect, connect with, probe or know on its own; a `device` is one face of a thing, the face that answers a probe. The kinds partition what can be known; they do not narrow it. A `house` is one of the homes homes.json names.",
+  "type": "object",
+  "required": [
+    "devices",
+    "things",
+    "artefacts",
+    "services",
+    "device_types",
+    "drivers",
+    "knowledge",
+    "networks",
+    "credentials",
+    "endpoints"
+  ],
+  "properties": {
+    "devices": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/device"
+      }
+    },
+    "device_types": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/device_type"
+      }
+    },
+    "drivers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/driver"
+      }
+    },
+    "knowledge": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/knowledge"
+      }
+    },
+    "things": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/thing"
+      }
+    },
+    "artefacts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/artefact"
+      }
+    },
+    "services": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/service"
+      }
+    },
+    "networks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/network"
+      }
+    },
+    "credentials": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/credential"
+      }
+    },
+    "endpoints": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/endpoint"
+      }
+    }
+  },
+  "$defs": {
+    "device": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "house",
+        "type",
+        "controllable",
+        "routes"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "$comment": "Curated display name. This register is the naming authority."
+        },
+        "house": {
+          "enum": [
+            null
+          ],
+          "$comment": "null is a device that moves: seen in one house and leased in another, or leased in both."
+        },
+        "room": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "null until stated. Never guessed."
+        },
+        "type": {
+          "type": "string",
+          "$comment": "FK -> device_type.type"
+        },
+        "vendor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "firmware": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ids": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mac": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "$comment": "As in the MikroTik DHCP leases. The sweep's join key."
+            },
+            "serial": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "gateway_id": {
+              "type": [
+                "string",
+                "integer",
+                "null"
+              ],
+              "$comment": "The id its gateway knows it by."
+            },
+            "dhcp_hostname": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "vendor_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "$comment": "Cloud-side id."
+            },
+            "$comment": {
+              "type": [
+                "string",
+                "array"
+              ],
+              "$comment": "A row may carry its own reasoning, as a string or as lines."
+            }
+          }
+        },
+        "network": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "segment": {
+              "enum": [
+                "main",
+                "guest",
+                "mesh",
+                null
+              ]
+            },
+            "ip": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ip_kind": {
+              "enum": [
+                "lease",
+                "observed",
+                null
+              ],
+              "$comment": "The composer's own vocabulary: `lease` — the router's lease, at the sweep row's site first; `observed` — the sweep's own sighting; null — neither."
+            },
+            "reachable_from": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "$comment": "Estate hosts that opened a socket to it, as probed. Never inferred."
+            },
+            "$comment": {
+              "type": [
+                "string",
+                "array"
+              ],
+              "$comment": "A row may carry its own reasoning, as a string or as lines."
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "$comment": "The device's network name: its preferred route's address."
+            },
+            "lease": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "$comment": "The site whose lease gave `ip`, when `ip_kind` is `lease`."
+            },
+            "observed": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "$comment": "The sighting's last_seen, when `ip_kind` is `observed`."
+            },
+            "observed_ip": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "$comment": "The sweep's own sighting, kept beside the lease so a moved device is reported, never hidden."
+            }
+          }
+        },
+        "via": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "device.name of the gateway/bridge/cloud fronting it. null = speaks for itself."
+        },
+        "controllable": {
+          "type": "boolean",
+          "$comment": "Takes instructions at all. A property of the thing, not of our plumbing."
+        },
+        "routes": {
+          "type": "array",
+          "$comment": "Empty = inventory-only: we know it exists, nothing can reach it yet.",
+          "items": {
+            "$ref": "#/$defs/route"
+          }
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "$comment": {
+          "type": [
+            "string",
+            "array"
+          ],
+          "$comment": "A row may carry its own reasoning, as a string or as lines."
+        },
+        "gateway": {
+          "type": "boolean",
+          "$comment": "A gateway is not an unreachable device: a bridge, hub or processor other devices are reached through."
+        },
+        "identity_note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "Why the row has no model or no serial, composed from ha_sweep_identity or the driver's own account."
+        },
+        "$another_server": {
+          "type": "object",
+          "description": "Set where the device's gateway is one that another server of rakhwala owns: the row is the store's, as that server's register job saved it. `family` is the gateway's and `reach` the gateway itself. Never a store column."
+        },
+        "$held": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "family",
+            "reason"
+          ],
+          "properties": {
+            "family": {
+              "type": "string"
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "$comment": "A row of a family whose gateway did not answer, served from the store's last publish: the family and the gateway's reason. Absent on a composed row."
+        }
+      },
+      "$comment": "The composed device in its SERVED form, as `everything()` serves it: the composition's `key` is removed. The validator grades this shape."
+    },
+    "route": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "direct"
+          ]
+        },
+        "driver": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "FK -> driver.driver. direct only."
+        },
+        "address": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "What the driver calls — usually the via device's ip, or a cloud base URL."
+        },
+        "gateway_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "The vendor's own addressing id for this route — the id that gateway or cloud knows the device by."
+        },
+        "auth_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "The NAME of an item of the secret store. The secret itself never enters the register."
+        },
+        "auth_env": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "The NAME of the environment variable family the route's credential arrives in. Never a value."
+        },
+        "preferred": {
+          "type": "boolean",
+          "$comment": "The route taken when the caller does not name one. Both routes stay listed; which is preferred is a correctable field, not a claim about who chose it."
+        },
+        "$comment": {
+          "type": [
+            "string",
+            "array"
+          ],
+          "$comment": "A row may carry its own reasoning, as a string or as lines."
+        },
+        "reach": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "The reach this route is on — the one placement axis. Named on every route, carried onto every composed row."
+        }
+      }
+    },
+    "device_type": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "state",
+        "actions",
+        "headline",
+        "label"
+      ],
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "state": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "field",
+              "datatype",
+              "freshness",
+              "max_age_seconds",
+              "nullable"
+            ],
+            "properties": {
+              "field": {
+                "type": "string"
+              },
+              "datatype": {
+                "enum": [
+                  "float",
+                  "integer",
+                  "string",
+                  "boolean",
+                  "enum",
+                  "json"
+                ],
+                "$comment": "`json` is a field whose value is a structure — a list or an object; its `range` and `unit` are null and the words a range held are in `semantics`."
+              },
+              "range": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "unit": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "semantics": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "staleness": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "$comment": "When the served value is NOT the value now."
+              },
+              "$comment": {
+                "type": [
+                  "string",
+                  "array"
+                ],
+                "$comment": "A row may carry its own reasoning, as a string or as lines."
+              },
+              "freshness": {
+                "enum": [
+                  "live",
+                  "last-known",
+                  "commanded",
+                  "meta"
+                ],
+                "$comment": "The machine form of `staleness`, and REQUIRED: live = read from the device on this call; last-known = a gateway's or cloud's memory that outlives the device's power; commanded = a one-way path, what was last sent; meta = not a reading (an identifier, or a timestamp that IS another field's as_of). A grid cell that prints a memory beside a measurement with no mark is the least trustworthy surface in the estate, so a field cannot be added without saying which it is."
+              },
+              "max_age_seconds": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "exclusiveMinimum": 0,
+                "$comment": "The oldest a served reading may be. A number on every field, or null only where `freshness` is `meta` — an identifier, not a reading. A reach's refresh period is derived from it."
+              },
+              "history_seconds": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "$comment": "The cadence history rows are kept at; absent means none is kept. Never on a `json` field."
+              },
+              "nullable": {
+                "type": "boolean",
+                "$comment": "Whether a reading may be null; `semantics` says what a null means. A null with no as_of is an absence, outside this grade."
+              }
+            },
+            "allOf": [
+              {
+                "$comment": "max_age_seconds is null only on a `meta` field.",
+                "if": {
+                  "properties": {
+                    "freshness": {
+                      "not": {
+                        "const": "meta"
+                      }
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "max_age_seconds": {
+                      "type": "number"
+                    }
+                  }
+                }
+              },
+              {
+                "$comment": "A `json` field carries no range and no unit, and no history.",
+                "if": {
+                  "properties": {
+                    "datatype": {
+                      "const": "json"
+                    }
+                  },
+                  "required": [
+                    "datatype"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "range": {
+                      "type": "null"
+                    },
+                    "unit": {
+                      "type": "null"
+                    }
+                  },
+                  "not": {
+                    "required": [
+                      "history_seconds"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "actions": {
+          "type": "array",
+          "$comment": "Empty = read-only kind.",
+          "items": {
+            "$ref": "#/$defs/action"
+          }
+        },
+        "$comment": {
+          "type": [
+            "string",
+            "array"
+          ],
+          "$comment": "A row may carry its own reasoning, as a string or as lines."
+        },
+        "headline": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "The one state field that represents this type in the category grid, or null for a type that declares no state — then the type's own $comment is what the cell shows. It lives here rather than in the grid endpoint so that adding a type does not mean editing code."
+        },
+        "label": {
+          "type": "string",
+          "$comment": "The category's name as a person reads it, and REQUIRED. It lives here because this file has exactly one row per category; item-types.json's page types are many-to-one onto these (five of them are `appliance`), so a label taken from there is whichever row was read last."
+        },
+        "sleeps": {
+          "type": "boolean",
+          "$comment": "The type's devices sleep: on a reach whose every device sleeps, an unanswered cycle is a verdict — asleep, with the last answer's time — never the reach's red. A curated column of ha_device_type."
+        }
+      }
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "verb",
+        "effect",
+        "reversible"
+      ],
+      "properties": {
+        "verb": {
+          "type": "string"
+        },
+        "params": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "datatype"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "datatype": {
+                "enum": [
+                  "float",
+                  "integer",
+                  "string",
+                  "boolean",
+                  "enum"
+                ]
+              },
+              "range": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "not": {
+                  "type": "string",
+                  "pattern": "…"
+                },
+                "$comment": "A param's range is closed by construction: `…` is for state fields alone."
+              },
+              "unit": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "meaning": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "default": {},
+              "$comment": {
+                "type": [
+                  "string",
+                  "array"
+                ],
+                "$comment": "A row may carry its own reasoning, as a string or as lines."
+              }
+            }
+          }
+        },
+        "effect": {
+          "type": "string",
+          "$comment": "What physically happens. One sentence."
+        },
+        "duration_seconds": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "$comment": "How long until done. The reader must wait this long before verifying."
+        },
+        "verify": {
+          "$comment": "Which state field read back confirms it: one entry, or a list of them — `verified` only when every entry matches. The door reads either as a list.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/verify_entry"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/verify_entry"
+              }
+            }
+          ]
+        },
+        "preconditions": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "controllable",
+              "routable",
+              "reachable",
+              "battery_not_dead"
+            ]
+          }
+        },
+        "reversible": {
+          "type": "boolean",
+          "$comment": "false marks acts needing confirmation before firing."
+        },
+        "$comment": {
+          "type": [
+            "string",
+            "array"
+          ],
+          "$comment": "A row may carry its own reasoning, as a string or as lines."
+        },
+        "requires": {
+          "type": "array",
+          "minItems": 1,
+          "$comment": "Readings the door takes live before the write and refuses on: `device` is `self` or a type name — the one device of that type on the reach of the route the act uses, never a device key.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "device",
+              "field",
+              "equals"
+            ],
+            "properties": {
+              "device": {
+                "type": "string",
+                "minLength": 1
+              },
+              "field": {
+                "type": "string",
+                "minLength": 1
+              },
+              "equals": {},
+              "$comment": {
+                "type": [
+                  "string",
+                  "array"
+                ],
+                "$comment": "A row may carry its own reasoning, as a string or as lines."
+              }
+            }
+          }
+        },
+        "physical_access": {
+          "type": "boolean",
+          "$comment": "The verb opens something a person can walk through: it never fires on held state, its `requires` reads are always paid, and an action declaring it with no `requires` is refused."
+        },
+        "wire_command": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "The wire command a one-way device's verb sends, which no verify block can derive (the drape's). Read by the act path, so it is a key and not a `$` comment."
+        }
+      },
+      "allOf": [
+        {
+          "$comment": "`physical_access` only beside a `requires`.",
+          "if": {
+            "required": [
+              "physical_access"
+            ]
+          },
+          "then": {
+            "required": [
+              "requires"
+            ]
+          }
+        },
+        {
+          "$comment": "Every action carrying a verify block carries a numeric `duration_seconds` — the settle before the verify read.",
+          "if": {
+            "required": [
+              "verify"
+            ],
+            "properties": {
+              "verify": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "duration_seconds"
+            ],
+            "properties": {
+              "duration_seconds": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "verify_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "expect": {
+          "$comment": "Literal value, or the name of a param to echo."
+        },
+        "expect_from_param": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "$comment": {
+          "type": [
+            "string",
+            "array"
+          ],
+          "$comment": "A row may carry its own reasoning, as a string or as lines."
+        }
+      },
+      "required": [
+        "field"
+      ],
+      "$comment": "One read-back: the state field and what it should read — `expect`, or the param `expect_from_param` names."
+    },
+    "driver": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "driver",
+        "transport",
+        "auth",
+        "calls"
+      ],
+      "properties": {
+        "driver": {
+          "type": "string"
+        },
+        "transport": {
+          "enum": [
+            "http",
+            "https",
+            "adc",
+            "http-bluos",
+            "http-samsung",
+            "http-sony",
+            "http-tesla",
+            "https-eero",
+            "https-rinnai",
+            "https-thinq",
+            "https-miele",
+            "https-nexia",
+            "https-ring",
+            "https-smarthq",
+            "https-smartthings",
+            "https-tahoma",
+            "tcp-screenlogic",
+            "tcp-tuya",
+            "telnet-lutron",
+            "udp-gree",
+            "tcp-nut",
+            "telnet-wattbox"
+          ],
+          "$comment": "The URL scheme on the generic `http` rows and the new rows; the older specialised rows still carry their kind here, which `wire` now names and `_call` reads."
+        },
+        "auth": {
+          "enum": [
+            "none",
+            "key-in-path",
+            "key-per-device",
+            "local-key-per-device",
+            "account-password",
+            "account-password-plus-machine-cookie",
+            "bearer-local-token",
+            "oauth2-rotating-refresh",
+            "account-session-token",
+            "personal-access-token"
+          ],
+          "$comment": "A description, read by no code: the mint path is each driver's own, by kind. One spelling per shape — `username/password` and `account-password` were one shape and are one word."
+        },
+        "auth_ref_pattern": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "Which login it asks for. Never the secret."
+        },
+        "discovery": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "How instances are found."
+        },
+        "calls": {
+          "type": "array",
+          "$comment": "Verb -> wire, for READS as well as actions.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "verb",
+              "method",
+              "path"
+            ],
+            "properties": {
+              "verb": {
+                "type": "string",
+                "$comment": "An action verb, or a read verb: 'list', 'read', 'identity', 'members', 'gateway' — the read verbs at the seam, each reaching its kind's wire through `_call`."
+              },
+              "method": {
+                "enum": [
+                  "GET",
+                  "PUT",
+                  "POST",
+                  "PATCH",
+                  "DELETE",
+                  null
+                ]
+              },
+              "path": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "$comment": "Templated with {gateway_id} etc.; null on a socket wire, whose call is the driver's own protocol."
+              },
+              "query": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "body": {
+                "type": [
+                  "object",
+                  "string",
+                  "null"
+                ],
+                "$comment": "Templated with {param} placeholders. A string only on a socket wire, where the body is the driver's own protocol line; a `wire: http` row's body is an object."
+              },
+              "response": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "errors": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "$comment": "Wire error code -> what it means here."
+              },
+              "$comment": {
+                "type": [
+                  "string",
+                  "array"
+                ],
+                "$comment": "A row may carry its own reasoning, as a string or as lines."
+              }
+            }
+          }
+        },
+        "limits": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "Rate limits, timeouts, quirks."
+        },
+        "$comment": {
+          "type": [
+            "string",
+            "array"
+          ],
+          "$comment": "A row may carry its own reasoning, as a string or as lines."
+        },
+        "probe_port": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "$comment": "The port a probe opens to say the device answers; null where there is none."
+        },
+        "identity_note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "What this driver can and cannot say about a device's identity."
+        },
+        "wire": {
+          "enum": [
+            "adc",
+            "http-bluos",
+            "http-samsung",
+            "http-sony",
+            "http-tesla",
+            "https-eero",
+            "https-rinnai",
+            "https-thinq",
+            "https-miele",
+            "https-nexia",
+            "https-ring",
+            "https-smarthq",
+            "https-smartthings",
+            "https-tahoma",
+            "tcp-screenlogic",
+            "tcp-tuya",
+            "telnet-lutron",
+            "udp-gree",
+            "http",
+            "https-tcc",
+            "http-enphase",
+            "tcp-nut",
+            "telnet-wattbox"
+          ],
+          "$comment": "The kind of wire `_call` dispatches on: one value per kind. `http` is the generic client, whose row's `transport` is the URL scheme."
+        },
+        "members_transport": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "http",
+            null
+          ],
+          "$comment": "A second wire kind a gateway's members read rides: Lutron's integration report is HTTP from the repeater while its state is telnet. Null where the members read is on the state wire."
+        },
+        "session": {
+          "enum": [
+            "held",
+            "held-loop",
+            "per-exchange"
+          ],
+          "$comment": "The session shape the reach's owner holds for this wire kind: held — a login, a cookie jar or one kept connection; held-loop — a held connection for the refresh loop and one connection per act; per-exchange — nothing held between exchanges. Rows of one wire agree."
+        },
+        "carries": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "$comment": "Type -> the state fields this driver composes for it. A field outside the list is served null with source not-carried."
+        }
+      },
+      "allOf": [
+        {
+          "$comment": "A body the generic client renders is an object.",
+          "if": {
+            "properties": {
+              "wire": {
+                "const": "http"
+              }
+            },
+            "required": [
+              "wire"
+            ]
+          },
+          "then": {
+            "properties": {
+              "calls": {
+                "items": {
+                  "properties": {
+                    "body": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "knowledge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "subject",
+        "fact",
+        "probe",
+        "measured",
+        "source"
+      ],
+      "properties": {
+        "subject": {
+          "type": "string",
+          "$comment": "device:<name> | type:<type> | driver:<driver>"
+        },
+        "fact": {
+          "type": "string",
+          "$comment": "One sentence, present tense."
+        },
+        "probe": {
+          "type": "string",
+          "$comment": "The command or observation that established it."
+        },
+        "measured": {
+          "type": "string",
+          "format": "date"
+        },
+        "source": {
+          "type": "string",
+          "$comment": "Who said it."
+        },
+        "superseded_by": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "Ref to the later row. Dead facts leave the surface; history stays."
+        },
+        "$comment": {
+          "type": [
+            "string",
+            "array"
+          ],
+          "$comment": "A row may carry its own reasoning, as a string or as lines."
+        }
+      }
+    },
+    "reach": {
+      "$comment": "One thing that can have only one holder — a gateway's credential or connection, or one vendor account. A `cloud` reach carries the vendor's floor on its refresh period and where that number came from.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "kind"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "lan",
+            "cloud",
+            "inventory"
+          ]
+        },
+        "depth_ceiling": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "$comment": "A vendor's own bound on in-flight requests, where known; reported against the derived depth, never refused."
+        },
+        "min_period_seconds": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "$comment": "The floor under the derived refresh period: period = max(derived, this)."
+        },
+        "min_period_source": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "Where the floor came from — a vendor's published limit, a measurement, or the author's number, said so."
+        },
+        "locality": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "The network the owner must sit on — the inventory shape only."
+        },
+        "$comment": {
+          "type": [
+            "string",
+            "array"
+          ],
+          "$comment": "A row may carry its own reasoning, as a string or as lines."
+        }
+      },
+      "allOf": [
+        {
+          "$comment": "A cloud reach is refused without its floor and its source.",
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "cloud"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "min_period_seconds",
+              "min_period_source"
+            ],
+            "properties": {
+              "min_period_seconds": {
+                "type": "number"
+              },
+              "min_period_source": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "thing": {
+      "$comment": "What does NOT answer at an address of its own: structure, hardware with no radio, and software the home runs. A `device` is one face of a thing rather than a separate species, and this kind is the rest. Kept as its own kind because the fields differ — a thing has a warranty and a condition and no route, and forcing it into the device shape would fill it with nulls that read as 'unknown' when the honest answer is 'does not apply'.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "house",
+        "category",
+        "source"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "house": {
+          "enum": [
+            "both"
+          ]
+        },
+        "room": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "null until stated. Never guessed."
+        },
+        "category": {
+          "type": "string",
+          "$comment": "structure | envelope | hvac | plumbing | electrical | appliance | pool | av | security | network-hardware | protection | solar"
+        },
+        "count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "$comment": "For an item that exists several times identically (5 neutral switches). null = one."
+        },
+        "make": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "serial": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "installed": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "Date or year, as recorded."
+        },
+        "warranty": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "enum": [
+            "present",
+            "removed",
+            "unverified"
+          ],
+          "$comment": "removed keeps the row: an item that was here and is gone is a fact, and deleting it makes the record lie by omission."
+        },
+        "becomes_device": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "device.name, when the thing is ALSO on the network. One physical object, two rows, and this names the join rather than duplicating the facts."
+        },
+        "source": {
+          "type": "string",
+          "$comment": "Where this was read from, or the person who certified it."
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "$comment": {
+          "type": [
+            "string",
+            "array"
+          ],
+          "$comment": "A row may carry its own reasoning, as a string or as lines."
+        }
+      }
+    },
+    "artefact": {
+      "$comment": "A holding of data or documents, not a physical thing. The two fields that matter most are `writer` and `store`: an artefact with no writer is a document pretending to be data, and one whose store is 'git' when its shape is a series is in the wrong place.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "shape",
+        "store",
+        "writer",
+        "source"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "subject": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "What it is about: a home, all of them, or a device's name."
+        },
+        "shape": {
+          "enum": [
+            "series",
+            "document",
+            "image-set",
+            "dataset",
+            "config-backup"
+          ]
+        },
+        "cardinality": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "How many rows/files/pages, as counted."
+        },
+        "write_mode": {
+          "enum": [
+            "append",
+            "replace",
+            "replace-on-write",
+            null
+          ],
+          "$comment": "Does a later reading sit beside the earlier one, or replace it."
+        },
+        "store": {
+          "type": "string",
+          "$comment": "Where the bytes are today: 'git:<repo>', 'file:<path>' or 'none'."
+        },
+        "writer": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "What refreshes it. null MEANS NOTHING DOES, and that is the finding."
+        },
+        "last_written": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "owner": {
+          "type": "string",
+          "$comment": "The agent or person who owns the fact, not who stores it."
+        },
+        "source": {
+          "type": "string"
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "$comment": {
+          "type": [
+            "string",
+            "array"
+          ],
+          "$comment": "A row may carry its own reasoning, as a string or as lines."
+        }
+      }
+    },
+    "service": {
+      "$comment": "An account with an outside party that a house depends on: the utility, the insurer, the cloud a device cannot be driven without. Registered because a device with a cloud-only route is only as reachable as its account, and because the person reading this later will need the account numbers more than the API.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "kind",
+        "house",
+        "source"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "utility",
+            "insurer",
+            "monitoring",
+            "device-cloud",
+            "installer",
+            "financier"
+          ]
+        },
+        "house": {
+          "enum": [
+            "both"
+          ]
+        },
+        "vendor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "account": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "Account number as printed. Not a secret; the credential is not here."
+        },
+        "meter": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "identifiers": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "$comment": "System ids, site ids, plan codes."
+        },
+        "auth_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "The NAME of an item of the secret store, never the secret. null = no login is held."
+        },
+        "reachable": {
+          "enum": [
+            "api",
+            "portal-only",
+            "blocked",
+            "none"
+          ],
+          "$comment": "blocked = the vendor refuses third-party access (MyQ). none = no login is held."
+        },
+        "serves": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "$comment": "device or thing names that depend on this account."
+        },
+        "source": {
+          "type": "string"
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "$comment": {
+          "type": [
+            "string",
+            "array"
+          ],
+          "$comment": "A row may carry its own reasoning, as a string or as lines."
+        }
+      }
+    },
+    "network": {
+      "$comment": "A segment that can be reached or has been established not to be. Registered because reachability is a property of the ground a device sits on, not of the device: an appliance on the guest network is not broken.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "house",
+        "cidr",
+        "reachable_from",
+        "owner",
+        "source"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "house": {
+          "enum": [
+            "both",
+            "estate"
+          ]
+        },
+        "cidr": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "role": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "device LAN | servers | guest | wired | mesh"
+        },
+        "gateway": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ssid": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reachable_from": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "$comment": "Hosts that have actually opened a socket onto it. Empty = it is established that it CANNOT be reached, which is a measurement, not a blank."
+        },
+        "owner": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "$comment": {
+          "type": [
+            "string",
+            "array"
+          ],
+          "$comment": "A row may carry its own reasoning, as a string or as lines."
+        }
+      }
+    },
+    "credential": {
+      "$comment": "The NAME of an item of the secret store, never a secret and never a value. `held: false` rows are the point of this kind: a credential that is needed and not held is a gap with an owner, and it is invisible unless something records the absence. `key` is the row's own slug and its key at the store: `(org, item)` is not one, because a credential held elsewhere carries no item. `owned_by_item` exists because one fact has one owner: an item points at the one that owns the secret and does not duplicate it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "item",
+        "held",
+        "unlocks",
+        "source"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "$comment": "A slug, unique in the file, never reused and never derived from another cell at run time."
+        },
+        "item": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "The item's name. null when held is false and no item exists."
+        },
+        "org": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "held": {
+          "type": "boolean"
+        },
+        "unlocks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "$comment": "device / thing / service names this opens."
+        },
+        "owned_by_item": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "When the secret belongs to ANOTHER item and must not be duplicated -- one vendor's account may be signed in to with another's."
+        },
+        "used_by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "type": "string"
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "$comment": {
+          "type": [
+            "string",
+            "array"
+          ],
+          "$comment": "A row may carry its own reasoning, as a string or as lines."
+        }
+      }
+    },
+    "endpoint": {
+      "$comment": "Something in the houses that answers with machine-readable data. Separate from `driver` on purpose: a driver is how a verb becomes a wire call, an endpoint is a door that was FOUND and probed, whether or not anything drives it yet.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "url",
+        "auth",
+        "state",
+        "source"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "house": {
+          "enum": [
+            "estate",
+            null
+          ]
+        },
+        "url": {
+          "type": "string"
+        },
+        "auth": {
+          "enum": [
+            "none",
+            "bearer",
+            "basic",
+            "api-key",
+            "client-certificate"
+          ],
+          "$comment": "client-certificate — mutual TLS, a certificate the door asks for at the TLS layer. Prose belongs in `notes`."
+        },
+        "auth_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "gives": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "enum": [
+            "live",
+            "off",
+            "unprobed",
+            "blocked"
+          ],
+          "$comment": "live = answered when probed. off = exists but is not switched on. blocked = the vendor refuses. unprobed = nobody has tried."
+        },
+        "belongs_to": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "$comment": "device or thing name."
+        },
+        "source": {
+          "type": "string"
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "$comment": {
+          "type": [
+            "string",
+            "array"
+          ],
+          "$comment": "A row may carry its own reasoning, as a string or as lines."
+        }
+      }
+    }
+  },
+  "tables": {
+    "$comment": [
+      "THE KINDS OF THING rakhwala KEEPS (design rakhwala-khajana, section 3). Every table here is one kind of khajana's, named without `ha_`: what identifies a row, and each column's type and whose it is. `curated` is a person's column, `discovered` is a program's, `store-assigned` is worked out by keep.py when a row is got and is never saved. `holds: json` marks a text column whose text is JSON: khajana keeps the value, and every reader still gets the text. `holds: long` marks a text of any length that may identify its row. `identity` stands where khajana identifies a thing by more than the row's own key; its extra fields are keep.py's and no reader sees them. `write_once` rows are never changed; `clear_by` is the time by which old ones may be cleared. keep.py describes the kinds to khajana from this section, so there is no second list."
+    ],
+    "ha_device": {
+      "key": [
+        "key"
+      ],
+      "columns": {
+        "key": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "name": {
+          "type": "string",
+          "class": "curated"
+        },
+        "house": {
+          "type": "string",
+          "class": "curated"
+        },
+        "room": {
+          "type": "string",
+          "class": "curated"
+        },
+        "type": {
+          "type": "string",
+          "class": "curated"
+        },
+        "vendor": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "model": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "firmware": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "mac": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "serial": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "gateway_id": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "dhcp_hostname": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "vendor_id": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "network_segment": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "ip": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "ip_kind": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "reachable_from": {
+          "type": "string",
+          "class": "discovered",
+          "holds": "json"
+        },
+        "via": {
+          "type": "string",
+          "class": "curated"
+        },
+        "controllable": {
+          "type": "bool",
+          "class": "curated"
+        },
+        "gateway": {
+          "type": "bool",
+          "class": "curated"
+        },
+        "notes": {
+          "type": "string",
+          "class": "curated"
+        },
+        "identity_note": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "curated_columns": {
+          "type": "json",
+          "class": "store-assigned"
+        }
+      }
+    },
+    "ha_device_route": {
+      "key": [
+        "device_key",
+        "kind",
+        "driver"
+      ],
+      "columns": {
+        "device_key": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "kind": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "driver": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "address": {
+          "type": "string",
+          "class": "curated"
+        },
+        "gateway_id": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "auth_ref": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "auth_env": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "preferred": {
+          "type": "bool",
+          "class": "curated"
+        },
+        "reach": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "curated_columns": {
+          "type": "json",
+          "class": "store-assigned"
+        }
+      }
+    },
+    "ha_said": {
+      "$comment": "What a person said of a row of ha_device, ha_device_route or ha_sweep_mac: the cells, over the program's. `which` is the row's key as JSON.",
+      "key": [
+        "kind",
+        "which"
+      ],
+      "columns": {
+        "kind": {
+          "type": "string",
+          "class": "curated"
+        },
+        "which": {
+          "type": "string",
+          "class": "curated"
+        },
+        "cells": {
+          "type": "json",
+          "class": "curated"
+        }
+      }
+    },
+    "ha_device_type": {
+      "key": [
+        "type"
+      ],
+      "columns": {
+        "type": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "headline": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "label": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "state": {
+          "type": "string",
+          "class": "discovered",
+          "holds": "json"
+        },
+        "actions": {
+          "type": "string",
+          "class": "discovered",
+          "holds": "json"
+        },
+        "comment": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "sleeps": {
+          "type": "bool",
+          "class": "curated"
+        }
+      }
+    },
+    "ha_driver": {
+      "key": [
+        "driver"
+      ],
+      "columns": {
+        "driver": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "transport": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "auth": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "auth_ref_pattern": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "discovery": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "calls": {
+          "type": "string",
+          "class": "discovered",
+          "holds": "json"
+        },
+        "limits": {
+          "type": "string",
+          "class": "discovered",
+          "holds": "json"
+        },
+        "probe_port": {
+          "type": "int",
+          "class": "discovered"
+        },
+        "identity_note": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "wire": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "members_transport": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "session": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "carries": {
+          "type": "json",
+          "class": "discovered"
+        }
+      }
+    },
+    "ha_knowledge": {
+      "key": [
+        "subject",
+        "fact"
+      ],
+      "columns": {
+        "subject": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "fact": {
+          "type": "string",
+          "class": "discovered",
+          "holds": "long"
+        },
+        "probe": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "measured": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "source": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "superseded_by": {
+          "type": "string",
+          "class": "discovered"
+        }
+      }
+    },
+    "ha_reach": {
+      "key": [
+        "key"
+      ],
+      "columns": {
+        "key": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "kind": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "depth_ceiling": {
+          "type": "int",
+          "class": "discovered"
+        },
+        "min_period_seconds": {
+          "type": "int",
+          "class": "discovered"
+        },
+        "min_period_source": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "locality": {
+          "type": "string",
+          "class": "discovered"
+        }
+      }
+    },
+    "ha_estate_thing": {
+      "key": [
+        "house",
+        "name"
+      ],
+      "columns": {
+        "name": {
+          "type": "string",
+          "class": "curated"
+        },
+        "house": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "category": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "status": {
+          "type": "string",
+          "class": "curated"
+        },
+        "make": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "model": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "serial": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "room": {
+          "type": "string",
+          "class": "curated"
+        },
+        "count": {
+          "type": "int",
+          "class": "discovered"
+        },
+        "installed": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "warranty": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "becomes_device": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "notes": {
+          "type": "string",
+          "class": "curated"
+        },
+        "source": {
+          "type": "string",
+          "class": "discovered"
+        }
+      }
+    },
+    "ha_estate_network": {
+      "key": [
+        "house",
+        "name"
+      ],
+      "columns": {
+        "name": {
+          "type": "string",
+          "class": "curated"
+        },
+        "house": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "cidr": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "gateway": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "role": {
+          "type": "string",
+          "class": "curated"
+        },
+        "owner": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "ssid": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "reachable_from": {
+          "type": "string",
+          "class": "discovered",
+          "holds": "json"
+        },
+        "notes": {
+          "type": "string",
+          "class": "curated"
+        },
+        "source": {
+          "type": "string",
+          "class": "discovered"
+        }
+      }
+    },
+    "ha_estate_endpoint": {
+      "key": [
+        "house",
+        "name"
+      ],
+      "columns": {
+        "name": {
+          "type": "string",
+          "class": "curated"
+        },
+        "house": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "url": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "auth": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "auth_ref": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "gives": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "state": {
+          "type": "string",
+          "class": "curated"
+        },
+        "belongs_to": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "notes": {
+          "type": "string",
+          "class": "curated"
+        },
+        "source": {
+          "type": "string",
+          "class": "discovered"
+        }
+      }
+    },
+    "ha_estate_artefact": {
+      "key": [
+        "name"
+      ],
+      "columns": {
+        "name": {
+          "type": "string",
+          "class": "curated"
+        },
+        "subject": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "shape": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "store": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "owner": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "write_mode": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "writer": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "cardinality": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "last_written": {
+          "type": "date",
+          "class": "discovered"
+        },
+        "notes": {
+          "type": "string",
+          "class": "curated"
+        },
+        "source": {
+          "type": "string",
+          "class": "discovered"
+        }
+      }
+    },
+    "ha_estate_service": {
+      "key": [
+        "house",
+        "name"
+      ],
+      "columns": {
+        "name": {
+          "type": "string",
+          "class": "curated"
+        },
+        "house": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "kind": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "vendor": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "reachable": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "auth_ref": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "account": {
+          "type": "string",
+          "class": "curated"
+        },
+        "meter": {
+          "type": "string",
+          "class": "curated"
+        },
+        "serves": {
+          "type": "string",
+          "class": "discovered",
+          "holds": "json"
+        },
+        "identifiers": {
+          "type": "string",
+          "class": "discovered",
+          "holds": "json"
+        },
+        "notes": {
+          "type": "string",
+          "class": "curated"
+        },
+        "source": {
+          "type": "string",
+          "class": "discovered"
+        }
+      }
+    },
+    "ha_estate_credential": {
+      "key": [
+        "key"
+      ],
+      "columns": {
+        "key": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "item": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "org": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "held": {
+          "type": "bool",
+          "class": "discovered"
+        },
+        "used_by": {
+          "type": "string",
+          "class": "curated"
+        },
+        "owned_by_item": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "unlocks": {
+          "type": "string",
+          "class": "discovered",
+          "holds": "json"
+        },
+        "notes": {
+          "type": "string",
+          "class": "curated"
+        },
+        "source": {
+          "type": "string",
+          "class": "discovered"
+        }
+      }
+    },
+    "ha_estate_entry": {
+      "key": [
+        "kind",
+        "key"
+      ],
+      "columns": {
+        "kind": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "key": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "name": {
+          "type": "string",
+          "class": "curated"
+        },
+        "as_of": {
+          "type": "date",
+          "class": "discovered"
+        },
+        "register_ref": {
+          "type": "string",
+          "class": "discovered",
+          "holds": "json"
+        },
+        "relations": {
+          "type": "string",
+          "class": "discovered",
+          "holds": "json"
+        },
+        "attrs": {
+          "type": "string",
+          "class": "curated",
+          "holds": "json"
+        },
+        "gaps": {
+          "type": "string",
+          "class": "curated",
+          "holds": "json"
+        },
+        "source": {
+          "type": "string",
+          "class": "discovered"
+        }
+      }
+    },
+    "ha_item_type": {
+      "key": [
+        "type"
+      ],
+      "columns": {
+        "type": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "match": {
+          "type": "string",
+          "class": "curated",
+          "holds": "json"
+        },
+        "note": {
+          "type": "string",
+          "class": "curated"
+        },
+        "register_type": {
+          "type": "string",
+          "class": "discovered"
+        }
+      }
+    },
+    "ha_sweep_mac": {
+      "key": [
+        "mac"
+      ],
+      "columns": {
+        "mac": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "name": {
+          "type": "string",
+          "class": "curated"
+        },
+        "vendor": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "ip": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "network": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "site": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "first_seen": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "last_seen": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "source": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "hostname": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "note": {
+          "type": "string",
+          "class": "curated"
+        },
+        "curated_columns": {
+          "type": "json",
+          "class": "store-assigned"
+        }
+      },
+      "identity": [
+        "house",
+        "mac"
+      ]
+    },
+    "ha_sweep_lease": {
+      "key": [
+        "site",
+        "mac",
+        "address"
+      ],
+      "columns": {
+        "site": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "mac": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "address": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "hostname": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "comment": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "static": {
+          "type": "bool",
+          "class": "discovered"
+        },
+        "undecodable": {
+          "type": "string",
+          "class": "discovered",
+          "holds": "json"
+        }
+      }
+    },
+    "ha_sweep_identity": {
+      "key": [
+        "mac"
+      ],
+      "columns": {
+        "mac": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "model": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "serial": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "identity_note": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "as_of": {
+          "type": "datetime",
+          "class": "discovered"
+        },
+        "source": {
+          "type": "string",
+          "class": "discovered"
+        }
+      }
+    },
+    "solar_day": {
+      "key": [
+        "day",
+        "ct"
+      ],
+      "columns": {
+        "day": {
+          "type": "date",
+          "class": "discovered"
+        },
+        "ct": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "delivered_wh": {
+          "type": "quantity",
+          "class": "discovered"
+        },
+        "delivered_counter_start": {
+          "type": "quantity",
+          "class": "discovered"
+        },
+        "delivered_counter_end": {
+          "type": "quantity",
+          "class": "discovered"
+        },
+        "received_wh": {
+          "type": "quantity",
+          "class": "discovered"
+        },
+        "received_counter_start": {
+          "type": "quantity",
+          "class": "discovered"
+        },
+        "received_counter_end": {
+          "type": "quantity",
+          "class": "discovered"
+        },
+        "read_start_at": {
+          "type": "datetime",
+          "class": "discovered"
+        },
+        "read_end_at": {
+          "type": "datetime",
+          "class": "discovered"
+        },
+        "tz": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "source": {
+          "type": "string",
+          "class": "discovered"
+        }
+      }
+    },
+    "solar_enlighten": {
+      "key": [
+        "period",
+        "start"
+      ],
+      "columns": {
+        "period": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "start": {
+          "type": "date",
+          "class": "discovered"
+        },
+        "production": {
+          "type": "quantity",
+          "class": "discovered"
+        },
+        "consumption": {
+          "type": "quantity",
+          "class": "discovered"
+        },
+        "solar_home": {
+          "type": "quantity",
+          "class": "discovered"
+        },
+        "solar_grid": {
+          "type": "quantity",
+          "class": "discovered"
+        },
+        "grid_home": {
+          "type": "quantity",
+          "class": "discovered"
+        },
+        "import_wh": {
+          "type": "quantity",
+          "class": "discovered"
+        },
+        "export_wh": {
+          "type": "quantity",
+          "class": "discovered"
+        },
+        "suspect": {
+          "type": "bool",
+          "class": "discovered"
+        },
+        "note": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "source": {
+          "type": "string",
+          "class": "discovered"
+        }
+      },
+      "write_once": true
+    },
+    "utility_bill": {
+      "key": [
+        "vendor",
+        "meter_or_account",
+        "bill_date",
+        "period"
+      ],
+      "columns": {
+        "vendor": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "meter_or_account": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "bill_date": {
+          "type": "date",
+          "class": "discovered"
+        },
+        "period": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "account": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "meter": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "tenant": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "period_start": {
+          "type": "date",
+          "class": "discovered"
+        },
+        "period_end": {
+          "type": "date",
+          "class": "discovered"
+        },
+        "total_amount": {
+          "type": "money",
+          "class": "discovered"
+        },
+        "currency": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "source_pdf": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "storage_uuid": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "source": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "parsed_at": {
+          "type": "datetime",
+          "class": "discovered"
+        },
+        "warnings": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "fields": {
+          "type": "json",
+          "class": "discovered"
+        }
+      }
+    },
+    "ha_command_ledger": {
+      "key": [
+        "ledger_ref"
+      ],
+      "columns": {
+        "ledger_ref": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "identity": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "by": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "device": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "verb": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "params": {
+          "type": "json",
+          "class": "discovered"
+        },
+        "outcome": {
+          "type": "json",
+          "class": "discovered"
+        },
+        "verified_by": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "at": {
+          "type": "datetime",
+          "class": "discovered"
+        }
+      },
+      "write_once": true
+    },
+    "ha_history": {
+      "key": [
+        "key",
+        "as_of"
+      ],
+      "columns": {
+        "key": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "as_of": {
+          "type": "datetime",
+          "class": "discovered"
+        },
+        "tz": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "values": {
+          "type": "json",
+          "class": "discovered"
+        }
+      },
+      "write_once": true,
+      "clear_by": "as_of"
+    },
+    "ha_decision_ledger": {
+      "key": [
+        "rule",
+        "at",
+        "seq"
+      ],
+      "columns": {
+        "rule": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "at": {
+          "type": "datetime",
+          "class": "discovered"
+        },
+        "seq": {
+          "type": "int",
+          "class": "discovered"
+        },
+        "subject": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "on": {
+          "type": "json",
+          "class": "discovered"
+        },
+        "readings": {
+          "type": "json",
+          "class": "discovered"
+        },
+        "decision": {
+          "type": "json",
+          "class": "discovered"
+        },
+        "ledger_ref": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "non_act": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "reason": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "complete": {
+          "type": "bool",
+          "class": "discovered"
+        },
+        "alerted": {
+          "type": "bool",
+          "class": "discovered"
+        },
+        "retry": {
+          "type": "string",
+          "class": "discovered"
+        },
+        "owed": {
+          "type": "json",
+          "class": "discovered"
+        },
+        "pays": {
+          "type": "json",
+          "class": "discovered"
+        }
+      },
+      "write_once": true
+    }
+  }
+}

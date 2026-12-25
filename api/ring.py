@@ -1,0 +1,289 @@
+"""Ring — doorbells, chimes, and a garage opener that can appear in the account.
+
+TWO THINGS THIS DRIVER EXISTS TO RECORD, both the kind of thing that gets rediscovered
+expensively:
+
+1. **Cloudflare blocks plain urllib.** The identical request that returns 200 from
+   python-requests with `User-Agent: android:com.ringapp` answers `403 error code: 1010`
+   from `urllib.request`. That is a CLIENT FINGERPRINT block and not a dead credential —
+   it is easily read as an expired token. A 403 from oauth.ring.com means "we do not like
+   your client", never "your token is gone".
+
+2. **The refresh token ROTATES.** Every refresh returns a new one. The old one kept working
+   for at least two further uses, so there is a grace window rather than an immediate kill —
+   which is precisely why it decays quietly: nothing breaks on the day you stop persisting
+   it. Whatever refreshes MUST write the new value back. The cache owns the current value;
+   the secret store holds the seed. Same shape as Miele, and Miele has no grace window at all.
+
+THE WRITES: a chime's volume and its test sound, and a doorbell's motion detection, each
+on the endpoint python-ring-doorbell 0.11.2 uses. Ring's location modes are not built: the
+library carries no endpoint for them, so none could be confirmed.
+
+A GARAGE DOOR OPENER CAN APPEAR IN A RING ACCOUNT, kind `third_party_gdo`. It is not routed
+and this driver does not command it.
+"""
+
+import json
+import os
+import time
+
+import wire
+
+BASE = "https://api.ring.com/clients_api"
+OAUTH = "https://oauth.ring.com/oauth/token"
+
+
+class WireError(Exception):
+    """Ring did not answer, or refused."""
+
+
+class CannotExpress(Exception):
+    """Something this driver does not do."""
+
+
+class TokenLost(Exception):
+    """The rotation could not be persisted — the same class of failure as Miele's, and it
+    is softer here only because Ring grants a grace window. It is still a decay."""
+
+
+def _cache_read(path):
+    try:
+        with open(path) as fh:
+            return json.load(fh)
+    except FileNotFoundError:
+        return {}
+    except (ValueError, OSError) as e:
+        raise WireError(f"the Ring token cache at {path} is unreadable: {e}") from e
+
+
+def _cache_write(path, value):
+    tmp = f"{path}.new"
+    try:
+        d = os.path.dirname(path)
+        if d:
+            os.makedirs(d, exist_ok=True)
+        # 0600 AT CREATION, not after the rename: between replace and chmod
+        # the live token sat at the umask's mercy — and the manifest promises the cache is
+        # written 0600 through a rename. os.open carries the mode into creation itself.
+        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as fh:
+            json.dump(value, fh)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    except OSError as e:
+        raise TokenLost(
+            f"Ring returned a NEW refresh token and it could not be written to {path}: {e}. "
+            f"The old one still works for a short grace window, so nothing breaks today — "
+            f"which is exactly how this credential decays unnoticed. Fix the path before "
+            f"the window closes.") from e
+
+
+class RefreshRefused(WireError):
+    """Ring refused the refresh token itself — not its 403, which is a client block."""
+
+
+def _refresh(w, refresh_token):
+    w.secrets.add(refresh_token, "{refresh_token}")
+    r = w.send("sign-in", "POST", OAUTH,
+               json={"client_id": w.kind.CLIENT_ID, "grant_type": "refresh_token",
+                     "refresh_token": refresh_token},
+               headers={"hardware_id": "rakhwala-estate", "2fa-support": "true",
+                        "User-Agent": w.kind.USER_AGENT})
+    if r.status == 403:
+        # A CLIENT BLOCK, NOT A DEAD TOKEN: unanswered, sent again on the next cycle.
+        raise wire.Unanswered(
+            "Ring answered 403. If the body says 'error code: 1010' this is CLOUDFLARE "
+            "refusing the client, NOT an expired token — the same request from a recognised "
+            "User-Agent succeeds. Do not conclude the credential is dead from this.")
+    if r.status >= 500:
+        raise wire.Unanswered(f"the Ring refresh answered {r.status}")
+    if r.status != 200:
+        raise RefreshRefused(f"the Ring refresh was refused with {r.status}: "
+                             f"{w.secrets(r.text())[:150]}")
+    return r.json("the Ring refresh")
+
+
+def access_token(w, seed_refresh, cache_path, cause=None):
+    """A usable access token, under the bound every token kind keeps, persisting the
+    rotation whenever one is issued. The cache file is read first; the owner's mirror sends a
+    rotation to storage behind the reach's loop and restores an absent cache at start — nothing here calls storage.
+
+    The client id and the user agent are the kind's constants (`wire_https_ring.py`): Cloudflare
+    refuses a request without a client it recognises."""
+    state = _cache_read(cache_path)
+    if not (state.get("refresh_token") or seed_refresh or state.get("access_token")):
+        raise WireError(
+            f"no Ring refresh token: the cache at {cache_path} holds none and "
+            f"RING_REFRESH_TOKEN is not set to seed it.")
+    token, _ = wire.bounded_token(
+        w, state, cause, lambda rt: _refresh(w, rt), seed_refresh,
+        lambda st: _cache_write(cache_path, st), "Ring", RefreshRefused, 3600)
+    return token
+
+
+def devices(w, token):
+    """Every device on the account, flattened, with the kind Ring calls it — one listing on the
+    reach's held bearer."""
+    w.secrets.add(token, "{access_token}")
+    try:
+        r = w.send("read", "GET", f"{BASE}/ring_devices", bearer=token,
+                   headers={"User-Agent": w.kind.USER_AGENT})
+    except wire.Unanswered as e:
+        raise WireError(f"the device list did not answer: {e}") from e
+    if r.status == 401:
+        raise wire.SessionLost("Ring refused the bearer (401) — the session is lost; the next "
+                               "cycle signs in with a refreshed token")
+    if r.status == 403:
+        # Ring's 403 is a client block: unanswered, and the session is kept.
+        raise wire.Unanswered("Ring answered 403 — a client block (Cloudflare), not a lost "
+                              "session")
+    if r.status != 200:
+        raise WireError(f"the device list was refused with {r.status}: "
+                        f"{w.secrets(r.text())[:150]}")
+    out = []
+    for group, items in (r.json("the Ring device list") or {}).items():
+        if not isinstance(items, list):
+            continue
+        for x in items:
+            out.append({"group": group, "id": x.get("id"), "name": x.get("description"),
+                        "kind": x.get("kind"), "raw": x})
+    return out
+
+
+def read(w, token, device_id):
+    """One device's state, in the fields the register's type declares."""
+    found = next((d for d in devices(w, token) if str(d["id"]) == str(device_id)), None)
+    if found is None:
+        raise CannotExpress(f"this Ring account has no device with id {device_id!r}")
+    return reading_of(found)
+
+
+def reading_of(found):
+    """A device's row of the listing, in the fields the register's type declares."""
+    x = found["raw"]
+    health = x.get("health") or {}
+    battery = x.get("battery_life")
+    settings = x.get("settings") or {}
+    return {
+        "name": found["name"],
+        "kind": found["kind"],
+        # Ring reports battery as a STRING percentage on some models and null on wired ones.
+        # Null here means "this device has no battery", not "we did not look".
+        "battery_pct": int(battery) if str(battery).isdigit() else None,
+        "wifi_rssi": health.get("latest_signal_strength"),
+        "wifi_quality": health.get("latest_signal_category"),
+        "firmware": x.get("firmware_version"),
+        "connected": health.get("connected") if "connected" in health else None,
+        "address": x.get("address"),
+        # A CHIME'S VOLUME and A DOORBELL'S MOTION DETECTION, from the listing's `settings` — the
+        # fields the two writes verify. Null on a device that carries no such setting.
+        "volume": settings.get("volume") if found["group"] == "chimes" else None,
+        "motion_detection": (settings.get("motion_detection_enabled")
+                             if found["group"] == "doorbots" else None),
+    }
+
+
+# ── the writes ────────────────────────────────────────────────────────────────────────────────
+#
+# THE ENDPOINTS ARE python-ring-doorbell 0.11.2's (`chime.py`, `doorbot.py`, `const.py`): a
+# chime's volume is a PUT on the chime with `chime[settings][volume]` in the QUERY and a JSON
+# `null` body (Ring requires that null on a PUT); its test sound a POST to
+# `play_sound` with `kind` ding or motion; motion detection a PATCH of the device's settings on
+# the `/devices/v1` path. The refresh token rotates, and its
+# cache is the owner's one live credential.
+
+DEVICES_API = "https://api.ring.com/devices/v1"
+# The chime volume the register offers. The library allows 0..11; the register offers 0..10.
+CHIME_VOLUME = (0, 10)
+TEST_SOUND_KINDS = ("ding", "motion")
+
+
+class OutOfRange(Exception):
+    """A param this driver will not send as given: refused, never clamped."""
+
+
+class DeviceCannot(Exception):
+    """A device of another kind than the verb is for, or one that carries no such setting."""
+
+
+def _the_device(w, token, device_id, group):
+    """The device by id from one listing, refused unless it is in `group` — a chime's verb on a
+    doorbell would be a request for another family's endpoint with this id."""
+    found = next((d for d in devices(w, token) if str(d["id"]) == str(device_id)), None)
+    if found is None:
+        raise CannotExpress(f"this Ring account has no device with id {device_id!r}")
+    if found["group"] != group:
+        raise DeviceCannot(f"{found['name']} is in Ring's {found['group']!r}, and this verb is "
+                           f"for {group!r}")
+    return found
+
+
+def _answer(w, token, what, send):
+    """One write exchange on the reach's bearer, `send` the verb's own `w.send` (each verb spells
+    its method, so the write audit sees it): 401 is the lost session, 403 a client block, any
+    other status outside 2xx the vendor's refusal."""
+    w.secrets.add(token, "{access_token}")
+    try:
+        r = send()
+    except wire.Unanswered as e:
+        raise WireError(f"{what} did not answer: {e}") from e
+    if r.status == 401:
+        raise wire.SessionLost(f"Ring refused the bearer on {what} (401)")
+    if r.status == 403:
+        raise wire.Unanswered(f"Ring answered 403 on {what} — a client block (Cloudflare)")
+    if not 200 <= r.status < 300:
+        raise WireError(f"{what} was refused with {r.status}: {w.secrets(r.text())[:150]}")
+    return r.status
+
+
+def set_volume(w, token, device_id, volume):
+    """A chime's volume, CHIME_VOLUME. Refused out of range, never clamped."""
+    # THE WRITE GATE, AT THE WIRE. Ownership, asked of the reach the door
+    # named for this call (ownership.py): the owner writes only a reach it owns, and any other
+    # process writes nothing — the logic acts at its door.
+    import ownership
+    ownership.assert_may_write(f"ring: set_volume volume={volume} device={device_id}")
+    lo, hi = CHIME_VOLUME
+    if isinstance(volume, bool) or not isinstance(volume, int) or not lo <= volume <= hi:
+        raise OutOfRange(f"a chime's volume is a whole number {lo}..{hi}; got {volume!r}")
+    found = _the_device(w, token, device_id, "chimes")
+    _answer(w, token, "the chime volume", lambda: w.send(
+        "write", "PUT", f"{BASE}/chimes/{found['id']}", bearer=token,
+        query={"chime[description]": found["name"], "chime[settings][volume]": str(volume)},
+        data=b"null", headers={"User-Agent": w.kind.USER_AGENT,
+                               "Content-Type": "application/json"}))
+    return {"volume": volume}
+
+
+def test_sound(w, token, device_id, kind):
+    """The chime plays its ding or its motion sound once. Nothing reads back."""
+    # THE WRITE GATE, AT THE WIRE: it makes a sound in the house.
+    import ownership
+    ownership.assert_may_write(f"ring: test_sound kind={kind} device={device_id}")
+    if kind not in TEST_SOUND_KINDS:
+        raise OutOfRange(f"a test sound is one of {', '.join(TEST_SOUND_KINDS)}; got {kind!r}")
+    found = _the_device(w, token, device_id, "chimes")
+    _answer(w, token, "the test sound", lambda: w.send(
+        "write", "POST", f"{BASE}/chimes/{found['id']}/play_sound", bearer=token,
+        query={"kind": kind}, headers={"User-Agent": w.kind.USER_AGENT}))
+    return {"kind": kind}
+
+
+def set_motion_detection(w, token, device_id, enabled):
+    """A doorbell's motion detection on or off. Refused on a doorbell whose listing carries no
+    `motion_detection_enabled`, as the library refuses it."""
+    # THE WRITE GATE, AT THE WIRE. Ownership, asked of the reach the door
+    # named for this call (ownership.py): the owner writes only a reach it owns, and any other
+    # process writes nothing — the logic acts at its door.
+    import ownership
+    ownership.assert_may_write(f"ring: set_motion_detection enabled={enabled} device={device_id}")
+    if not isinstance(enabled, bool):
+        raise OutOfRange(f"enabled is true or false; got {enabled!r}")
+    found = _the_device(w, token, device_id, "doorbots")
+    if (found["raw"].get("settings") or {}).get("motion_detection_enabled") is None:
+        raise DeviceCannot(f"{found['name']} carries no motion_detection_enabled setting")
+    _answer(w, token, "the motion detection setting", lambda: w.send(
+        "write", "PATCH", f"{DEVICES_API}/devices/{found['id']}/settings", bearer=token,
+        json={"motion_settings": {"motion_detection_enabled": enabled}},
+        headers={"User-Agent": w.kind.USER_AGENT}))
+    return {"motion_detection": enabled}

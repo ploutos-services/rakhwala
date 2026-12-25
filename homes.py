@@ -1,0 +1,168 @@
+"""The homes this rakhwala keeps, their gateways, and the credentials their routes name: one file of
+settings, `homes.json`, and no home's name in the source.
+
+    homes         each home's name, its time zone and the estate entry that stands for it, in the
+                  order pages show them
+    gateways      each gateway whose members are devices: its family of driver, the home it serves, the
+                  template its rows are built from, and the space its devices' keys lie in
+    templates     what every member of a gateway is given: its type, the gateway it is reached through,
+                  and its route
+    credentials   for each kind of login, {the label a route names: the variables that carry it}
+    vendor_apps   the keys of a vendor's own app, which its cloud asks for and this source does not
+                  carry; a vendor that is not here is one this home does not reach
+
+A file that is absent, or that lacks one of these, stops the program at its start and says which.
+"""
+import json
+import os
+import pathlib
+
+PATH = pathlib.Path(__file__).with_name("homes.json")
+PARTS = ("homes", "gateways", "templates", "credentials")
+GATEWAY_CELLS = ("family", "home", "template", "key_prefix")
+
+
+class BadSettings(Exception):
+    """homes.json does not say what the program needs."""
+
+
+def load(path=PATH):
+    """The settings, checked."""
+    try:
+        said = json.loads(pathlib.Path(path).read_text())
+    except (OSError, ValueError) as e:
+        raise BadSettings(f"{path}: {e}") from e
+    missing = [p for p in PARTS if p not in said]
+    if missing:
+        raise BadSettings(f"{path} does not carry " + ", ".join(missing))
+    names = [h.get("name") for h in said["homes"]]
+    for h in said["homes"]:
+        if not h.get("zone"):
+            raise BadSettings(f"{path}: the home {h.get('name')!r} does not say its time zone")
+    if not names or not all(names) or len(set(names)) != len(names):
+        raise BadSettings(f"{path}: every home has a name of its own, and there is at least one: {names}")
+    for g in said["gateways"]:
+        lacks = [c for c in GATEWAY_CELLS if not g.get(c)]
+        if lacks:
+            raise BadSettings(f"{path}: the gateway {g} does not carry " + ", ".join(lacks))
+        if g["home"] not in names:
+            raise BadSettings(f"{path}: the gateway {g['template']} serves {g['home']!r}, which is no home here")
+        t = said["templates"].get(g["template"])
+        if t is None:
+            raise BadSettings(f"{path}: the gateway of {g['home']} names the template {g['template']}, which is "
+                              f"not here")
+        if t.get("house", g["home"]) != g["home"]:
+            raise BadSettings(f"{path}: the template {g['template']} is of {t['house']!r}, its gateway of "
+                              f"{g['home']!r}")
+    for cell in ("template", "key_prefix"):
+        seen = [g[cell] for g in said["gateways"]]
+        if len(set(seen)) != len(seen):
+            raise BadSettings(f"{path}: two gateways share one {cell}: {sorted(seen)}")
+    for kind, labels in said["credentials"].items():
+        for label, variables in labels.items():
+            if not variables or not all(isinstance(v, str) and v for v in variables):
+                raise BadSettings(f"{path}: the {kind} credential {label} names no variable")
+    return said
+
+
+SETTINGS = load()
+NAMES = tuple(h["name"] for h in SETTINGS["homes"])
+GATEWAYS = tuple(SETTINGS["gateways"])
+TEMPLATES = SETTINGS["templates"]
+
+
+def listed(path=None):
+    """The devices and reaches a home writes down in `devices.json`, for a home whose router is not read: {"devices": {key: its cells and routes}, "reaches": {key: its row}}. Without
+    the file there are none.
+
+        reaches   what a server speaks to on one line at a time: its key, its kind (lan or cloud), and
+                  the seconds that must pass between two reads
+        devices   each device's key, name, house and type, whatever else is known of it, and its routes:
+                  the driver, the reach, the address, and the credential's label"""
+    path = pathlib.Path(path or PATH.with_name("devices.json"))
+    if not path.exists():
+        return {"devices": {}, "reaches": {}}
+    try:
+        said = json.loads(path.read_text())
+    except (OSError, ValueError) as e:
+        raise BadSettings(f"{path}: {e}") from e
+    out = {}
+    for part, needs in (("reaches", ("key", "kind")), ("devices", ("key", "name", "house", "type"))):
+        rows = said.get(part) or []
+        for row in rows:
+            lacks = [c for c in needs if not row.get(c)]
+            if lacks:
+                raise BadSettings(f"{path}: {part} {row.get('key') or row} does not carry " + ", ".join(lacks))
+        out[part] = {row["key"]: row for row in rows}
+        if len(out[part]) != len(rows):
+            raise BadSettings(f"{path}: two of its {part} share a key")
+    for key, d in out["devices"].items():
+        if d["house"] not in NAMES:
+            raise BadSettings(f"{path}: {key} is in {d['house']!r}, which is no home here")
+        for r in d.get("routes") or []:
+            lacks = [c for c in ("kind", "driver", "reach") if not r.get(c)]
+            if lacks:
+                raise BadSettings(f"{path}: a route of {key} does not carry " + ", ".join(lacks))
+    return out
+
+
+def own(name):
+    """A module of this household's own, from the folder `ours`, or None where there is none."""
+    if not PATH.with_name("ours").joinpath(name + ".py").exists():
+        return None
+    import importlib
+    return importlib.import_module("ours." + name)
+
+
+def entry_of(home):
+    """The estate entry that stands for a home, or None for a home this file does not name."""
+    return next((h.get("entry") for h in SETTINGS["homes"] if h["name"] == (home or "").upper()), None)
+
+
+def zone_of(home):
+    """The time zone a home lives by, as the zone data names it."""
+    return next(h["zone"] for h in SETTINGS["homes"] if h["name"] == home)
+
+
+def readers(kind):
+    """{label: a reader of its value} for one kind of login: one string where one variable carries it,
+    else a tuple in the file's order. An unset variable reads as an empty string; the caller names it."""
+    def reader(variables):
+        def read():
+            values = tuple(os.environ.get(v, "") for v in variables)
+            return values[0] if len(values) == 1 else values
+        return read
+    return {label: reader(v) for label, v in SETTINGS["credentials"].get(kind, {}).items()}
+
+
+def names(kind, label):
+    """The variables that carry one login, in the file's order."""
+    return SETTINGS["credentials"][kind][label]
+
+
+# The keys each vendor's cloud asks for.
+APP_KEYS = {"rinnai": ("pool_id", "client_id", "api_key"), "thinq": ("api_key",),
+            "smarthq": ("client_id", "client_secret", "redirect_uri")}
+
+
+def app(vendor, key):
+    """One key of a vendor's app, or an empty string where the settings do not carry it."""
+    return SETTINGS.get("vendor_apps", {}).get(vendor, {}).get(key, "")
+
+
+def app_lacks(vendor):
+    """What the settings lack of a vendor's app keys, each as its place in the file."""
+    return [f"homes.json vendor_apps.{vendor}.{k}" for k in APP_KEYS[vendor] if not app(vendor, k)]
+
+
+def variables(path=PATH):
+    """[(variable, its line in the file)] for every variable a credential names: what `rakhwala.py env`
+    and check-manifest.py read, since no read of them is a literal in the source."""
+    lines = pathlib.Path(path).read_text().splitlines()
+    out = []
+    for labels in load(path)["credentials"].values():
+        for names in labels.values():
+            for v in names:
+                line = next(n for n, text in enumerate(lines, 1) if f'"{v}"' in text.split(":", 1)[-1])
+                out.append((v, line))
+    return sorted(set(out))
