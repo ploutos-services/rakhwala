@@ -146,6 +146,7 @@ for verb, values, lines, want in [
         ("set_mute", {"muted": False}, ["AMT00"], {"muted": False}),
         ("set_input", {"input": "tv"}, ["SLI12"], {"input": "tv"}),
         ("set_sound_mode", {"mode": "stereo"}, ["LMD00"], {"sound_mode": "stereo"}),
+        ("set_sound_mode", {"mode": "dolby-surround"}, ["LMD80"], {"sound_mode": "dolby-surround"}),
         ("set_subwoofer", {"level": -5.5}, ["SWL-0B"], {"subwoofer": -5.5}),
         ("set_subwoofer", {"level": 3}, ["SWL+06"], {"subwoofer": 3}),
         ("set_subwoofer", {"level": 0}, ["SWL00"], {"subwoofer": 0}),

@@ -24,7 +24,7 @@ PORT = 60128
 
 INPUTS = {"bd-dvd": "10", "game": "02", "cbl-sat": "01", "strm-box": "11", "pc": "05", "aux": "03", "cd": "23",
           "tv": "12", "phono": "22", "am": "25", "fm": "24", "net": "2B", "bluetooth": "2E"}
-SOUND_MODES = {"stereo": "00", "all-channel-stereo": "0C"}
+SOUND_MODES = {"stereo": "00", "all-channel-stereo": "0C", "dolby-surround": "80"}
 LIGHTS = {"bright": "00", "dim": "01"}
 KEYS = {"menu": "MENU", "home": "HOME", "quick": "QUICK", "up": "UP", "down": "DOWN", "left": "LEFT",
         "right": "RIGHT", "enter": "ENTER", "exit": "EXIT"}
