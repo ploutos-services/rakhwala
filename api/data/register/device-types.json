@@ -500,7 +500,7 @@
     "freshness": "live",
     "max_age_seconds": 120,
     "nullable": true,
-    "range": "stereo|all-channel-stereo|dolby-surround|…",
+    "range": "direct|stereo|all-channel-stereo|dolby-surround|…",
     "semantics": "The listening mode by the name set_sound_mode takes; the receiver's own code for any other. Null: the receiver did not answer for it. Nullable.",
     "staleness": "served held, read from the receiver by the reach's loop; at most max_age_seconds old",
     "unit": null
@@ -676,7 +676,7 @@
       "datatype": "string",
       "meaning": "the listening mode. REFUSED when not in the list",
       "name": "mode",
-      "range": "stereo|all-channel-stereo|dolby-surround",
+      "range": "direct|stereo|all-channel-stereo|dolby-surround",
       "required": true,
       "unit": null
      }
