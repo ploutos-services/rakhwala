@@ -130,6 +130,10 @@ check("what it does not answer for is null", {k: call("read")[k] for k in ("mute
       dict.fromkeys(("muted", "sound_mode", "volume_max", "model")))
 check("...and no volume is sent while its top is not known", (call("set_volume", volume=20), rx.lines),
       ("unreachable", ["NRIQSTN"]))
+rx.ignores = set()
+rx.refuses = {"LMDQSTN"}
+check("...and what it answers N/A", call("read"), {**STATE, "sound_mode": None})
+rx.refuses = set()
 rx.ignores = {"PWR"}
 check("a receiver silent about its power is unreachable, never off", call("read"), "unreachable")
 rx.ignores = set()

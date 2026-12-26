@@ -13,7 +13,8 @@ THE WIRE, AS TESTED ON A DRX-3.3. Each line is answered with the state that now 
     sleep     SLP<hex>         minutes; SLPOFF
     menu      OSD<key>         N/A where no screen is lit
 
-`N/A` IS ITS REFUSAL, and it keeps the state it had. SILENCE is a value it does not know, or a receiver still
+`N/A` IS ITS REFUSAL, and it keeps the state it had; to a question it means there is none now (no listening mode
+while no sound arrives). SILENCE is a value it does not know, or a receiver still
 waking.
 """
 import re
@@ -64,7 +65,7 @@ def _limits(info):
 
 
 def read(w, address):
-    got = w.ask("read", address, READS)
+    got = {k: None if v == "N/A" else v for k, v in w.ask("read", address, READS).items()}
     if got["PWRQSTN"] not in ("00", "01"):
         raise WireError(f"the receiver at {address} does not say whether it is on "
                         f"({got['PWRQSTN']!r}); it is silent for about 20 s while it comes on")
