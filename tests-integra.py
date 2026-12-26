@@ -46,7 +46,8 @@ class Receiver:
 
     def __init__(self):
         self.state = {"PWR": "01", "MVL": "44", "AMT": "00", "SLI": "2E", "LMD": "0C", "SWL": "-0A",
-                      "DIM": "00", "SLP": "OFF"}
+                      "DIM": "00", "SLP": "OFF",
+                      "IFA": "HDMI 2,Multich PCM,48 kHz,7.1 ch,Dolby Audio - Surr,7.1 ch,"}
         self.refuses, self.ignores, self.lines, self.garbage = set(), set(), [], None
         self.srv = socket.create_server(("127.0.0.1", 0))
         self.port = self.srv.getsockname()[1]
@@ -116,9 +117,10 @@ def call(verb, **values):
 
 print("the read")
 STATE = {"on": True, "volume": 68, "volume_max": 82, "muted": False, "input": "bluetooth",
-         "sound_mode": "all-channel-stereo", "model": "DRX-3.3"}
+         "sound_mode": "all-channel-stereo", "sound_in": "Multich PCM 48 kHz 7.1 ch",
+         "sound_out": "Dolby Audio - Surr 7.1 ch", "model": "DRX-3.3"}
 check("the receiver's state, past what it says unasked", call("read"), STATE)
-check("...asked by its six lines", rx.lines, list(integra.READS))
+check("...asked by its seven lines", rx.lines, list(integra.READS))
 check("a packet is the 16-byte header, !1, the line and a carriage return", wire_tcp_eiscp.packet("PWR01"),
       b"ISCP\x00\x00\x00\x10\x00\x00\x00\x08\x01\x00\x00\x00!1PWR01\r")
 rx.state.update(PWR="00", LMD="13", SLI="55")
@@ -133,6 +135,12 @@ check("...and no volume is sent while its top is not known", (call("set_volume",
 rx.ignores = set()
 rx.refuses = {"LMDQSTN"}
 check("...and what it answers N/A", call("read"), {**STATE, "sound_mode": None})
+rx.refuses = set()
+rx.state["IFA"] = "BLUETOOTH,,,,All Ch Stereo,7.1 ch,"
+check("a source with no format has no sound_in", (call("read")["sound_in"], call("read")["sound_out"]),
+      (None, "All Ch Stereo 7.1 ch"))
+rx.refuses = {"IFAQSTN"}
+check("...and with no sound at all, neither", (call("read")["sound_in"], call("read")["sound_out"]), (None, None))
 rx.refuses = set()
 rx.ignores = {"PWR"}
 check("a receiver silent about its power is unreachable, never off", call("read"), "unreachable")

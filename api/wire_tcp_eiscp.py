@@ -22,7 +22,7 @@ SHAPE = "socket"
 PORT = 60128
 
 TIMEOUTS = {"read": 3, "write": 3}
-EXCHANGES = {"read": 7, "write": 2}
+EXCHANGES = {"read": 8, "write": 2}
 SIGN_IN_EXCHANGES = 0
 SESSION_LOST = None
 VOLATILES = ()

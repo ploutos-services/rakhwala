@@ -822,14 +822,14 @@
   "discovery": "None: the register names the receiver and its route carries the address.",
   "calls": [
    {
-    "body": "PWRQSTN, MVLQSTN, AMTQSTN, SLIQSTN, LMDQSTN, NRIQSTN",
+    "body": "PWRQSTN, MVLQSTN, AMTQSTN, SLIQSTN, LMDQSTN, IFAQSTN, NRIQSTN",
     "errors": {
      "no answer to PWRQSTN": "the receiver is coming on, about 20 s: unreachable."
     },
     "method": null,
     "path": null,
     "query": null,
-    "response": "one message per line: power, hex volume, mute, input code, listening mode code, and the receiver's own description in XML (model, inputs, zones, highest volume)",
+    "response": "one message per line: power, hex volume, mute, input code, listening mode code, the sound in and out, and the receiver's own description in XML (model, inputs, zones, highest volume)",
     "verb": "read"
    },
    {
@@ -978,6 +978,8 @@
     "muted",
     "input",
     "sound_mode",
+    "sound_in",
+    "sound_out",
     "model"
    ]
   }

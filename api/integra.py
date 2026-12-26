@@ -10,6 +10,7 @@ THE WIRE, AS TESTED ON A DRX-3.3. Each line is answered with the state that now 
     mode      LMD<code>        the listening mode
     woofer    SWL<sign><hex>   half decibels
     light     DIM<code>        the front display
+    sound     IFAQSTN          input, format, rate and channels coming in; mode and channels going out
     sleep     SLP<hex>         minutes; SLPOFF
     menu      OSD<key>         N/A where no screen is lit
 
@@ -36,7 +37,7 @@ _INPUT_NAMES = {v: k for k, v in INPUTS.items()}
 _MODE_NAMES = {v: k for k, v in SOUND_MODES.items()}
 _VOLMAX = re.compile(r'<zone id="1"[^>]*\bvolmax="(\d+)"')
 _MODEL = re.compile(r"<model>([^<]+)</model>")
-READS = ("PWRQSTN", "MVLQSTN", "AMTQSTN", "SLIQSTN", "LMDQSTN", "NRIQSTN")
+READS = ("PWRQSTN", "MVLQSTN", "AMTQSTN", "SLIQSTN", "LMDQSTN", "IFAQSTN", "NRIQSTN")
 
 
 class WireError(Exception):
@@ -64,12 +65,19 @@ def _limits(info):
     return model and model.group(1), top and int(top.group(1))
 
 
+def _sound(info):
+    """(what comes in, what goes out) in the receiver's own words, None for a side it leaves empty."""
+    parts = [p.strip() for p in (info or "").split(",")] + [""] * 6
+    return " ".join(filter(None, parts[1:4])) or None, " ".join(filter(None, parts[4:6])) or None
+
+
 def read(w, address):
     got = {k: None if v == "N/A" else v for k, v in w.ask("read", address, READS).items()}
     if got["PWRQSTN"] not in ("00", "01"):
         raise WireError(f"the receiver at {address} does not say whether it is on "
                         f"({got['PWRQSTN']!r}); it is silent for about 20 s while it comes on")
     model, top = _limits(got["NRIQSTN"])
+    sound_in, sound_out = _sound(got["IFAQSTN"])
     source, mode = got["SLIQSTN"], got["LMDQSTN"]
     if got["MVLQSTN"] is None:
         raise WireError(f"the receiver at {address} did not answer for its volume")
@@ -79,6 +87,8 @@ def read(w, address):
             "muted": {"01": True, "00": False}.get(got["AMTQSTN"]),
             "input": _INPUT_NAMES.get((source or "").upper(), source),
             "sound_mode": _MODE_NAMES.get((mode or "").upper(), mode),
+            "sound_in": sound_in,
+            "sound_out": sound_out,
             "model": model}
 
 

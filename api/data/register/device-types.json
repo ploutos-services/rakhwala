@@ -507,6 +507,28 @@
    },
    {
     "datatype": "string",
+    "field": "sound_in",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": true,
+    "range": null,
+    "semantics": "The sound arriving on the selected input, in the receiver's own words: format, sample rate and channels. Null: no sound arrives, or the source has no format to state, as Bluetooth. Nullable.",
+    "staleness": "served held, read from the receiver by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "sound_out",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": true,
+    "range": null,
+    "semantics": "What the receiver makes of it, in its own words: the listening mode and the channels it plays. Null: no sound arrives. Nullable.",
+    "staleness": "served held, read from the receiver by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
     "field": "model",
     "freshness": "live",
     "max_age_seconds": 120,
