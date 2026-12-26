@@ -126,8 +126,12 @@ NOT_A_DEVICE_WRITE = {
     "miele.py:_put_action": "the action transport; it is reached only from set_power and "
                             "set_light, which are gated",
     "samsung.py:_call": "the read transport; GET /api/v2/ only — set_on and play are gated",
-    "sony.py:_rpc": "the JSON-RPC transport; reads go through it, and setPowerStatus only from "
-                    "sony.set_on, which is gated",
+    "sony.py:_rpc": "the JSON-RPC transport; reads go through it, and each write only from a "
+                    "verb of the driver, which is gated",
+    "sony.py:_press": "one remote code over IRCC; reached only from set_on and key, which are gated",
+    "sony.py:_ask": "a verb's call through _rpc; reached only from the verbs, which are gated",
+    "sony.py:_setting": "a setting and its read-back; reached only from set_picture and set_sound, "
+                        "which are gated",
     "somfy.py:_call": "the gateway transport; its POST is reached only from execute, which is "
                       "gated",
     "smarthq.py:_token_from": "reads the token response",

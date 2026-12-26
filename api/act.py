@@ -770,9 +770,33 @@ def _sony(verb, address, values, **_):
             return 200, sony.set_mute(w, address, psk, values.get("muted"))
         if verb == "set_input":
             return 200, sony.set_input(w, address, psk, values.get("input"))
+        if verb in sony.VERB_KEYS:
+            return 200, sony.remote(w, address, psk, verb)
+        if verb == "key":
+            return 200, sony.key(w, address, psk, values.get("button"))
+        if verb == "select_device":
+            return 200, sony.select_device(w, address, psk, values.get("name"))
+        if verb == "open_app":
+            return 200, sony.open_app(w, address, psk, values.get("app"))
+        if verb == "close_apps":
+            return 200, sony.close_apps(w, address, psk)
+        if verb == "enter_text":
+            return 200, sony.enter_text(w, address, psk, values.get("text"))
+        if verb == "set_picture":
+            return 200, sony.set_picture(w, address, psk, values.get("setting"), values.get("value"))
+        if verb == "set_sound":
+            return 200, sony.set_sound(w, address, psk, values.get("setting"), values.get("value"))
+        if verb == "set_power_saving":
+            return 200, sony.set_power_saving(w, address, psk, values.get("mode"))
+        if verb == "set_led":
+            return 200, sony.set_led(w, address, psk, values.get("on"))
+        if verb == "restart":
+            return 200, sony.restart(w, address, psk)
         raise register.Refused("driver-cannot", f"the sony driver has no wire call for {verb!r}")
     except sony.CannotExpress as e:
         raise register.Refused("out-of-range", str(e)) from e
+    except sony.Declined as e:
+        raise register.Refused("device-declined", str(e)) from e
     except sony.WireError as e:
         raise register.Refused("unreachable", str(e)) from e
     except wire.WireFailure as e:

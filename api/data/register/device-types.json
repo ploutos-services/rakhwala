@@ -3414,7 +3414,7 @@
     "max_age_seconds": 900,
     "nullable": true,
     "range": "dtv|HDMI1|HDMI2|…",
-    "semantics": "BY ROUTE. smartthings: the selected input's id. sony: hdmi1..hdmi4 for an HDMI port, else the set's own source name (tv:atsct, extInput:composite). Null: a Sony set in standby, or showing an app or its home screen (getPlayingContentInfo refused [7, Illegal State]). Nullable.",
+    "semantics": "BY ROUTE. smartthings: the selected input's id. sony: hdmi1..hdmi4 for an HDMI port, `composite`, else the set's own source name or uri (tv:atsct, a device's extInput:cec…). Null: a Sony set in standby, or showing an app or its home screen (getPlayingContentInfo refused [7, Illegal State]). Nullable.",
     "staleness": "served held, read from the cloud by the reach's loop; at most max_age_seconds old",
     "unit": null
    },
@@ -3539,7 +3539,7 @@
    },
    {
     "duration_seconds": 1,
-    "effect": "One volume-up key on the set's remote (Samsung). Verifies nothing: the set's local door serves no volume.",
+    "effect": "One volume-up key on the set's remote (Samsung, Sony). Verifies nothing: a Samsung's local door serves no volume; a Sony's `volume` reads it.",
     "params": [],
     "preconditions": [
      "controllable",
@@ -3551,7 +3551,7 @@
    },
    {
     "duration_seconds": 1,
-    "effect": "One volume-down key on the set's remote (Samsung). Verifies nothing: the set's local door serves no volume.",
+    "effect": "One volume-down key on the set's remote (Samsung, Sony). Verifies nothing: a Samsung's local door serves no volume; a Sony's `volume` reads it.",
     "params": [],
     "preconditions": [
      "controllable",
@@ -3563,7 +3563,7 @@
    },
    {
     "duration_seconds": 1,
-    "effect": "The set's mute key (Samsung), a toggle: the same verb again undoes it. Verifies nothing: the set's local door serves no mute.",
+    "effect": "The set's mute key (Samsung, Sony), a toggle: the same verb again undoes it. Verifies nothing: a Samsung's local door serves no mute; a Sony has set_mute, which says which way.",
     "params": [],
     "preconditions": [
      "controllable",
@@ -3575,7 +3575,7 @@
    },
    {
     "duration_seconds": 1,
-    "effect": "One channel-up key on the set's remote (Samsung). Verifies nothing: the set's local door serves no channel.",
+    "effect": "One channel-up key on the set's remote (Samsung, Sony). Verifies nothing: no route reads the channel.",
     "params": [],
     "preconditions": [
      "controllable",
@@ -3587,7 +3587,7 @@
    },
    {
     "duration_seconds": 1,
-    "effect": "One channel-down key on the set's remote (Samsung). Verifies nothing: the set's local door serves no channel.",
+    "effect": "One channel-down key on the set's remote (Samsung, Sony). Verifies nothing: no route reads the channel.",
     "params": [],
     "preconditions": [
      "controllable",
@@ -3599,13 +3599,13 @@
    },
    {
     "duration_seconds": 1,
-    "effect": "One named key on the set's remote (Samsung). Verifies nothing: the set's local door serves no state a key moves.",
+    "effect": "One named key on the set's remote (Samsung, Sony). Verifies nothing: no route reads what a key moves.",
     "params": [
      {
       "datatype": "string",
-      "meaning": "the remote key's name. KEY_POWER is not one: power is on and off, which read back. REFUSED when not in the list",
+      "meaning": "the remote key's name: KEY_… on a Samsung, the others on a Sony. No power key is one: power is on and off, which read back. REFUSED when not in the list, and by a set that has no such key",
       "name": "button",
-      "range": "KEY_HOME|KEY_RETURN|KEY_EXIT|KEY_MENU|KEY_SOURCE|KEY_GUIDE|KEY_INFO|KEY_UP|KEY_DOWN|KEY_LEFT|KEY_RIGHT|KEY_ENTER|KEY_PLAY|KEY_PAUSE|KEY_STOP|KEY_FF|KEY_REWIND|KEY_0|KEY_1|KEY_2|KEY_3|KEY_4|KEY_5|KEY_6|KEY_7|KEY_8|KEY_9|KEY_VOLUP|KEY_VOLDOWN|KEY_MUTE|KEY_CHUP|KEY_CHDOWN|KEY_HDMI1|KEY_HDMI2|KEY_HDMI3|KEY_HDMI4",
+      "range": "KEY_HOME|KEY_RETURN|KEY_EXIT|KEY_MENU|KEY_SOURCE|KEY_GUIDE|KEY_INFO|KEY_UP|KEY_DOWN|KEY_LEFT|KEY_RIGHT|KEY_ENTER|KEY_PLAY|KEY_PAUSE|KEY_STOP|KEY_FF|KEY_REWIND|KEY_0|KEY_1|KEY_2|KEY_3|KEY_4|KEY_5|KEY_6|KEY_7|KEY_8|KEY_9|KEY_VOLUP|KEY_VOLDOWN|KEY_MUTE|KEY_CHUP|KEY_CHDOWN|KEY_HDMI1|KEY_HDMI2|KEY_HDMI3|KEY_HDMI4|Home|Return|Exit|Up|Down|Left|Right|Confirm|Enter|Options|ActionMenu|Display|Help|Input|Tv|GGuide|EPG|Jump|Play|Pause|Stop|Rewind|Forward|Prev|Next|Num0|Num1|Num2|Num3|Num4|Num5|Num6|Num7|Num8|Num9|DOT|VolumeUp|VolumeDown|Mute|ChannelUp|ChannelDown|Hdmi1|Hdmi2|Hdmi3|Hdmi4|SyncMenu|ClosedCaption|SubTitle|Audio|MediaAudioTrack|Wide|PictureMode|PictureOff|SleepTimer|Red|Green|Yellow|Blue|YouTube|Netflix|GooglePlay",
       "required": true,
       "unit": null
      }
@@ -3668,13 +3668,13 @@
    },
    {
     "duration_seconds": 3,
-    "effect": "The set switches to the given HDMI input (Sony). A Samsung switches inputs with `key` KEY_HDMI1..4, which verifies nothing.",
+    "effect": "The set switches to the given input (Sony). A Samsung switches inputs with `key` KEY_HDMI1..4, which verifies nothing.",
     "params": [
      {
       "datatype": "string",
-      "meaning": "the HDMI port. REFUSED when not one of the four",
+      "meaning": "the HDMI port, or the composite input. REFUSED when not one of the five",
       "name": "input",
-      "range": "hdmi1|hdmi2|hdmi3|hdmi4",
+      "range": "hdmi1|hdmi2|hdmi3|hdmi4|composite",
       "required": true,
       "unit": null
      }
@@ -3689,9 +3689,196 @@
      "expect_from_param": "input",
      "field": "input"
     }
+   },
+   {
+    "duration_seconds": 5,
+    "effect": "The set switches to a player behind an HDMI port (Sony), by the name the player gives it over HDMI-CEC. Verifies nothing here: `input` then reads the set's own uri for it.",
+    "params": [
+     {
+      "datatype": "string",
+      "meaning": "the player's name as the set lists it, e.g. 'Roku', whatever its case. REFUSED, with the names the set has, when it has no such player",
+      "name": "name",
+      "range": null,
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "select_device",
+    "verify": null
+   },
+   {
+    "duration_seconds": 5,
+    "effect": "The set opens an app (Sony). Verifies nothing: the set does not say which app is open.",
+    "params": [
+     {
+      "datatype": "string",
+      "meaning": "the app's title as the set lists it, e.g. 'YouTube', whatever its case. REFUSED, with the titles the set has, when it has no such app",
+      "name": "app",
+      "range": null,
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "open_app",
+    "verify": null
+   },
+   {
+    "duration_seconds": 3,
+    "effect": "The set closes every app it lets a caller close (Sony). Verifies nothing: the set does not say which app is open.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "close_apps",
+    "verify": null
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "The text goes into the field that is open on the set's screen (Sony). The set declines when none is open. The command ledger keeps the text, so it is never a password.",
+    "params": [
+     {
+      "datatype": "string",
+      "meaning": "the text to type",
+      "name": "text",
+      "range": null,
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "enter_text",
+    "verify": null
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "One picture setting changes (Sony). The driver reads it back and refuses when it does not hold. The set declines a setting that what is on the screen does not allow: picture mode on its home screen.",
+    "params": [
+     {
+      "datatype": "string",
+      "meaning": "the setting, by the set's own name for it",
+      "name": "setting",
+      "range": "pictureMode|autoPictureMode|brightness|contrast|color|hue|sharpness|colorTemperature|colorSpace|lightSensor|autoLocalDimming|xtendedDynamicRange|hdrMode",
+      "required": true,
+      "unit": null
+     },
+     {
+      "datatype": "string",
+      "meaning": "the value as the set spells it: a number as text, or one of its words, e.g. pictureMode vivid, standard, cinema, game, graphics, photo, custom",
+      "name": "value",
+      "range": null,
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_picture",
+    "verify": null
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "One sound setting changes (Sony): where the sound goes, or the set's own speaker. The driver reads it back and refuses when it does not hold.",
+    "params": [
+     {
+      "datatype": "string",
+      "meaning": "the setting, by the set's own name for it",
+      "name": "setting",
+      "range": "outputTerminal|tvPosition|subwooferLevel|subwooferFreq|subwooferPhase|subwooferPower",
+      "required": true,
+      "unit": null
+     },
+     {
+      "datatype": "string",
+      "meaning": "the value as the set spells it, e.g. outputTerminal speaker, audioSystem; tvPosition tableTop, wallMount",
+      "name": "value",
+      "range": null,
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_sound",
+    "verify": null
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "The set's power saving changes (Sony). pictureOff darkens the panel and keeps the sound; any other mode lights it again. The driver reads it back.",
+    "params": [
+     {
+      "datatype": "string",
+      "meaning": "the mode",
+      "name": "mode",
+      "range": "off|low|high|pictureOff",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_power_saving",
+    "verify": null
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "The light on the set's frame turns on or off (Sony). The driver reads it back.",
+    "params": [
+     {
+      "datatype": "boolean",
+      "meaning": "true lights it, false keeps it dark",
+      "name": "on",
+      "range": "true|false",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_led",
+    "verify": null
+   },
+   {
+    "duration_seconds": 90,
+    "effect": "The set restarts (Sony). It is off the network while it does. Verifies nothing: `on` reads true again when it is back.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "restart",
+    "verify": null
    }
   ],
-  "$comment": "TWO ROUTES, TWO FIELD SETS, ONE TYPE — and the state list is their UNION. A Samsung's LOCAL door (api/samsung.py, port 8001) answers only while the set is awake and gives identity: model, display_name, resolution, os, network, token_auth. Its CLOUD (api/smartthings.py) reaches a set in standby and gives behaviour: volume, mute, input, modes, playback, channel. A reader gets whichever route answered, so every field says which one it comes from in its semantics rather than the type pretending both always arrive. ACTIONS: on and off on a Sony or a Samsung; play (a YouTube video) on a Samsung alone, whose DIAL door takes it, with no verify: no route reads which video is playing. A Samsung's remote keys — volume_up, volume_down, mute, channel_up, channel_down, key — verify nothing: its local door serves no volume, mute, input or channel. set_mute, set_volume and set_input are a Sony's, verified on `muted`, `volume` and `input`; a Samsung refuses set_input driver-cannot and switches inputs with `key` KEY_HDMI1..4.",
+  "$comment": "TWO ROUTES, TWO FIELD SETS, ONE TYPE — and the state list is their UNION. A Samsung's LOCAL door (api/samsung.py, port 8001) answers only while the set is awake and gives identity: model, display_name, resolution, os, network, token_auth. Its CLOUD (api/smartthings.py) reaches a set in standby and gives behaviour: volume, mute, input, modes, playback, channel. A reader gets whichever route answered, so every field says which one it comes from in its semantics rather than the type pretending both always arrive. ACTIONS: on and off on a Sony or a Samsung; play (a YouTube video) on a Samsung alone, whose DIAL door takes it, with no verify: no route reads which video is playing. The remote's keys — volume_up, volume_down, mute, channel_up, channel_down, key — are a Samsung's and a Sony's and verify nothing. set_mute, set_volume and set_input are a Sony's, verified on `muted`, `volume` and `input`; a Samsung refuses set_input driver-cannot and switches inputs with `key` KEY_HDMI1..4. select_device, open_app, close_apps, enter_text, set_picture, set_sound, set_power_saving, set_led and restart are a Sony's: the settings among them are read back by the driver, the others say nothing a route reads.",
   "sleeps": true
  },
  {

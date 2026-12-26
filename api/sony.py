@@ -13,7 +13,18 @@ THE WIRE, AS TESTED ON TWO SETS:
     off      POST /sony/system  setPowerStatus false      -> {"result": []}; `standby` within 3 s
     volume   POST /sony/audio   setAudioVolume            speaker, "0".."100" as a string; at 0 the set mutes itself
     mute     POST /sony/audio   setAudioMute              {"status": true | false}
-    input    POST /sony/avContent setPlayContent          uri extInput:hdmi?port=1..4
+    input    POST /sony/avContent setPlayContent          uri extInput:hdmi?port=1..4, extInput:composite?port=1
+    device   POST /sony/avContent setPlayContent          the `cec` uri of a named device behind an HDMI port
+    key      POST /sony/IRCC    X_SendIRCC <code>         HTTP 200, no state; the code is the set's own
+    app      POST /sony/appControl setActiveApp           the uri of a title in getApplicationList; no call tells
+                                                          which app is open
+    close    POST /sony/appControl terminateApps
+    text     POST /sony/appControl setTextForm            only while a text field is open, else [7, "Illegal State"]
+    picture  POST /sony/video   setPictureQualitySettings `target` and `value` from the set's own candidates
+    sound    POST /sony/audio   setSoundSettings 1.1, setSpeakerSettings
+    saving   POST /sony/system  setPowerSavingMode        off, low, high, pictureOff (the panel dark, the sound on)
+    light    POST /sony/system  setLEDIndicatorStatus 1.1
+    restart  POST /sony/system  requestReboot
 
 IN STANDBY THE SET REFUSES the audio and content reads, `[40005, "Display Is Turned off"]`, so the read
 asks them only of an awake set and serves `volume`, `muted` and `input`
@@ -31,6 +42,8 @@ path, query and headers, never the body, so each call carries its method name in
 the set ignores: without it `getPowerStatus` and `setPowerStatus` would
 be one recording.
 """
+
+import html
 
 import wire
 
@@ -52,13 +65,19 @@ class WireError(Exception):
     code = None
 
 
+class Declined(WireError):
+    """The set answered and did not take the command: never `unreachable`, which would send a person to a set
+    that is awake and well."""
+
+
 class CannotExpress(Exception):
     """A value this set will not take: refused, never clamped."""
 
 
 VOLUME_MAX = 100              # the wire's 0..100, which is the television type's own `volume` range
 SPEAKER = "speaker"
-INPUTS = {f"hdmi{n}": n for n in (1, 2, 3, 4)}
+COMPOSITE = "extInput:composite?port=1"
+INPUTS = {**{f"hdmi{n}": f"extInput:hdmi?port={n}" for n in (1, 2, 3, 4)}, "composite": COMPOSITE}
 NO_CONTENT = (7, 40005)       # Illegal State (an app, the home screen); Display Is Turned off
 
 
@@ -68,13 +87,13 @@ def _unanswered(address, e):
         f"start is not 'On (networked standby)'; this cannot be narrowed from here ({e})")
 
 
-def _rpc(w, cls, address, method, params=None, psk=None, service="system"):
+def _rpc(w, cls, address, method, params=None, psk=None, service="system", version="1.0"):
     """One JSON-RPC call: the `result` list, or WireError naming the set's own error."""
     headers = {METHOD_HEADER: method}
     if psk is not None:
         headers[PSK_HEADER] = psk
     url = f"http://{address}:{PORT}/sony/{service}"
-    body = {"method": method, "id": 1, "params": params or [], "version": "1.0"}
+    body = {"method": method, "id": 1, "params": params or [], "version": version}
     try:
         a = w.send(cls, "POST", url, headers=headers, json=body)
     except wire.Unanswered as e:
@@ -145,8 +164,8 @@ def _audio(w, address, psk):
 
 
 def _input(w, address, psk):
-    """The selected input: `hdmi1`..`hdmi4` for an HDMI port, the set's own source name for any other
-    (`tv:atsct`, `extInput:composite`), null when an app or the home screen is showing."""
+    """The selected input: `hdmi1`..`hdmi4` for an HDMI port, `composite`, the set's own source name or uri
+    for any other (`tv:atsct`, a `cec` device), null when an app or the home screen is showing."""
     try:
         result = _rpc(w, "read", address, "getPlayingContentInfo", psk=psk, service="avContent")
     except WireError as e:
@@ -155,9 +174,11 @@ def _input(w, address, psk):
         raise
     playing = (result[0] or {}) if result and isinstance(result[0], dict) else {}
     uri = playing.get("uri") or ""
+    for name, known in INPUTS.items():
+        if uri == known:
+            return name
     if uri.startswith("extInput:hdmi?port="):
-        port = uri.split("=", 1)[1]
-        return f"hdmi{port}" if f"hdmi{port}" in INPUTS else uri
+        return uri
     return playing.get("source") or uri or None
 
 
@@ -167,14 +188,35 @@ def _medium(ifaces):
     return ",".join(sorted(kinds)) or None
 
 
-def wake_code(w, address):
-    """The set's own WakeUp remote code, from `getRemoteControllerInfo` (no key)."""
+def _codes(w, address):
+    """The set's own remote codes by name, from `getRemoteControllerInfo` (no key)."""
     result = _rpc(w, "write", address, "getRemoteControllerInfo")
     codes = result[1] if len(result) > 1 and isinstance(result[1], list) else []
-    for c in codes:
-        if isinstance(c, dict) and c.get("name") == "WakeUp" and c.get("value"):
-            return c["value"]
-    raise WireError(f"{address}:{PORT} lists no WakeUp code among its {len(codes)} remote codes")
+    return {c["name"]: c["value"] for c in codes if isinstance(c, dict) and c.get("name") and c.get("value")}
+
+
+def wake_code(w, address):
+    """The set's own WakeUp remote code."""
+    codes = _codes(w, address)
+    if "WakeUp" not in codes:
+        raise WireError(f"{address}:{PORT} lists no WakeUp code among its {len(codes)} remote codes")
+    return codes["WakeUp"]
+
+
+def _press(w, address, psk, name, code):
+    """One remote code over IRCC. The answer carries no state."""
+    url = f"http://{address}:{PORT}/sony/IRCC"
+    headers = {PSK_HEADER: psk, METHOD_HEADER: "X_SendIRCC", "SOAPACTION": _IRCC_ACTION,
+               "Content-Type": "text/xml; charset=UTF-8"}
+    try:
+        a = w.send("write", "POST", url, headers=headers,
+                   data=_IRCC_BODY.format(code=code).encode())
+    except wire.Unanswered as e:
+        raise _unanswered(address, e) from e
+    if a.status != 200:
+        raise WireError(f"{address}:{PORT} answered {a.status} to the {name} key"
+                        + (" — the pre-shared key is wrong or IP control is off" if a.status in (401, 403) else ""))
+    return {"sent": name}
 
 
 def set_on(w, address, psk, on):
@@ -187,19 +229,7 @@ def set_on(w, address, psk, on):
     if not on:
         _rpc(w, "write", address, "setPowerStatus", [{"status": False}], psk=psk)
         return {"sent": "setPowerStatus false"}
-    code = wake_code(w, address)
-    url = f"http://{address}:{PORT}/sony/IRCC"
-    headers = {PSK_HEADER: psk, METHOD_HEADER: "X_SendIRCC", "SOAPACTION": _IRCC_ACTION,
-               "Content-Type": "text/xml; charset=UTF-8"}
-    try:
-        a = w.send("write", "POST", url, headers=headers,
-                   data=_IRCC_BODY.format(code=code).encode())
-    except wire.Unanswered as e:
-        raise _unanswered(address, e) from e
-    if a.status != 200:
-        raise WireError(f"{address}:{PORT} answered {a.status} to the WakeUp key"
-                        + (" — the pre-shared key is wrong or IP control is off" if a.status in (401, 403) else ""))
-    return {"sent": "WakeUp"}
+    return _press(w, address, psk, "WakeUp", wake_code(w, address))
 
 
 def set_volume(w, address, psk, volume):
@@ -225,11 +255,212 @@ def set_mute(w, address, psk, muted):
 
 
 def set_input(w, address, psk, input):
-    """One HDMI input, by setPlayContent on its uri. The ack carries no state, so the door reads back."""
+    """One input, by setPlayContent on its uri. The ack carries no state, so the door reads back."""
     import ownership
     ownership.assert_may_write(f"sony: set_input input={input} at {address}")
     if input not in INPUTS:
         raise CannotExpress(f"input is one of {', '.join(INPUTS)}; got {input!r}")
-    uri = f"extInput:hdmi?port={INPUTS[input]}"
+    uri = INPUTS[input]
     _rpc(w, "write", address, "setPlayContent", [{"uri": uri}], psk=psk, service="avContent")
     return {"sent": f"setPlayContent {uri}"}
+
+
+# ── the remote's keys ───────────────────────────────────────────────────────────────────
+
+# The type's verbs that are one fixed key each.
+VERB_KEYS = {
+    "volume_up": "VolumeUp",
+    "volume_down": "VolumeDown",
+    "mute": "Mute",              # a toggle; `set_mute` is the one that says which way
+    "channel_up": "ChannelUp",
+    "channel_down": "ChannelDown",
+}
+# Power is `on` and `off`, which read back: no key here turns the set on or off.
+POWER_KEYS = ("TvPower", "WakeUp", "PowerOff", "Sleep")
+# The keys `key` takes. The type's `button` param declares the same names in its range.
+KEYS = (
+    "Home", "Return", "Exit", "Up", "Down", "Left", "Right", "Confirm", "Enter", "Options", "ActionMenu",
+    "Display", "Help", "Input", "Tv", "GGuide", "EPG", "Jump",
+    "Play", "Pause", "Stop", "Rewind", "Forward", "Prev", "Next",
+    "Num0", "Num1", "Num2", "Num3", "Num4", "Num5", "Num6", "Num7", "Num8", "Num9", "DOT",
+    "VolumeUp", "VolumeDown", "Mute", "ChannelUp", "ChannelDown",
+    "Hdmi1", "Hdmi2", "Hdmi3", "Hdmi4", "SyncMenu",
+    "ClosedCaption", "SubTitle", "Audio", "MediaAudioTrack", "Wide", "PictureMode", "PictureOff", "SleepTimer",
+    "Red", "Green", "Yellow", "Blue", "YouTube", "Netflix", "GooglePlay",
+)
+
+
+def key(w, address, psk, name):
+    """One key of KEYS, by the set's own code for it."""
+    import ownership
+    ownership.assert_may_write(f"sony: key {name} at {address}")
+    if name not in KEYS:
+        raise CannotExpress(f"{name!r} is not one of the keys this driver sends"
+                            + ("; power is `on` and `off`" if name in POWER_KEYS else ""))
+    code = _codes(w, address).get(name)
+    if code is None:
+        raise Declined(f"the set at {address} lists no {name} key")
+    return _press(w, address, psk, name, code)
+
+
+def remote(w, address, psk, verb):
+    """One of the type's fixed-key verbs (VERB_KEYS)."""
+    if verb not in VERB_KEYS:
+        raise CannotExpress(f"{verb!r} is not one of {', '.join(VERB_KEYS)}")
+    return key(w, address, psk, VERB_KEYS[verb])
+
+
+# ── what the set runs and how it looks and sounds ───────────────────────────────────────
+
+def _ask(w, address, method, params, psk, service="system", version="1.0"):
+    """One write whose refusal by an awake set is `Declined`, with the set's own words. A wrong key and
+    silence stay WireError."""
+    try:
+        return _rpc(w, "write", address, method, params, psk=psk, service=service, version=version)
+    except WireError as e:
+        if e.code is None or e.code in (401, 403):
+            raise
+        no = Declined(str(e))
+        no.code = e.code
+        raise no from e
+
+
+def _named(what, name, titles):
+    """The one entry of `titles` ({title: uri}) a caller's name means, whatever its case; refused by name."""
+    if isinstance(name, str):
+        for title, uri in titles.items():
+            if title.casefold() == name.strip().casefold():
+                return title, uri
+    raise CannotExpress(f"the set has no {what} {name!r}; it has {', '.join(titles) or 'none'}")
+
+
+def open_app(w, address, psk, app):
+    """One app, by its title on the set. No call tells which app is open, so nothing is read back."""
+    import ownership
+    ownership.assert_may_write(f"sony: open_app {app} at {address}")
+    result = _ask(w, address, "getApplicationList", None, psk, "appControl")
+    titles = {}
+    for a in result[0] if result and isinstance(result[0], list) else []:
+        if isinstance(a, dict) and a.get("title") and a.get("uri"):
+            titles.setdefault(html.unescape(a["title"]), a["uri"])
+    title, uri = _named("app", app, titles)
+    _ask(w, address, "setActiveApp", [{"uri": uri}], psk, "appControl")
+    return {"sent": f"setActiveApp {title}"}
+
+
+def close_apps(w, address, psk):
+    """Every app the set lets a caller close."""
+    import ownership
+    ownership.assert_may_write(f"sony: close_apps at {address}")
+    _ask(w, address, "terminateApps", None, psk, "appControl")
+    return {"sent": "terminateApps"}
+
+
+def enter_text(w, address, psk, text):
+    """Text into the field that is open on the set's screen; with none open the set declines."""
+    import ownership
+    ownership.assert_may_write(f"sony: enter_text ({len(text) if isinstance(text, str) else '?'} characters) at {address}")
+    if not isinstance(text, str) or not text:
+        raise CannotExpress("text is a line of one character or more")
+    _ask(w, address, "setTextForm", [text], psk, "appControl")
+    return {"sent": f"setTextForm, {len(text)} characters"}
+
+
+def select_device(w, address, psk, name):
+    """A player behind an HDMI port, by the name it gives the set (HDMI-CEC), read back."""
+    import ownership
+    ownership.assert_may_write(f"sony: select_device {name} at {address}")
+    result = _ask(w, address, "getCurrentExternalInputsStatus", None, psk, "avContent", "1.1")
+    devices = {}
+    for i in result[0] if result and isinstance(result[0], list) else []:
+        if isinstance(i, dict) and str(i.get("uri", "")).startswith("extInput:cec") and i.get("title"):
+            devices.setdefault(html.unescape(i["title"]), i["uri"])
+    title, uri = _named("connected device", name, devices)
+    _ask(w, address, "setPlayContent", [{"uri": uri}], psk, "avContent")
+    return {"sent": f"setPlayContent {title}"}
+
+
+# The settings each verb changes: name -> (service, write, version, read).
+SOUND = {
+    "outputTerminal": ("setSoundSettings", "getSoundSettings", "1.1"),
+    **{t: ("setSpeakerSettings", "getSpeakerSettings", "1.0")
+       for t in ("tvPosition", "subwooferLevel", "subwooferFreq", "subwooferPhase", "subwooferPower")},
+}
+PICTURE = ("pictureMode", "autoPictureMode", "brightness", "contrast", "color", "hue", "sharpness",
+           "colorTemperature", "colorSpace", "lightSensor", "autoLocalDimming", "xtendedDynamicRange", "hdrMode")
+
+
+def _setting(w, address, psk, service, setter, getter, version, target, value):
+    """One setting written and read back by its own name: the set takes some values and keeps the old one."""
+    if not isinstance(value, str) or not value:
+        raise CannotExpress(f"the value of {target} is text, as the set spells it; got {value!r}")
+    _ask(w, address, setter, [{"settings": [{"target": target, "value": value}]}], psk, service, version)
+    result = _ask(w, address, getter, [{"target": target}], psk, service, version)
+    rows = result[0] if result and isinstance(result[0], list) else []
+    held = next((r.get("currentValue") for r in rows if isinstance(r, dict) and r.get("target") == target), None)
+    if held != value:
+        raise Declined(f"the set answered {target}={value} and reads back {held!r}")
+    return {"sent": f"{setter} {target}={value}", "setting": target, "value": held}
+
+
+def set_picture(w, address, psk, setting, value):
+    """One picture setting, to a value the set offers for it, read back."""
+    import ownership
+    ownership.assert_may_write(f"sony: set_picture {setting}={value} at {address}")
+    if setting not in PICTURE:
+        raise CannotExpress(f"setting is one of {', '.join(PICTURE)}; got {setting!r}")
+    return _setting(w, address, psk, "video", "setPictureQualitySettings", "getPictureQualitySettings", "1.0",
+                    setting, value)
+
+
+def set_sound(w, address, psk, setting, value):
+    """One sound setting — where the sound goes, and the speaker's own — read back."""
+    import ownership
+    ownership.assert_may_write(f"sony: set_sound {setting}={value} at {address}")
+    if setting not in SOUND:
+        raise CannotExpress(f"setting is one of {', '.join(SOUND)}; got {setting!r}")
+    setter, getter, version = SOUND[setting]
+    return _setting(w, address, psk, "audio", setter, getter, version, setting, value)
+
+
+SAVING = ("off", "low", "high", "pictureOff")
+
+
+def set_power_saving(w, address, psk, mode):
+    """The set's power saving; `pictureOff` darkens the panel and keeps the sound. Read back."""
+    import ownership
+    ownership.assert_may_write(f"sony: set_power_saving {mode} at {address}")
+    if mode not in SAVING:
+        raise CannotExpress(f"mode is one of {', '.join(SAVING)}; got {mode!r}")
+    _ask(w, address, "setPowerSavingMode", [{"mode": mode}], psk)
+    result = _ask(w, address, "getPowerSavingMode", None, psk)
+    held = (result[0] or {}).get("mode") if result else None
+    if held != mode:
+        raise Declined(f"the set answered power saving {mode} and reads back {held!r}")
+    return {"sent": f"setPowerSavingMode {mode}", "mode": held}
+
+
+LIGHTS = {True: "SimpleResponse", False: "Off"}
+
+
+def set_led(w, address, psk, on):
+    """The light on the set's frame: on answers the remote, off stays dark. Read back."""
+    import ownership
+    ownership.assert_may_write(f"sony: set_led on={on} at {address}")
+    if not isinstance(on, bool):
+        raise CannotExpress(f"on is true or false; got {on!r}")
+    want = LIGHTS[on]
+    _ask(w, address, "setLEDIndicatorStatus", [{"mode": want, "status": str(on).lower()}], psk, version="1.1")
+    result = _ask(w, address, "getLEDIndicatorStatus", None, psk)
+    held = (result[0] or {}).get("mode") if result else None
+    if held != want:
+        raise Declined(f"the set answered light {want} and reads back {held!r}")
+    return {"sent": f"setLEDIndicatorStatus {want}"}
+
+
+def restart(w, address, psk):
+    """The set restarts: it is off the network for a while and says nothing of its return here."""
+    import ownership
+    ownership.assert_may_write(f"sony: restart at {address}")
+    _ask(w, address, "requestReboot", None, psk)
+    return {"sent": "requestReboot"}

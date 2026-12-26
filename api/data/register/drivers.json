@@ -1934,7 +1934,7 @@
     "verb": "set_mute"
    },
    {
-    "body": "setPlayContent [{uri: extInput:hdmi?port=1..4}] for hdmi1..hdmi4",
+    "body": "setPlayContent [{uri: extInput:hdmi?port=1..4}] for hdmi1..hdmi4, extInput:composite?port=1 for composite",
     "errors": {
      "40005 Display Is Turned off": "the set is in standby.",
      "401/403": "the pre-shared key is wrong or IP control is off on the set.",
@@ -1945,6 +1945,202 @@
     "query": null,
     "response": "HTTP 200 and an empty result, no state, which is why the door reads back.",
     "verb": "set_input"
+   },
+   {
+    "body": "X_SendIRCC with the set's own VolumeUp code from getRemoteControllerInfo",
+    "errors": {
+     "7 Illegal State": "an awake set does not take it as it stands: device-declined, with the set's own words.",
+     "40005 Display Is Turned off": "the set is in standby.",
+     "401/403": "the pre-shared key is wrong or IP control is off on the set."
+    },
+    "method": "POST",
+    "path": "/sony/IRCC",
+    "query": null,
+    "response": "HTTP 200 and no state.",
+    "verb": "volume_up"
+   },
+   {
+    "body": "X_SendIRCC with the set's own VolumeDown code from getRemoteControllerInfo",
+    "errors": {
+     "7 Illegal State": "an awake set does not take it as it stands: device-declined, with the set's own words.",
+     "40005 Display Is Turned off": "the set is in standby.",
+     "401/403": "the pre-shared key is wrong or IP control is off on the set."
+    },
+    "method": "POST",
+    "path": "/sony/IRCC",
+    "query": null,
+    "response": "HTTP 200 and no state.",
+    "verb": "volume_down"
+   },
+   {
+    "body": "X_SendIRCC with the set's own Mute code from getRemoteControllerInfo",
+    "errors": {
+     "7 Illegal State": "an awake set does not take it as it stands: device-declined, with the set's own words.",
+     "40005 Display Is Turned off": "the set is in standby.",
+     "401/403": "the pre-shared key is wrong or IP control is off on the set."
+    },
+    "method": "POST",
+    "path": "/sony/IRCC",
+    "query": null,
+    "response": "HTTP 200 and no state.",
+    "verb": "mute"
+   },
+   {
+    "body": "X_SendIRCC with the set's own ChannelUp code from getRemoteControllerInfo",
+    "errors": {
+     "7 Illegal State": "an awake set does not take it as it stands: device-declined, with the set's own words.",
+     "40005 Display Is Turned off": "the set is in standby.",
+     "401/403": "the pre-shared key is wrong or IP control is off on the set."
+    },
+    "method": "POST",
+    "path": "/sony/IRCC",
+    "query": null,
+    "response": "HTTP 200 and no state.",
+    "verb": "channel_up"
+   },
+   {
+    "body": "X_SendIRCC with the set's own ChannelDown code from getRemoteControllerInfo",
+    "errors": {
+     "7 Illegal State": "an awake set does not take it as it stands: device-declined, with the set's own words.",
+     "40005 Display Is Turned off": "the set is in standby.",
+     "401/403": "the pre-shared key is wrong or IP control is off on the set."
+    },
+    "method": "POST",
+    "path": "/sony/IRCC",
+    "query": null,
+    "response": "HTTP 200 and no state.",
+    "verb": "channel_down"
+   },
+   {
+    "body": "X_SendIRCC with the set's own code for the named key, from getRemoteControllerInfo; never a power key",
+    "errors": {
+     "7 Illegal State": "an awake set does not take it as it stands: device-declined, with the set's own words.",
+     "40005 Display Is Turned off": "the set is in standby.",
+     "401/403": "the pre-shared key is wrong or IP control is off on the set."
+    },
+    "method": "POST",
+    "path": "/sony/IRCC",
+    "query": null,
+    "response": "HTTP 200 and no state.",
+    "verb": "key"
+   },
+   {
+    "body": "getCurrentExternalInputsStatus 1.1 for the uri of the named extInput:cec device, then setPlayContent [{uri}]",
+    "errors": {
+     "7 Illegal State": "an awake set does not take it as it stands: device-declined, with the set's own words.",
+     "40005 Display Is Turned off": "the set is in standby.",
+     "401/403": "the pre-shared key is wrong or IP control is off on the set."
+    },
+    "method": "POST",
+    "path": "/sony/avContent",
+    "query": null,
+    "response": "HTTP 200 and no state.",
+    "verb": "select_device"
+   },
+   {
+    "body": "getApplicationList for the uri of the title, then setActiveApp [{uri}]",
+    "errors": {
+     "7 Illegal State": "an awake set does not take it as it stands: device-declined, with the set's own words.",
+     "40005 Display Is Turned off": "the set is in standby.",
+     "401/403": "the pre-shared key is wrong or IP control is off on the set.",
+     "41401 Failed to Launch": "the set does not hold the app."
+    },
+    "method": "POST",
+    "path": "/sony/appControl",
+    "query": null,
+    "response": "HTTP 200 and no state.",
+    "verb": "open_app"
+   },
+   {
+    "body": "terminateApps",
+    "errors": {
+     "7 Illegal State": "an awake set does not take it as it stands: device-declined, with the set's own words.",
+     "40005 Display Is Turned off": "the set is in standby.",
+     "401/403": "the pre-shared key is wrong or IP control is off on the set."
+    },
+    "method": "POST",
+    "path": "/sony/appControl",
+    "query": null,
+    "response": "HTTP 200 and no state.",
+    "verb": "close_apps"
+   },
+   {
+    "body": "setTextForm [text]",
+    "errors": {
+     "7 Illegal State": "no text field is open on the screen.",
+     "40005 Display Is Turned off": "the set is in standby.",
+     "401/403": "the pre-shared key is wrong or IP control is off on the set."
+    },
+    "method": "POST",
+    "path": "/sony/appControl",
+    "query": null,
+    "response": "HTTP 200 and no state.",
+    "verb": "enter_text"
+   },
+   {
+    "body": "setPictureQualitySettings [{settings: [{target, value}]}]",
+    "errors": {
+     "7 Illegal State": "what is on the screen does not allow it: pictureMode on the home screen.",
+     "40005 Display Is Turned off": "the set is in standby.",
+     "401/403": "the pre-shared key is wrong or IP control is off on the set."
+    },
+    "method": "POST",
+    "path": "/sony/video",
+    "query": null,
+    "response": "an empty result, then the setting read back by its own name; device-declined when it does not hold.",
+    "verb": "set_picture"
+   },
+   {
+    "body": "setSoundSettings 1.1 (outputTerminal) or setSpeakerSettings [{settings: [{target, value}]}]",
+    "errors": {
+     "7 Illegal State": "an awake set does not take it as it stands: device-declined, with the set's own words.",
+     "40005 Display Is Turned off": "the set is in standby.",
+     "401/403": "the pre-shared key is wrong or IP control is off on the set."
+    },
+    "method": "POST",
+    "path": "/sony/audio",
+    "query": null,
+    "response": "an empty result, then the setting read back by its own name; device-declined when it does not hold.",
+    "verb": "set_sound"
+   },
+   {
+    "body": "setPowerSavingMode [{mode: off|low|high|pictureOff}]",
+    "errors": {
+     "7 Illegal State": "an awake set does not take it as it stands: device-declined, with the set's own words.",
+     "40005 Display Is Turned off": "the set is in standby.",
+     "401/403": "the pre-shared key is wrong or IP control is off on the set."
+    },
+    "method": "POST",
+    "path": "/sony/system",
+    "query": null,
+    "response": "an empty result, then the setting read back by its own name; device-declined when it does not hold.",
+    "verb": "set_power_saving"
+   },
+   {
+    "body": "setLEDIndicatorStatus 1.1 [{mode: SimpleResponse|Off, status}]",
+    "errors": {
+     "7 Illegal State": "an awake set does not take it as it stands: device-declined, with the set's own words.",
+     "40005 Display Is Turned off": "the set is in standby.",
+     "401/403": "the pre-shared key is wrong or IP control is off on the set."
+    },
+    "method": "POST",
+    "path": "/sony/system",
+    "query": null,
+    "response": "an empty result, then the setting read back by its own name; device-declined when it does not hold.",
+    "verb": "set_led"
+   },
+   {
+    "body": "requestReboot",
+    "errors": {
+     "7 Illegal State": "an awake set does not take it as it stands: device-declined, with the set's own words.",
+     "40005 Display Is Turned off": "the set is in standby.",
+     "401/403": "the pre-shared key is wrong or IP control is off on the set."
+    },
+    "method": "POST",
+    "path": "/sony/system",
+    "query": null,
+    "response": "an empty result; the set then leaves the network.",
+    "verb": "restart"
    }
   ],
   "limits": null,

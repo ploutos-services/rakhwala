@@ -1,6 +1,7 @@
 """The Sony BRAVIA wire kind, `wire: http-sony` — Sony IP control on port 80, the set's pre-shared key in
 `X-Auth-PSK`. A read is five requests at most (power, identity,
-network, and on an awake set its audio and its content); a write two at most (the WakeUp code, then the key) or one (power off). Nothing is held."""
+network, and on an awake set its audio and its content); a write two at most (the set's remote codes, its apps
+or its devices and then the command, or a setting and its read-back) or one (power off). Nothing is held."""
 import sys
 
 import wire_http
