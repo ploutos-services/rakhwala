@@ -435,6 +435,329 @@
   "$comment": "Bluesound Node players, read live over local HTTP on port 11000 with no credential. THE `audio` TYPE IS BROADER THAN THIS DRIVER: a television, an Echo, a Chromecast or a Roku may be classified the same, and only a row with a bluos route is driven here; the others say why they have none, because an unbuilt route and an impossible one must not look the same. THE FIELD THAT LIES BY OMISSION is `state`: a Node on an HDMI input with silence still reports `stream`, so `playing` is DERIVED from state and the presence of a track, and the raw state is kept beside it. Volume is 0..1 here and 0..100 on the wire."
  },
  {
+  "type": "av-receiver",
+  "headline": "on",
+  "label": "Receiver",
+  "state": [
+   {
+    "datatype": "boolean",
+    "field": "on",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "true|false",
+    "semantics": "The receiver is on, not in standby. It answers in both. Never null.",
+    "staleness": "served held, read from the receiver by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "integer",
+    "field": "volume",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": false,
+    "range": "0..volume_max",
+    "semantics": "The receiver's own scale, 0 to `volume_max`, NOT the register's usual 0..1. In standby, the volume it will come on with. Never null.",
+    "staleness": "served held, read from the receiver by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "integer",
+    "field": "volume_max",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": true,
+    "range": null,
+    "semantics": "The top of the receiver's volume scale, as it states it. Null: the receiver did not state it on this read. Nullable.",
+    "staleness": "served held, read from the receiver by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "boolean",
+    "field": "muted",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": true,
+    "range": "true|false",
+    "semantics": "Mute is independent of volume. Null: the receiver did not answer for it. Nullable.",
+    "staleness": "served held, read from the receiver by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "input",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": true,
+    "range": "bd-dvd|game|cbl-sat|strm-box|pc|aux|cd|tv|phono|am|fm|net|bluetooth|…",
+    "semantics": "The selected input by the name set_input takes; the receiver's own code for an input with no such name. Null: the receiver did not answer for it. Nullable.",
+    "staleness": "served held, read from the receiver by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "sound_mode",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": true,
+    "range": "stereo|all-channel-stereo|…",
+    "semantics": "The listening mode by the name set_sound_mode takes; the receiver's own code for any other. Null: the receiver did not answer for it. Nullable.",
+    "staleness": "served held, read from the receiver by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   },
+   {
+    "datatype": "string",
+    "field": "model",
+    "freshness": "live",
+    "max_age_seconds": 120,
+    "nullable": true,
+    "range": null,
+    "semantics": "The model the receiver states. Null: it did not state it on this read. Nullable.",
+    "staleness": "served held, read from the receiver by the reach's loop; at most max_age_seconds old",
+    "unit": null
+   }
+  ],
+  "actions": [
+   {
+    "$comment": "Measured on one receiver: silent for up to 22 s while it comes on, then it answers.",
+    "duration_seconds": 25,
+    "effect": "The receiver comes on.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "on",
+    "verify": {
+     "expect": true,
+     "field": "on"
+    }
+   },
+   {
+    "$comment": "Measured on one receiver: standby at once, one read unanswered within the first 7 s.",
+    "duration_seconds": 8,
+    "effect": "The receiver goes to standby. Devices behind its HDMI ports may follow it.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "off",
+    "verify": {
+     "expect": false,
+     "field": "on"
+    }
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "The volume moves to the given step of the receiver's own scale.",
+    "params": [
+     {
+      "datatype": "integer",
+      "meaning": "a step of the receiver's own scale. REFUSED above its `volume_max`, never clamped",
+      "name": "volume",
+      "range": "0..255",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_volume",
+    "verify": {
+     "expect_from_param": "volume",
+     "field": "volume"
+    }
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "The volume rises one step. Verifies nothing: `volume` reads where it stands.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "volume_up",
+    "verify": null
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "The volume falls one step. Verifies nothing: `volume` reads where it stands.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "volume_down",
+    "verify": null
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "The receiver mutes, or plays again at its volume.",
+    "params": [
+     {
+      "datatype": "boolean",
+      "meaning": "true mutes",
+      "name": "muted",
+      "range": "true|false",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_mute",
+    "verify": {
+     "expect_from_param": "muted",
+     "field": "muted"
+    }
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "The receiver switches to the input. Devices behind its HDMI ports may wake or sleep with it.",
+    "params": [
+     {
+      "datatype": "string",
+      "meaning": "the input's name. REFUSED when not in the list",
+      "name": "input",
+      "range": "bd-dvd|game|cbl-sat|strm-box|pc|aux|cd|tv|phono|am|fm|net|bluetooth",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_input",
+    "verify": {
+     "expect_from_param": "input",
+     "field": "input"
+    }
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "The receiver plays in the listening mode.",
+    "params": [
+     {
+      "datatype": "string",
+      "meaning": "the listening mode. REFUSED when not in the list",
+      "name": "mode",
+      "range": "stereo|all-channel-stereo",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_sound_mode",
+    "verify": {
+     "expect_from_param": "mode",
+     "field": "sound_mode"
+    }
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "The subwoofer's level moves. The driver reads it back; no state field carries it.",
+    "params": [
+     {
+      "datatype": "float",
+      "meaning": "decibels by the half. REFUSED out of range",
+      "name": "level",
+      "range": "-15..15",
+      "required": true,
+      "unit": "dB"
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_subwoofer",
+    "verify": null
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "The front display's light changes. The driver reads it back; no state field carries it.",
+    "params": [
+     {
+      "datatype": "string",
+      "meaning": "how bright. REFUSED when not in the list",
+      "name": "light",
+      "range": "bright|dim",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_display_light",
+    "verify": null
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "The receiver switches itself off after the minutes; 0 cancels it. The driver reads it back; no state field carries it.",
+    "params": [
+     {
+      "datatype": "integer",
+      "meaning": "minutes until it switches off; 0 is no timer",
+      "name": "minutes",
+      "range": "0..90",
+      "required": true,
+      "unit": "minutes"
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "set_sleep",
+    "verify": null
+   },
+   {
+    "duration_seconds": 2,
+    "effect": "One key of the remote's menu. Verifies nothing: no answer tells what a key moves.",
+    "params": [
+     {
+      "datatype": "string",
+      "meaning": "the key's name. REFUSED when not in the list",
+      "name": "button",
+      "range": "menu|home|quick|up|down|left|right|enter|exit",
+      "required": true,
+      "unit": null
+     }
+    ],
+    "preconditions": [
+     "controllable",
+     "routable"
+    ],
+    "reversible": true,
+    "verb": "key",
+    "verify": null
+   }
+  ],
+  "$comment": "An audio and video receiver: it has a power state, inputs and listening modes, which the `audio` type's players do not. The volume is the receiver's own scale. Zones, tone and the tuner are not carried."
+ },
+ {
   "type": "camera",
   "headline": null,
   "label": "Camera",

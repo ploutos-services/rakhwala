@@ -55,7 +55,7 @@ The readings are open to whoever can reach the server, so put it behind your own
 | Lights and shades | Philips Hue, Lutron RadioRA 2, Hunter Douglas PowerView (Gen 3), Somfy TaHoma |
 | Climate and water | Honeywell Total Connect Comfort, Trane Nexia, Gree mini-splits, Rinnai, Pentair ScreenLogic |
 | Kitchen and laundry | Miele, GE SmartHQ, LG ThinQ |
-| Sound and pictures | BluOS, Sony Bravia, Samsung |
+| Sound and pictures | BluOS, Integra and Onkyo receivers, Sony Bravia, Samsung |
 | Security and doors | alarm.com, Ring |
 | Power | Enphase, Tesla Wall Connector, UPSes by NUT, WattBox |
 | Network and the rest | eero, MikroTik (the list of devices on the network), Tuya |

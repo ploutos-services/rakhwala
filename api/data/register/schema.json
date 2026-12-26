@@ -836,7 +836,8 @@
             "telnet-lutron",
             "udp-gree",
             "tcp-nut",
-            "telnet-wattbox"
+            "telnet-wattbox",
+            "tcp-eiscp"
           ],
           "$comment": "The URL scheme on the generic `http` rows and the new rows; the older specialised rows still carry their kind here, which `wire` now names and `_call` reads."
         },
@@ -991,7 +992,8 @@
             "https-tcc",
             "http-enphase",
             "tcp-nut",
-            "telnet-wattbox"
+            "telnet-wattbox",
+            "tcp-eiscp"
           ],
           "$comment": "The kind of wire `_call` dispatches on: one value per kind. `http` is the generic client, whose row's `transport` is the URL scheme."
         },

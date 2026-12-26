@@ -52,6 +52,7 @@ import adc
 import bluos
 import gree
 import hue
+import integra
 import lutron
 import miele
 import nexia
@@ -803,6 +804,43 @@ def _sony(verb, address, values, **_):
         raise _refuse(e) from e
 
 
+def _integra(verb, address, values, **_):
+    """Integra and Onkyo receivers over eISCP. No credential exists: the receiver commands for the LAN."""
+    w = _held_or_new("tcp-eiscp", values)
+    try:
+        if verb == "read":
+            return 200, integra.read(w, address)
+        if verb == "set_on":
+            return 200, integra.set_on(w, address, bool(values["on"]))
+        if verb == "set_volume":
+            return 200, integra.set_volume(w, address, values.get("volume"))
+        if verb in ("volume_up", "volume_down"):
+            return 200, integra.step_volume(w, address, verb == "volume_up")
+        if verb == "set_mute":
+            return 200, integra.set_mute(w, address, values.get("muted"))
+        if verb == "set_input":
+            return 200, integra.set_input(w, address, values.get("input"))
+        if verb == "set_sound_mode":
+            return 200, integra.set_sound_mode(w, address, values.get("mode"))
+        if verb == "set_subwoofer":
+            return 200, integra.set_subwoofer(w, address, values.get("level"))
+        if verb == "set_display_light":
+            return 200, integra.set_display_light(w, address, values.get("light"))
+        if verb == "set_sleep":
+            return 200, integra.set_sleep(w, address, values.get("minutes"))
+        if verb == "key":
+            return 200, integra.key(w, address, values.get("button"))
+        raise register.Refused("driver-cannot", f"the integra driver has no wire call for {verb!r}")
+    except integra.CannotExpress as e:
+        raise register.Refused("out-of-range", str(e)) from e
+    except integra.Declined as e:
+        raise register.Refused("device-declined", str(e)) from e
+    except integra.WireError as e:
+        raise register.Refused("unreachable", str(e)) from e
+    except wire.WireFailure as e:
+        raise _refuse(e) from e
+
+
 def _eero(verb, address, values, **_):
     """eero mesh units through the eero cloud. The session
     token travels in a cookie; the wire substitutes it in every refusal and recording. A restart's
@@ -1240,6 +1278,7 @@ WIRES = {
     "http-bluos": (_bluos, "wire_http_bluos"),
     "http-samsung": (_samsung, "wire_http_samsung"),
     "http-sony": (_sony, "wire_http_sony"),
+    "tcp-eiscp": (_integra, "wire_tcp_eiscp"),
     "https-eero": (_eero, "wire_https_eero"),
     "https-rinnai": (_rinnai, "wire_https_rinnai"),
     "https-thinq": (_thinq, "wire_https_thinq"),
@@ -1269,6 +1308,7 @@ DRIVER_MODULES = {
     "smartthings": "smartthings",
     "samsung": "samsung",
     "sony": "sony",
+    "integra": "integra",
     "eero": "eero",
     "rinnai": "rinnai",
     "thinq": "thinq",
@@ -1414,6 +1454,7 @@ WIRE_VALUE_KEYS = {
     "somfy-tahoma": ("token", "gateway_id"),
     "tesla": (),
     "bluos": (),
+    "integra": (),
     "pentair": (),
     "ring": ("ring", "gateway_id"),
     "smartthings": ("smartthings", "gateway_id"),
@@ -1483,7 +1524,7 @@ def _wire_values(driver, device, route):
     if driver["driver"] == "somfy-tahoma":
         return {"token": register.somfy_token(route["auth_env"]),
                 "gateway_id": device["ids"]["gateway_id"]}
-    if driver["driver"] in ("tesla", "bluos", "pentair"):
+    if driver["driver"] in ("tesla", "bluos", "pentair", "integra"):
         return {}          # nothing to hand in: no credential exists for these devices
     if driver["driver"] == "ring":
         return {"ring": register.ring_credentials(route["auth_env"]),

@@ -150,6 +150,8 @@ NOT_A_DEVICE_WRITE = {
                                        "'!OutletSet' is yielded only by wattbox.outlet_set, which "
                                        "calls ownership.assert_may_write first",
     "wire_telnet_wattbox.py:send": "the login's and the conversation's sends inside `converse`",
+    "wire_tcp_eiscp.py:ask": "the eISCP lines a driver hands it: integra.read's questions, or one command of a "
+                             "verb, each of which calls ownership.assert_may_write first",
     "command_check.py:save_rows": "a rule's own decision row, from the journal to the estate's own store",
     "ledger.py:_put": "the owner's command-ledger row to the estate's own store",
     "history.py:_put": "a reach cycle's history rows to the estate's own store",

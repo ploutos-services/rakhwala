@@ -815,6 +815,174 @@
   }
  },
  {
+  "driver": "integra",
+  "transport": "tcp-eiscp",
+  "auth": "none",
+  "auth_ref_pattern": null,
+  "discovery": "None: the register names the receiver and its route carries the address.",
+  "calls": [
+   {
+    "body": "PWRQSTN, MVLQSTN, AMTQSTN, SLIQSTN, LMDQSTN, NRIQSTN",
+    "errors": {
+     "no answer to PWRQSTN": "the receiver is coming on, about 20 s: unreachable."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "one message per line: power, hex volume, mute, input code, listening mode code, and the receiver's own description in XML (model, inputs, zones, highest volume)",
+    "verb": "read"
+   },
+   {
+    "body": "PWR01 | PWR00",
+    "errors": {
+     "N/A": "the receiver refuses the command as it stands and keeps its state: device-declined.",
+     "no answer": "the receiver does not know the value, or is still coming on, about 20 s: device-declined."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "the same command with the state that now holds",
+    "verb": "set_on"
+   },
+   {
+    "body": "NRIQSTN for the highest volume, then MVL{two hex digits}",
+    "errors": {
+     "N/A": "the receiver refuses the command as it stands and keeps its state: device-declined.",
+     "no answer": "the receiver does not know the value, or is still coming on, about 20 s: device-declined."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "the same command with the state that now holds",
+    "verb": "set_volume"
+   },
+   {
+    "body": "MVLUP",
+    "errors": {
+     "N/A": "the receiver refuses the command as it stands and keeps its state: device-declined.",
+     "no answer": "the receiver does not know the value, or is still coming on, about 20 s: device-declined."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "the same command with the state that now holds",
+    "verb": "volume_up"
+   },
+   {
+    "body": "MVLDOWN",
+    "errors": {
+     "N/A": "the receiver refuses the command as it stands and keeps its state: device-declined.",
+     "no answer": "the receiver does not know the value, or is still coming on, about 20 s: device-declined."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "the same command with the state that now holds",
+    "verb": "volume_down"
+   },
+   {
+    "body": "AMT01 | AMT00",
+    "errors": {
+     "N/A": "the receiver refuses the command as it stands and keeps its state: device-declined.",
+     "no answer": "the receiver does not know the value, or is still coming on, about 20 s: device-declined."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "the same command with the state that now holds",
+    "verb": "set_mute"
+   },
+   {
+    "body": "SLI{code}",
+    "errors": {
+     "N/A": "the receiver refuses the command as it stands and keeps its state: device-declined.",
+     "no answer": "the receiver does not know the value, or is still coming on, about 20 s: device-declined."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "the same command with the state that now holds",
+    "verb": "set_input"
+   },
+   {
+    "body": "LMD{code}",
+    "errors": {
+     "N/A": "the receiver refuses the command as it stands and keeps its state: device-declined.",
+     "no answer": "the receiver does not know the value, or is still coming on, about 20 s: device-declined."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "the same command with the state that now holds",
+    "verb": "set_sound_mode"
+   },
+   {
+    "body": "SWL{sign}{two hex digits}, half decibels; SWL00 for 0",
+    "errors": {
+     "N/A": "the receiver refuses the command as it stands and keeps its state: device-declined.",
+     "no answer": "the receiver does not know the value, or is still coming on, about 20 s: device-declined."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "the same command with the state that now holds",
+    "verb": "set_subwoofer"
+   },
+   {
+    "body": "DIM00 | DIM01",
+    "errors": {
+     "N/A": "the receiver refuses the command as it stands and keeps its state: device-declined.",
+     "no answer": "the receiver does not know the value, or is still coming on, about 20 s: device-declined."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "the same command with the state that now holds",
+    "verb": "set_display_light"
+   },
+   {
+    "body": "SLP{minutes in hex} | SLPOFF",
+    "errors": {
+     "N/A": "the receiver refuses the command as it stands and keeps its state: device-declined.",
+     "no answer": "the receiver does not know the value, or is still coming on, about 20 s: device-declined."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "the same command with the state that now holds",
+    "verb": "set_sleep"
+   },
+   {
+    "body": "OSD{key}",
+    "errors": {
+     "N/A": "the receiver refuses the key as it stands: device-declined."
+    },
+    "method": null,
+    "path": null,
+    "query": null,
+    "response": "nothing, or N/A where no screen is lit",
+    "verb": "key"
+   }
+  ],
+  "limits": null,
+  "probe_port": 60128,
+  "identity_note": "NRIQSTN serves the receiver's model, serial and MAC with no credential.",
+  "wire": "tcp-eiscp",
+  "members_transport": null,
+  "session": "per-exchange",
+  "carries": {
+   "av-receiver": [
+    "on",
+    "volume",
+    "volume_max",
+    "muted",
+    "input",
+    "sound_mode",
+    "model"
+   ]
+  }
+ },
+ {
   "driver": "lutron-ra2",
   "transport": "telnet-lutron",
   "auth": "account-password",

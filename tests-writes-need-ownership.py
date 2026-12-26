@@ -57,6 +57,7 @@ import miele  # noqa: E402
 import nexia  # noqa: E402
 import somfy  # noqa: E402
 import samsung  # noqa: E402
+import integra  # noqa: E402
 import sony  # noqa: E402
 import eero  # noqa: E402
 import tuya  # noqa: E402
@@ -107,6 +108,16 @@ CASES = [
     ("sony.set_power_saving", "lan:cottage:sony", lambda: sony.set_power_saving(W, DEAD, "psk", "off")),
     ("sony.set_led", "lan:cottage:sony", lambda: sony.set_led(W, DEAD, "psk", False)),
     ("sony.restart", "lan:cottage:sony", lambda: sony.restart(W, DEAD, "psk")),
+    ("integra.set_on", "lan:cottage:integra", lambda: integra.set_on(W, DEAD, True)),
+    ("integra.set_volume", "lan:cottage:integra", lambda: integra.set_volume(W, DEAD, 30)),
+    ("integra.step_volume", "lan:cottage:integra", lambda: integra.step_volume(W, DEAD, True)),
+    ("integra.set_mute", "lan:cottage:integra", lambda: integra.set_mute(W, DEAD, True)),
+    ("integra.set_input", "lan:cottage:integra", lambda: integra.set_input(W, DEAD, "tv")),
+    ("integra.set_sound_mode", "lan:cottage:integra", lambda: integra.set_sound_mode(W, DEAD, "stereo")),
+    ("integra.set_subwoofer", "lan:cottage:integra", lambda: integra.set_subwoofer(W, DEAD, -5)),
+    ("integra.set_display_light", "lan:cottage:integra", lambda: integra.set_display_light(W, DEAD, "dim")),
+    ("integra.set_sleep", "lan:cottage:integra", lambda: integra.set_sleep(W, DEAD, 30)),
+    ("integra.key", "lan:cottage:integra", lambda: integra.key(W, DEAD, "menu")),
     ("samsung.set_on", "lan:cottage:samsung", lambda: samsung.set_on(W, DEAD, "t", "00:00:5E:00:53:00", True)),
     ("samsung.play", "lan:cottage:samsung", lambda: samsung.play(W, DEAD, "jNQXAC9IVRw")),
     ("eero.restart", "cloud:eero", lambda: eero.restart(W, "/2.2/eeros/0", "token")),
@@ -209,7 +220,7 @@ NOT_A_DEVICE_WRITE = {
     "somfy.commands_of": "lists the commands a device declares it supports — a read of a dict "
                          "the gateway already returned, with no wire call of its own",
 }
-DRIVERS = ["adc", "bluos", "eero", "hue", "lutron", "miele", "nexia", "pentair", "powerview",
+DRIVERS = ["adc", "bluos", "eero", "hue", "integra", "lutron", "miele", "nexia", "pentair", "powerview",
            "ring", "samsung", "smarthq", "smartthings", "somfy", "sony", "tcc", "tesla", "tuya"]
 
 ungated, seen = [], 0
