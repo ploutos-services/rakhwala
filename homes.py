@@ -2,7 +2,8 @@
 settings, `homes.json`, and no home's name in the source.
 
     homes         each home's name, its time zone and the estate entry that stands for it, in the
-                  order pages show them
+                  order pages show them; and, where they are set, `spoken`, what a person calls it, and
+                  `position`, its latitude and longitude
     gateways      each gateway whose members are devices: its family of driver, the home it serves, the
                   template its rows are built from, and the space its devices' keys lie in
     templates     what every member of a gateway is given: its type, the gateway it is reached through,
@@ -28,6 +29,13 @@ class BadSettings(Exception):
     """homes.json does not say what the program needs."""
 
 
+def _is_position(said):
+    """{"latitude": -90 to 90, "longitude": -180 to 180}, and nothing else."""
+    return (isinstance(said, dict) and set(said) == {"latitude", "longitude"}
+            and all(type(v) in (int, float) for v in said.values())
+            and abs(said["latitude"]) <= 90 and abs(said["longitude"]) <= 180)
+
+
 def load(path=PATH):
     """The settings, checked."""
     try:
@@ -41,6 +49,9 @@ def load(path=PATH):
     for h in said["homes"]:
         if not h.get("zone"):
             raise BadSettings(f"{path}: the home {h.get('name')!r} does not say its time zone")
+        if h.get("position") is not None and not _is_position(h["position"]):
+            raise BadSettings(f"{path}: the position of the home {h.get('name')!r} is not a latitude and a "
+                              f"longitude in degrees")
     if not names or not all(names) or len(set(names)) != len(names):
         raise BadSettings(f"{path}: every home has a name of its own, and there is at least one: {names}")
     for g in said["gateways"]:
@@ -119,6 +130,13 @@ def own(name):
 def entry_of(home):
     """The estate entry that stands for a home, or None for a home this file does not name."""
     return next((h.get("entry") for h in SETTINGS["homes"] if h["name"] == (home or "").upper()), None)
+
+
+def houses(homes=None):
+    """Each home as a reader outside is told of it: the code a device's `house` holds, what a person
+    calls it (its code where nothing is set), and its position, or None."""
+    return [{"code": h["name"], "spoken": h.get("spoken") or h["name"], "position": h.get("position")}
+            for h in (SETTINGS["homes"] if homes is None else homes)]
 
 
 def zone_of(home):

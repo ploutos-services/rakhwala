@@ -91,7 +91,7 @@ then stays as it came, and an update is a `git pull`.
 
 | File | Says |
 |---|---|
-| `homes.json` | the homes and their time zones, the gateways, and the *names* of the variables that carry each login. Never a password |
+| `homes.json` | the homes, their time zones, what you call them and where they are (two decimals tell the neighbourhood and not the door), the gateways, and the *names* of the variables that carry each login. Never a password |
 | `devices.json` | the devices that no gateway lists, each with its address. With a MikroTik router, its leases list them |
 | `rules.json` | the rules this home runs, and their settings. A rule that is not here does not run |
 | `service.json` | every variable rakhwala reads, and what it is for |

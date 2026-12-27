@@ -1,7 +1,8 @@
 {
  "alert_owner": "cottage",
  "homes": [
-  {"name": "COTTAGE", "entry": "property:cottage", "zone": "Europe/Lisbon"}
+  {"name": "COTTAGE", "entry": "property:cottage", "zone": "Europe/Lisbon", "spoken": "the cottage",
+   "position": {"latitude": 38.72, "longitude": -9.14}}
  ],
  "gateways": [
   {"family": "hue", "home": "COTTAGE", "template": "hue_light", "key_prefix": "hue:cottage:"},

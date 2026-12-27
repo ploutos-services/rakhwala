@@ -22,6 +22,7 @@ import actuator
 import catalog
 import estate
 import grid
+import homes
 import listeners
 import ownership
 import register
@@ -383,6 +384,13 @@ async def register_devices(fresh: bool = False):
     return {"devices": rows, "another_servers": register.another_servers(),
             "lost": [{"family": u.get("family"), "reason": u.get("detail"),
                       "types": u.get("categories") or []} for u in lost]}
+
+
+@app.get("/v1/register/houses")
+async def register_houses():
+    """The homes, in the order pages show them: the code a device's `house` holds, what a person calls
+    the home, and its position as `homes.json` writes it, or null."""
+    return {"houses": homes.houses()}
 
 
 @app.get("/v1/register/partial")
