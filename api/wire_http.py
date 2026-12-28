@@ -138,9 +138,16 @@ class HttpWire:
 
     # THE TWO PREPARERS: the standard library's, and `requests` for a kind whose vendor edge
     # refuses the standard library's client fingerprint. The kind's module names which.
+    def _verifies(self, url):
+        """Whether the certificate at `url` is checked: always, but for the box in the house a kind
+        names by TLS_VERIFY = False; its vendor's own hosts, TLS_VERIFY_HOSTS, are checked still."""
+        if getattr(self.kind, "TLS_VERIFY", True):
+            return True
+        return urllib.parse.urlsplit(url).hostname in getattr(self.kind, "TLS_VERIFY_HOSTS", ())
+
     def _send_urllib(self, method, url, hdrs, body, timeout, redirects):
         handlers = [urllib.request.HTTPCookieProcessor(self.jar)]
-        if not getattr(self.kind, "TLS_VERIFY", True):
+        if not self._verifies(url):
             import ssl
             ctx = ssl.create_default_context()
             ctx.check_hostname = False
@@ -177,7 +184,7 @@ class HttpWire:
         try:
             r = self._requests.request(method, url, headers=hdrs, data=body, timeout=timeout,
                                        allow_redirects=redirects,
-                                       verify=getattr(self.kind, "TLS_VERIFY", True))
+                                       verify=self._verifies(url))
         except Exception as e:                                   # noqa: BLE001 — no answer
             raise wire.Unanswered(f"{self.safe(url)} did not answer: {type(e).__name__}") from e
         return wire.Answer(r.status_code, {k.lower(): v for k, v in r.headers.items()},

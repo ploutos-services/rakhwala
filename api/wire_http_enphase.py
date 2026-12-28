@@ -4,8 +4,8 @@ two Enlighten cloud hosts of its mint.
 ONE KIND, THREE HOSTS ON ONE REACH. The gateway itself under the bearer, and the two cloud hosts
 of the mint: a login for a session id, then an exchange for a token bound to the gateway's
 serial. The gateway's certificate is issued by Enphase's own authority to its serial, so no trust
-store holds it and no LAN name matches it: TLS is not verified, and which box answered is the
-serial grade. A gateway 401 is the kind's re-login arm — a re-mint, never a dark gateway.
+store holds it and no LAN name matches it: its TLS is not verified, and which box answered is the
+serial grade. The cloud hosts' certificates are verified. A gateway 401 is the kind's re-login arm — a re-mint, never a dark gateway.
 """
 import sys
 import time
@@ -16,6 +16,8 @@ import wire_http
 KIND = "http-enphase"
 SHAPE = "http"
 TLS_VERIFY = False
+# The mint sends the account's password to these: their certificates are checked.
+TLS_VERIFY_HOSTS = ("entrez.enphaseenergy.com", "enlighten.enphaseenergy.com")
 
 # TIMEOUTS PER VERB CLASS, the numbers in force: the mint's two cloud calls at 30 s, the
 # members read at the gateway's 20 s, and the `gateway` read — one /home.json — at thirty seconds
