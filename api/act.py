@@ -505,6 +505,8 @@ def _adc(verb, address, values, **_):
                                               "the owner's loop has not signed in")
     except adc.OutOfRange as e:
         raise register.Refused("out-of-range", str(e)) from e
+    except adc.Armed as e:
+        raise register.Refused("precondition-unmet", str(e)) from e
     except adc.CannotExpress as e:
         if "partition" in str(e):
             raise register.Refused("unknown-precondition", str(e)) from e

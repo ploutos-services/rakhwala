@@ -10,8 +10,9 @@ it — an email code read from the mailbox — and enrols. No other process sign
 
 A GARAGE DOOR IS NOT A LIGHT. Every other driver here refuses on a value it cannot express; this
 one also carries the estate's only PHYSICAL-ACCESS verb, and the caller is expected to have
-decided that deliberately. A rule that uses it carries its own gate — that
-gate is not in this file, because a driver's job is to reach the device, not to hold policy.
+decided that deliberately. A rule that uses it carries its own gate, and the type's `requires`
+refuses an `open` while the alarm is armed. That read is of the held session, so `command` asks
+once more on the update it makes just before the door is moved.
 """
 
 
@@ -21,6 +22,10 @@ class CannotExpress(Exception):
 
 class OutOfRange(CannotExpress):
     """A param this panel cannot take as given: never coerced, never dropped."""
+
+
+class Armed(CannotExpress):
+    """The fresh update shows the alarm is not disarmed: the garage door is not opened."""
 
 
 # ── the mappings: a controller in, readings out ───────────────────────────────────────────────
@@ -94,7 +99,17 @@ def command(held, door_id, verb):
     ownership.assert_may_write(f"adc: command {verb} on door {door_id}")
     if verb not in ("open", "close"):
         raise CannotExpress(f"{verb!r} is not something a garage door does: open, close")
-    name = held.run(held.owner.command(lambda ctl: find_door(ctl, door_id), verb))
+    def find(ctl):
+        """The door, on the wire's fresh update; for `open`, only if that update reads DISARMED."""
+        door = find_door(ctl, door_id)
+        if verb == "open":
+            state = partition_of(ctl)["state"]
+            if state != "DISARMED":
+                raise Armed(f"the alarm reads {state!r} on the update made just before opening; "
+                            f"{door.name} was not opened")
+        return door
+
+    name = held.run(held.owner.command(find, verb))
     return dict(held.call(door_of, held.owner.controller, name), name=name)
 
 
