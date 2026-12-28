@@ -69,13 +69,14 @@ def _stamp(t):
     return t.strftime("%Y-%m-%dT%H:%M:%S.") + f"{t.microsecond // 1000:03d}Z"
 
 
-def fire(kind, check, summary, description="", reason=None, ends=None):
+def fire(kind, check, summary, description="", reason=None, ends=None, page=None):
     """POST one alert; returns (delivered: bool, detail: str). NEVER RAISES.
 
     `kind` is SUBJECT, EVENT, NOTICE or DRILL; `check` the subject's posted name or the event's
     name; `summary` begins with the check. `ends` is seconds from now to `endsAt` — 0 ends it now —
     and defaults to the hold for a subject and EVENT_SECONDS for the other three. The clock is read once: `startsAt`
-    is that instant, and an ended alert's `endsAt` equals it.
+    is that instant, and an ended alert's `endsAt` equals it. `page` is a label Alertmanager may route
+    by, to a second way of reaching a person.
 
     ALERTS_API_URL is tested first: unset, nothing is sent and the log says
     `not-announced(ALERTS_API_URL unset)` — journal only, and the run is not red. A non-200, an
@@ -92,6 +93,8 @@ def fire(kind, check, summary, description="", reason=None, ends=None):
         labels["reason"] = str(reason)
     else:
         labels["at"] = _stamp(now)
+    if page:
+        labels["page"] = page
     lines = [f"host {_host()}"]
     if kind == SUBJECT:
         lines.append(WATCHED)
@@ -165,6 +168,11 @@ def end_again(check, key, summary, description=""):
 
 def event(check, summary, description=""):
     return fire(EVENT, check, summary, description)
+
+
+def alarm(check, summary, description=""):
+    """An event that must reach a person by a second route as well: it carries `page: offsite`."""
+    return fire(EVENT, check, summary, description, page="offsite")
 
 
 def notice(check, summary, description=""):

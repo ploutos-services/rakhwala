@@ -24,6 +24,13 @@ gate — its debts excepted, which are retried by their refusal's `retry`. While
 row of the lights carries it, so an arrival by day does not hide it. An arrival is acted on whether
 or not the last rows can be read: it needs none; only an older `off` waits for them.
 
+THE DOOR OPENS ONCE, where `garage_answer_minutes` is set (logic/once.py): an arrival opens it only
+while it is enabled, and that uses it up. A person enables it again with a chat command, `/garage
+on`, or answers and leaves it disabled with `/garage ok`; a use unanswered for that many minutes
+raises an alarm by a second route. The command comes to `POST /garage` as the chat server sends a slash
+command, is proved by the chat server's own token and the one user named, and is refused from the
+public edge. Unset, every arrival may open the door.
+
 THE TOKEN PROVES NOTHING ABOUT WHO IS DRIVING. It is a bearer secret in a Shortcut on a phone.
 What keeps that small is that the endpoint expresses ONE instruction — no device, no verb, no
 level — and that EVERY fire is announced, a refused one included.
@@ -31,10 +38,12 @@ level — and that EVERY fire is announced, a refused one included.
 import datetime
 import hmac
 import http.server
+import json
 import os
 import sys
 import threading
 import time
+import urllib.parse
 
 import edge
 import liveness
@@ -42,6 +51,7 @@ import request_trace
 from logic import alert
 from logic import door
 from logic import memory
+from logic import once
 from logic import process
 from logic import settings
 
@@ -57,6 +67,14 @@ PARTITION = SAID["panel"]
 
 HOLD_MINUTES = SAID["lights_minutes"]
 UNARMED = "DISARMED"
+# How long a person has to answer an opening; None where the door may open at every arrival.
+ANSWER_MINUTES = SAID.get("garage_answer_minutes")
+if ANSWER_MINUTES is not None and not (type(ANSWER_MINUTES) in (int, float) and ANSWER_MINUTES > 0):
+    raise settings.BadSettings(f"the rule arrive: its garage_answer_minutes is {ANSWER_MINUTES!r}, not a "
+                               f"number of minutes above zero")
+USE = f"{GARAGE}#once"                  # the ledger's subject for whether the door is enabled
+COMMAND_PATH = "/garage"
+COMMAND_MAX_BYTES = 8192
 REFUSE_WINDOW_SECONDS = 300
 
 
@@ -93,13 +111,14 @@ def darkness(readings, now=None):
 # A NOTICE IS NOT AN ALERT: what happened and went right is posted as a notice, which
 # reaches #house and never #alerts; every other name stays an event.
 ARRIVAL = f"arrival-{HOME.lower()}"
-NOTICES = (ARRIVAL, "arrival-coalesced", "lights-off")
+NOTICES = (ARRIVAL, "arrival-coalesced", "lights-off", "garage-answered")
 
 
 class Arrive:
     """The rule, its debt and its alert."""
 
-    def __init__(self, book=None, act=None, post=None, notify=None, out=print, clock=time.time):
+    def __init__(self, book=None, act=None, post=None, notify=None, out=print, clock=time.time,
+                 alarm=None, answer_minutes=ANSWER_MINUTES):
         self.book = book or memory.Book(RULE)
         self.act = act or door.act
         # AN EVENT IS ONE ALERT THAT ENDS: post(check, summary, description). A notice is
@@ -108,6 +127,9 @@ class Arrive:
         self.notify = notify or post or alert.notice
         self.out = out
         self.clock = clock
+        self.alarm = alarm or post or alert.alarm
+        self.once = (once.Once(self.book, USE, self.subjects, answer_minutes, self._unanswered, clock)
+                     if answer_minutes else None)
 
     def event(self, check, summary):
         """One event or notice, `memory unreadable` in its description while that holds."""
@@ -116,7 +138,7 @@ class Arrive:
                          memory.UNREADABLE if self.book.blind else "")
 
     def subjects(self):
-        return [LIGHTS, GARAGE]
+        return [LIGHTS, GARAGE] + ([USE] if self.once else [])
 
     # -- the fire ---------------------------------------------------------------------------
     def fire(self, source="unknown", on=None):
@@ -201,15 +223,48 @@ class Arrive:
             r = self.book.row(GARAGE, on, seen, {"open": False, "panel": state}, complete=True)
             return (f"garage NOT opened — the panel says {state}, and this rule opens a door "
                     f"only while the house is unarmed"), r
+        use = None
+        if self.once:
+            use, why = self.once.take(on)
+            if use is None:
+                r = self.book.row(GARAGE, on, seen, {"open": False, "panel": state, "once": why},
+                                  complete=True)
+                return f"garage NOT opened — {why}. `/garage on` enables the next opening", r
         out = self.act(GARAGE, "open", {}, by="arrive", wait=False)
+        if use and not out.get("accepted") and out.get("reason") in once.NEVER_SENT:
+            self.once.give_back(use, out.get("reason"))
+            use = None
+        ask = (f"\nAnswer within {self.once.minutes:g} minutes: `/garage on` if this was you, which enables "
+               f"the next opening; `/garage ok` leaves it disabled" if use else "")
         r = self.book.row(GARAGE, on, seen, {"open": True, "panel": state},
                           ledger_ref=out.get("ledger_ref"),
                           non_act=None if out.get("accepted") else memory.NOT_TAKEN,
                           reason=None if out.get("accepted") else out.get("reason"),
                           complete=memory.complete_of(out), retry=memory.retry_of(out))
         if out.get("accepted"):
-            return f"{GARAGE} OPEN requested (accepted=True) — panel was {state}", r
+            return f"{GARAGE} OPEN requested (accepted=True) — panel was {state}{ask}", r
+        if use:
+            return (f"garage MAY have opened — no clear answer ({out.get('reason')}): "
+                    f"{out.get('detail')}{ask}"), r
         return f"garage NOT opened — refused {out.get('reason')}: {out.get('detail')}", r
+
+    # -- the answer ---------------------------------------------------------------------------
+    def _unanswered(self, use):
+        """The alarm: nobody said within the time that the opening was theirs."""
+        return self.alarm("garage-unanswered",
+                          f"garage-unanswered {GARAGE} was opened by an arrival at {HOME} at {use['at']} and "
+                          f"nobody answered within {self.once.minutes:g} minutes. If it was not you, close "
+                          f"the door and change the Shortcut's token.")
+
+    def command(self, text):
+        """`on` or `ok`, from the one person admitted: the words to send back."""
+        word = text.strip().lower()
+        if word not in ("on", "ok"):
+            return ("`/garage on` answers and enables the next opening. `/garage ok` answers and "
+                    "leaves it disabled.")
+        done, said = self.once.answer(word == "on")
+        self.event("garage-answered" if done else "garage-answer-failed", f"`/garage {word}`: {said}")
+        return said
 
     # -- the debt ---------------------------------------------------------------------------
     def _owed_now(self):
@@ -315,6 +370,21 @@ def caller_of(peer, headers, trusted):
     return f"{fwd} via {peer}" if fwd else peer
 
 
+def command_refused(form, peer, trusted, token, user):
+    """Why a chat command is not admitted, or None. THE EDGE PASSES EVERY PATH ON, so a call from it is
+    refused, and with no edge named none can be told from it: nothing is admitted."""
+    if not (token and user and trusted):
+        return 503, "the garage command is not configured here"
+    if peer in trusted:
+        return 404, "no"
+    said = (form.get("token") or [""])[0]
+    if not hmac.compare_digest(token.encode(), said.encode()):
+        return 401, "no"
+    if (form.get("user_id") or [""])[0] != user:
+        return 403, "this account may not answer for the garage"
+    return None
+
+
 def serve(rule=None, out=print, stop=None):
     """The door the Shortcut POSTs to, and the debt's tick every `retry_seconds`."""
     say = out
@@ -337,6 +407,8 @@ def serve(rule=None, out=print, stop=None):
     if not bind:
         raise Unavailable("RAKHWALA_EDGE_BIND is not set — the one address the public edge "
                           "reaches this ground on.")
+    command_token = os.environ.get("GARAGE_COMMAND_TOKEN", "")
+    command_user = os.environ.get("GARAGE_COMMAND_USER", "")
     firing = threading.Lock()
     window = RefusalWindow(rule.event)
 
@@ -368,7 +440,29 @@ def serve(rule=None, out=print, stop=None):
             self.end_headers()
             self.wfile.write(why.encode())
 
+        def _command(self):
+            """The chat server's slash command, answered in the words the person sees."""
+            try:
+                size = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                size = -1
+            if not 0 <= size <= COMMAND_MAX_BYTES:
+                return self._refuse(413, "no", announce=False)
+            form = urllib.parse.parse_qs(self.rfile.read(size).decode(errors="replace"))
+            no = command_refused(form, self.address_string(), trusted, command_token, command_user)
+            if no:
+                return self._refuse(*no, announce=no[0] in (401, 403) and bool(form.get("token")))
+            said = json.dumps({"response_type": "ephemeral",
+                               "text": rule.command((form.get("text") or [""])[0])}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(said)))
+            self.end_headers()
+            self.wfile.write(said)
+
         def do_POST(self):                                       # noqa: N802
+            if rule.once and urllib.parse.urlsplit(self.path).path == COMMAND_PATH:
+                return self._command()
             presented = (self.headers.get("Authorization") or "").removeprefix("Bearer ").strip()
             if not token:
                 return self._refuse(503, "ARRIVE_TOKEN is not set; this endpoint fails closed",
@@ -420,6 +514,8 @@ def serve(rule=None, out=print, stop=None):
 
     rule.book.read_back(rule.subjects())
     rule.tick(at_start=True)
+    if rule.once:
+        rule.once.tick()
     beat = None
     try:
         beat = process.Beat(RULE.name, process.BEAT_SECONDS, process.late_seconds())
@@ -438,6 +534,12 @@ def serve(rule=None, out=print, stop=None):
             except Exception as e:                               # noqa: BLE001
                 rc = 1
                 out(f"debt tick failed: {e}")
+            try:
+                if rule.once:
+                    rule.once.tick()
+            except Exception as e:                               # noqa: BLE001
+                rc = 1
+                out(f"garage answer tick failed: {e}")
             if beat and (rc or beat.due()):
                 beat.ran(rc)
             try:
@@ -482,6 +584,16 @@ def check(out=print):
         out(f"{'ok  ' if ok else 'FAIL'}  env:{name}  {'set' if ok else 'not set — ' + hint}")
         if not ok:
             bad.append(name)
+    if ANSWER_MINUTES:
+        # WITHOUT THESE NOBODY CAN ENABLE THE DOOR AGAIN after its one opening.
+        for name, ok in (("GARAGE_COMMAND_TOKEN", bool(os.environ.get("GARAGE_COMMAND_TOKEN"))),
+                         ("GARAGE_COMMAND_USER", bool(os.environ.get("GARAGE_COMMAND_USER"))),
+                         ("ARRIVE_TRUSTED_PROXIES", bool(os.environ.get("ARRIVE_TRUSTED_PROXIES")))):
+            out(f"{'ok  ' if ok else 'FAIL'}  env:{name}  "
+                + ("set" if ok else "not set — the garage opens once, and the chat command needs this"))
+            if not ok:
+                bad.append(name)
+        out(f"ok    the garage opens once; an opening is answered within {ANSWER_MINUTES:g} minutes")
     try:
         readings = door.state()
     except door.NotConfigured as e:

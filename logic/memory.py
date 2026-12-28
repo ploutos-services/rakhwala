@@ -322,6 +322,16 @@ class Book:
         self.journal_changes()
         return r
 
+    def write_now(self, r):
+        """Store the row before the act it allows, not behind it. None once it is stored and is this
+        subject's memory; else why not, and the memory is as it was."""
+        try:
+            self.store.put(r)
+        except (ledger.StoreUnavailable, ledger.RowsRefused) as e:
+            return str(e)
+        self.newest[r["subject"]] = r
+        return None
+
     def journal_changes(self):
         """`ledger-behind` and `ledger-lost` on the journal when they change — a logic process
         has no health body. Behind is said once the store has refused a row (a row in flight to a

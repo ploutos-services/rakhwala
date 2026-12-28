@@ -115,7 +115,8 @@ through the first, and cannot switch anything.
 
 - **Start with a lamp.** Read a device for some days before you command it. Then try locks, doors, ovens and heaters while standing beside them.
 - A command that cannot be undone wants `"confirm": true`.
-- The garage rule opens the door only when the alarm panel says that nobody armed it.
+- The garage rule opens the door only when the alarm panel says that nobody armed it. With `garage_answer_minutes` in `rules.json` it opens
+  once, and not again until a person enables it from the chat (`logic/arrive.py`, `logic/once.py`).
 - No smoke alarm, lock or medical device should depend on this.
 
 ## The tests
