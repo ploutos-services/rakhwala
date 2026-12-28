@@ -2,7 +2,8 @@
 """A TRUE-OR-FALSE PARAMETER IS TRUE OR FALSE, for every verb of every type that declares one.
 
   * true and false pass unchanged;
-  * the text "false", the text "true", 0, 1 and null are refused `bad-parameter`, before any driver;
+  * the texts "true" and "false", which a web form sends, become true and false;
+  * any other text, 0, 1 and null are refused `bad-parameter`, before any driver;
   * a declared default still stands when the parameter is not sent.
 
     python3 tests-boolean-params.py
@@ -59,7 +60,10 @@ for action in actions(TYPES):
         for good in (True, False):
             check(f"{action['verb']}.{name} takes {good}",
                   register.check_params(alone, {name: good}) == {name: good})
-        for bad in ("false", "true", 0, 1, None):
+        for text, meant in (("true", True), ("false", False)):
+            got = register.check_params(alone, {name: text})[name]
+            check(f"{action['verb']}.{name} reads the text {text!r} as {meant}", got is meant, repr(got))
+        for bad in ("False", "on", "", 0, 1, None, []):
             got = refusal(alone, {name: bad})
             check(f"{action['verb']}.{name} refuses {bad!r}", got == "bad-parameter", repr(got))
         if "default" in spec:

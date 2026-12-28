@@ -1832,8 +1832,11 @@ def check_params(action, given):
                 raise Refused("out-of-range",
                               f"{name} must be one of {rng.replace('|', ', ')}, got {value!r}")
         elif spec["datatype"] == "boolean" and not isinstance(value, bool):
-            # The text "false" is truthy: a driver that casts it would switch the thing on.
-            raise Refused("bad-parameter", f"{name} must be true or false, got {value!r}")
+            # A web form sends the two words as text. The text "false" is truthy, so it is turned
+            # into false here: a driver that cast it would switch the thing on.
+            if value not in ("true", "false"):
+                raise Refused("bad-parameter", f"{name} must be true or false, got {value!r}")
+            value = value == "true"
         out[name] = value
     return out
 
