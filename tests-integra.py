@@ -56,21 +56,24 @@ class Receiver:
     def serve(self):
         while True:
             c, _ = self.srv.accept()
-            with c:
-                c.sendall(self.garbage or self.pack("NLTF422000") + self.pack("NTISLI12 a song"))
-                buf = b""
-                while True:
-                    try:
-                        d = c.recv(4096)
-                    except OSError:
-                        break
-                    if not d:
-                        break
-                    buf += d
-                    while len(buf) >= 16 and len(buf) >= 16 + int.from_bytes(buf[8:12], "big"):
-                        n = 16 + int.from_bytes(buf[8:12], "big")
-                        raw, buf = buf[:n], buf[n:]
-                        self.answer(c, raw)
+            try:
+                with c:
+                    self.converse(c)
+            except OSError:
+                pass        # the caller hung up first; a thread's traceback at exit would abort the test
+
+    def converse(self, c):
+        c.sendall(self.garbage or self.pack("NLTF422000") + self.pack("NTISLI12 a song"))
+        buf = b""
+        while True:
+            d = c.recv(4096)
+            if not d:
+                return
+            buf += d
+            while len(buf) >= 16 and len(buf) >= 16 + int.from_bytes(buf[8:12], "big"):
+                n = 16 + int.from_bytes(buf[8:12], "big")
+                raw, buf = buf[:n], buf[n:]
+                self.answer(c, raw)
 
     def pack(self, text):
         data = b"!1" + text.encode() + b"\x1a\r\n"
