@@ -162,6 +162,14 @@ def member_reading(driver_name, members_value, key):
     return (fn(members_value, key), True) if fn is not None else (None, False)
 
 
+def gateway_of_members(driver_name, members_value):
+    """What the gateway's own row reads from its members answer, where its driver's module counts
+    it (the Hue bridge's lamps); None where it does not."""
+    mod = importlib.import_module(DRIVER_MODULES.get(driver_name, driver_name))
+    fn = getattr(mod, "lamps_of", None)
+    return fn(members_value) if fn is not None else None
+
+
 def gateway_reread(driver_name):
     """The seconds after a gateway read's last attempt before the cycle sends it again (Enphase's
     `tz`), or None where the cycle sends it every time."""
@@ -220,11 +228,13 @@ def _http(verb, address, values, spec=None, driver=None):
             raise register.Refused(
                 "unreachable", f"the {driver['driver']} gateway at {address} did not answer its "
                                f"members read: {e.cost}") from e
-    if driver["driver"] == "hue" and verb in ("set_color_temperature", "set_color", "alert"):
+    if driver["driver"] == "hue" and verb in ("set_color_temperature", "set_color", "alert", "lights_off"):
         # A COLOUR WRITE IS THE DRIVER MODULE'S OWN: it reads the lamp's capabilities first and
         # refuses by name what the lamp cannot do, so its row's template documents the PUT.
         k, lid = values["key"], values["light_id"]
         try:
+            if verb == "lights_off":
+                return hue.lights_off(w, address, k)
             if verb == "set_color_temperature":
                 return hue.set_color_temperature(w, address, k, lid, values["mired"])
             if verb == "set_color":
@@ -1639,6 +1649,10 @@ def _read_none(driver, address, device, route):
 
 
 def _read_hue(driver, address, device, route):
+    if device.get("type") == "hue-bridge":
+        _status, value = _call(driver, "members", address, _wire_values(driver, device, route),
+                               reach=(route or {}).get("reach"))
+        return hue.lamps_of(value)
     status, payload = _call(
         driver, "read", address, _wire_values(driver, device, route),
         reach=(route or {}).get("reach"))

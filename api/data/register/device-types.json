@@ -1633,10 +1633,49 @@
     "semantics": "what the gateway reports it holds — the composition's input for its family. Required of a gateway row that has a route of its own. Never null.",
     "staleness": "last-known",
     "unit": null
+   },
+   {
+    "datatype": "integer",
+    "field": "lamps_on",
+    "freshness": "last-known",
+    "max_age_seconds": 600,
+    "nullable": false,
+    "range": null,
+    "semantics": "how many of the bridge's lamps are on, of those it can hear. Never null.",
+    "staleness": "the bridge's own view of its lamps, as its members reading",
+    "unit": null
+   },
+   {
+    "datatype": "integer",
+    "field": "lamps_unreachable",
+    "freshness": "last-known",
+    "max_age_seconds": 600,
+    "nullable": false,
+    "range": null,
+    "semantics": "how many of its lamps the bridge cannot hear, most often switched off at the wall. Their last value may be on, so they are not in lamps_on. Never null.",
+    "staleness": "the bridge's own view of its lamps, as its members reading",
+    "unit": null
    }
   ],
-  "actions": [],
-  "$comment": "The bridge itself is not the thing that moves; the bulbs behind it are, and they are not registered as devices yet."
+  "actions": [
+   {
+    "duration_seconds": 2,
+    "effect": "Every lamp on this bridge turns off: one home's lamps, and no other's.",
+    "params": [],
+    "preconditions": [
+     "controllable",
+     "routable",
+     "reachable"
+    ],
+    "reversible": true,
+    "verb": "lights_off",
+    "verify": {
+     "expect": 0,
+     "field": "lamps_on"
+    }
+   }
+  ],
+  "$comment": "The bridge takes one command, for all its lamps together. Each lamp is a device of its own, of type light."
  },
  {
   "type": "hvac-minisplit",

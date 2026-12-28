@@ -68,6 +68,21 @@ def state_of(status, payload):
     }
 
 
+def lamps_of(value):
+    """The bridge's own reading, counted from its members answer. A lamp it cannot hear keeps its
+    last value there, so it is counted apart and never as lit."""
+    states = [(light or {}).get("state") or {} for light in value["lights"].values()]
+    heard = [s for s in states if s.get("reachable") is not False]
+    return {"lamps_on": sum(1 for s in heard if s.get("on")),
+            "lamps_unreachable": len(states) - len(heard)}
+
+
+def lamp_state(value, light_id):
+    """One lamp's state from the members answer, or None when the bridge does not list it."""
+    light = value["lights"].get(str(light_id))
+    return state_of(200, light) if light else None
+
+
 def to_wire_brightness(brightness):
     """0..1 is the register's language and 1..254 is the wire's; bri=0 is refused by the bridge
     as out of range rather than read as off."""
@@ -127,6 +142,24 @@ def set_color(w, address, key, light_id, hue, sat):
         raise Cannot("driver-cannot", f"light {light_id} at {address} states no colour gamut in "
                                       f"its capabilities — it has no colour")
     a = w.send("write", "PUT", _state_url(address, key, light_id), json={"hue": hue, "sat": sat})
+    return a.status, payload_of(a)
+
+
+def lights_off(w, address, key):
+    """Every lamp of the bridge off, by its group 0: everything it holds. A plug is held too, so a
+    bridge with one is refused by name and nothing is sent."""
+    import ownership
+    ownership.assert_may_write(f"hue: lights_off, every lamp of {address}")
+    a = w.send("read", "GET", f"http://{address}/api/{key}/lights")
+    lights = payload_of(a)
+    if a.status != 200 or not isinstance(lights, dict):
+        raise Unreachable(f"Hue bridge at {address} answered {a.status} with no list of its lamps")
+    others = sorted(str(v.get("name")) for v in lights.values()
+                    if "light" not in str(v.get("type")).lower())
+    if others:
+        raise Cannot("driver-cannot", f"the bridge at {address} also holds {', '.join(others)}, "
+                                      f"not a lamp, and its group of everything would switch it off")
+    a = w.send("write", "PUT", f"http://{address}/api/{key}/groups/0/action", json={"on": False})
     return a.status, payload_of(a)
 
 

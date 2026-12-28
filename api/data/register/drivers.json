@@ -791,6 +791,21 @@
     "query": null,
     "response": "[{\"success\": {\"/lights/<id>/state/alert\": \"select\"}}] — one breathe cycle; the lamp reports nothing afterwards.",
     "verb": "alert"
+   },
+   {
+    "body": {
+     "on": false
+    },
+    "errors": {
+     "1": "unauthorised user.",
+     "3": "resource not available.",
+     "7": "invalid value for a parameter."
+    },
+    "method": "PUT",
+    "path": "/api/{key}/groups/0/action",
+    "query": null,
+    "response": "[{\"success\": {\"/groups/0/action/on\": false}}] — group 0 is the bridge's own group of everything it holds. The driver module (hue.lights_off) reads GET /api/{key}/lights first and refuses a bridge that also holds a plug.",
+    "verb": "lights_off"
    }
   ],
   "limits": "\"THE BRIDGE ACCEPTS COMMANDS FOR LAMPS THAT ARE NOT THERE. A PUT to a light whose state.reachable is false returns success and changes nothing in the house — the same class of lie as PowerView's err 209, wearing a 200 instead. Every write through this driver is therefore verified against state.reachable as well as against the field it wrote. Brightness on the wire is 1..254 and the register speaks 0..1; the conversion is the driver's, not the caller's.\"",
@@ -801,7 +816,9 @@
   "session": "per-exchange",
   "carries": {
    "hue-bridge": [
-    "members"
+    "members",
+    "lamps_on",
+    "lamps_unreachable"
    ],
    "light": [
     "on",

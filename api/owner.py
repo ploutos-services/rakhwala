@@ -201,6 +201,7 @@ def cycle(reach):
         if tmpl and "members" in _type_fields(d.get("type")):
             if reach.members is not None:
                 reach.last_answered[d["key"]] = reach.members["at"]
+                _gateway_from_members(reach, d)
             try:
                 _gateway_read(reach, d, drivers, started)
             except Exception as e:                               # noqa: BLE001 — named
@@ -411,6 +412,35 @@ def _from_members(reach, device, route):
                            "state": got, "error": None}
     reach.last_answered[device["key"]] = reach.members["at"]
     return True
+
+
+def _gateway_from_members(reach, device):
+    """THE GATEWAY ROW'S OWN FIELDS, counted from the members reading the reach holds: no request."""
+    import act
+    if reach.members is None:
+        return
+    for r in device.get("routes") or []:
+        if r.get("reach") != reach.key:
+            continue
+        got = act.gateway_of_members(r.get("driver"), reach.members["value"])
+        if got is not None:
+            reach.readings[(device["key"], r["driver"])] = {
+                "at": reach.members["at"], "as_of": reach.members["as_of"], "state": got,
+                "error": None}
+
+
+def _lamps_from_members(reach, driver_name):
+    """EVERY LAMP'S READING FROM THE MEMBERS READING, after a command to the whole bridge: no lamp
+    is served as it was before the command until the cycle reaches it."""
+    import hue
+    import register
+    rows, _lost = register.devices_partial()
+    for d in _devices_on(reach.key, rows):
+        got = hue.lamp_state(reach.members["value"], (d.get("ids") or {}).get("gateway_id"))
+        if d.get("type") == "light" and got is not None:
+            reach.readings[(d["key"], driver_name)] = {
+                "at": reach.members["at"], "as_of": reach.members["as_of"], "state": got,
+                "error": None}
 
 
 def _gateway_route(reach, device, drivers):
@@ -902,6 +932,7 @@ def _fresh_read_sync(reach, driver, device, route, deadline=None, started=None):
         # never the driver's `read` verb on the row.
         got = _take_members(reach, tmpl, deadline)
         reach.last_answered[device["key"]] = got["at"]
+        _gateway_from_members(reach, device)
         drivers = {d["driver"]: d for d in register.drivers()}
         try:
             _gateway_read(reach, device, drivers, started or time.time())
@@ -1083,6 +1114,18 @@ def _write_sync(reach, plan, graded, self_reading, deadline=None):
 
 def _verify_sync(reach, plan):
     import act
+    import register
+    device, name = plan["device"], plan["route"]["driver"]
+    tmpl = register.members_templates().get(reach.key)
+    if name == "hue" and tmpl and "members" in _type_fields(device.get("type")):
+        # A COMMAND TO THE WHOLE BRIDGE IS VERIFIED BY ONE MEMBERS READ, held as the cycle's is.
+        try:
+            reach.last_answered[device["key"]] = _take_members(reach, tmpl)["at"]
+        except register.Unreachable as e:
+            return None, register.Refused("unreachable", str(e))
+        _gateway_from_members(reach, device)
+        _lamps_from_members(reach, name)
+        return reach.readings[(device["key"], name)]["state"], None
     got = _on_reach(reach, act._verify_read, plan)
     live, refused = got
     if refused is None:
