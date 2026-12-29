@@ -18,6 +18,8 @@ import re
 import typing
 
 import keep
+import keep_said
+import keep_wire
 
 import homes
 from settings_folder import FOLDER
@@ -68,7 +70,7 @@ def _asked(act, *a, **k):
     """One call of keep.py's, its refusals in this module's words."""
     try:
         return act(*a, role=role(), **k)
-    except keep.KeepError as e:
+    except keep_wire.KeepError as e:
         raise PublishError(str(e)) from e
 
 
@@ -82,9 +84,9 @@ def store_usable(timeout=15):
     the key is refused, and PublishError where nothing answers: the wire is never blamed on the key."""
     try:
         return keep.undescribed(role=role(), timeout=timeout)
-    except keep.Refused as e:
+    except keep_wire.Refused as e:
         raise StoreRefused(f"{e} — a key that is placed is not yet a key that is known") from e
-    except keep.KeepError as e:
+    except keep_wire.KeepError as e:
         raise PublishError(str(e)) from e
 
 
@@ -239,11 +241,11 @@ def publish(sets, devices, held=None, echo_rows=False, timeout=120):
         got = keep.publish({SETS_TO_TABLE[k]: v for k, v in known.items()}, held, role=role(),
                            timeout=timeout,
                            stays=lambda t, r: _ROW_KEY[set_of[t]](r) in left[set_of[t]])
-    except keep.Clash as e:
+    except keep_wire.Clash as e:
         if any("list changed" in str(w.get("reason")) for w in e.why):
             raise ListChanged(str(e)) from e
         raise PublishError(str(e)) from e
-    except keep.KeepError as e:
+    except keep_wire.KeepError as e:
         raise PublishError(str(e)) from e
     out = {k: {**got[keep.table_of(SETS_TO_TABLE[k])], "table": keep.table_of(SETS_TO_TABLE[k]),
                "left": {} if k == "routes" else left[k],
@@ -270,7 +272,7 @@ def _fits(table, row, whole):
         # AS THE STORE WILL HOLD IT: a number is cut to a whole one, a text may be read as JSON.
         stored = keep.row_of(table, keep.thing_of(table, row))
         why = register_validate.write_refusals(table, {c: stored[c] for c in row if c in stored}, whole)
-    except (keep.KeepError, register_validate.NotAvailable) as e:
+    except (keep_wire.KeepError, register_validate.NotAvailable) as e:
         raise PublishError(str(e)) from e
     if why:
         named = {c: row.get(c) for c in keep.key_of(table) if c in row}
@@ -285,7 +287,7 @@ def insert_row(table, row, timeout=30):
 
 
 # EVERY REQUEST THE STORE IS ASKED, counted — so a check can print what it cost.
-READS = keep.READS
+READS = keep_wire.READS
 
 
 def read_rows(timeout=60, tables=None, budget=None, on_table=None, copy_ok=False, ages=None):
@@ -666,7 +668,7 @@ def _row_short(c):
     table the schema does not declare is refused by name when it is saved."""
     try:
         cols = keep.tables()[keep.table_of(c.get("table") or "")]["columns"]
-    except keep.Malformed:
+    except keep_wire.Malformed:
         return []
     have = set(c.get("columns") or {}) | set(c.get("match") or {})
     return sorted(k for k, v in cols.items() if v.get("class") == "discovered" and k not in have)
@@ -702,7 +704,7 @@ def correction_address(c):
 def patch_row(table, key, cells, timeout=30):
     """The PERSON'S columns of the one live row `key` names."""
     _fits(table, cells, whole=False)
-    return _asked(keep.said_by_person, table, key, cells, timeout=timeout)
+    return _asked(keep_said.said_by_person, table, key, cells, timeout=timeout)
 
 
 def outstanding_corrections(corrections=None, stored=None, timeout=60):

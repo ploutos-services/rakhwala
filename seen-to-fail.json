@@ -281,6 +281,13 @@
   "red": "and carries the reach it was given"
  },
  {
+  "test": "tests-one-purpose.py",
+  "file": "api/wire.py",
+  "from": "READ_VERBS = (",
+  "to": "NOBODYS = 1\nREAD_VERBS = (",
+  "red": "0 names are used by nothing"
+ },
+ {
   "test": "tests-ownership-door.py",
   "file": "api/act.py",
   "from": "    if spec is None:\n",
@@ -444,9 +451,9 @@
  },
  {
   "test": "tests-sweep-to-store.py",
-  "file": "api/keep.py",
-  "from": "        return {\"table\": table_of(table), \"id\": _name(table, key), \"changed\": sorted(cells)}\n    return deciding(act)\n",
-  "to": "        return {\"table\": table_of(table), \"id\": _name(table, key), \"changed\": sorted(cells)}\n    return None\n",
+  "file": "api/keep_said.py",
+  "from": "        return {\"table\": keep.table_of(table), \"id\": _name(table, key), \"changed\": sorted(cells)}\n    return keep.deciding(act)\n",
+  "to": "        return {\"table\": keep.table_of(table), \"id\": _name(table, key), \"changed\": sorted(cells)}\n    return None\n",
   "red": "a person's name and note stay, whatever the DNS says now"
  },
  {

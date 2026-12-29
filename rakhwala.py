@@ -1106,11 +1106,12 @@ def cmd_api(argv):
             # answered `saved`, so nothing else would ever say it was not.
             import environment
             import keep
+            import keep_wire
             try:
                 _cl = keep.clashed("api")
                 row("store:clashed", not _cl, "none" if not _cl else
                     f"{len(_cl)} held save(s) were not kept: {str(_cl[:3])[:300]}")
-            except (keep.KeepError, environment.StoreWorldRefusal) as _e:
+            except (keep_wire.KeepError, environment.StoreWorldRefusal) as _e:
                 row("store:clashed", True, f"not asked — {str(_e)[:200]}")
             for _m in body.get("mirror") or []:
                 row("mirror:" + str(_m.get("reach")),
@@ -1613,6 +1614,7 @@ def cmd_register(argv):
         # above and the front's composition in its served form, against schema.json — keys and
         # values. A refused row is red, by name; at compose the owner only reports it.
         import register_validate
+        import validate_rules
         if stored is not None:
             try:
                 _sets = register_validate.shaped(
@@ -1636,7 +1638,7 @@ def cmd_register(argv):
                 # max_age_seconds, the smallest history_seconds) over the fields its routes
                 # carry, raised to the reach row's floor.
                 _reaches = register_store.reaches(rows={"reach": stored.get("haReach") or []})
-                for _k, _p in register_validate.derived_periods(
+                for _k, _p in validate_rules.derived_periods(
                         _sets["device_types"], _sets["drivers"], devices, _reaches).items():
                     print("ok   reach:period         {}: {}".format(_k, (
                         "no period — every field it carries is `meta`, so it never cycles"
@@ -1644,11 +1646,11 @@ def cmd_register(argv):
                         f"derived {_p['derived']:g}s, floor "
                         + (f"{_p['floor']:g}s" if _p["floor"] is not None else "none")
                         + f", period {_p['period']:g}s ({_p['devices']} device(s))")))
-                for _k, _f, _age, _floor in register_validate.age_reports(
+                for _k, _f, _age, _floor in validate_rules.age_reports(
                         _sets["device_types"], _sets["drivers"], devices, _reaches):
                     print(f"warn reach:age            {_k}: {_f} max_age_seconds {_age:g} is under "
                           f"twice the floor {float(_floor):g}s — served stale between cycles")
-                for _d, _drv, _verb, _f in register_validate.not_carried(
+                for _d, _drv, _verb, _f in validate_rules.not_carried(
                         _sets["device_types"], _sets["drivers"], devices):
                     print(f"warn not-carried          {_d} via {_drv}: {_verb} reads {_f}, which "
                           f"the driver does not carry — the attempt is the probe")
@@ -1992,6 +1994,7 @@ def cmd_register(argv):
     except ValueError:
         pass   # and so does one that will not change
     import register_validate
+    import validate_rules
 
     def arm(published, refusals=(), grade_error=None):
         for line in register_validate.row_lines(refusals):

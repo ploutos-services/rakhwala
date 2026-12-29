@@ -43,9 +43,9 @@ def _devices_on(reach_key, rows):
 
 def _period(reach_key, devs):
     import register
-    import register_validate
+    import validate_rules
     try:
-        got = register_validate.derived_periods(register.device_types(), register.drivers(),
+        got = validate_rules.derived_periods(register.device_types(), register.drivers(),
                                                 devs, register_store_reaches())
     except Exception:
         logger.exception("owner: period")
@@ -744,8 +744,8 @@ MEMBERS_MAX_AGE_SECONDS = 600
 # ── held state, per field ───────────────────────────────────────────────────────────────────
 
 def _carries(driver_row, type_name, fields):
-    import register_validate
-    return register_validate._carried(driver_row, type_name, fields)
+    import validate_rules
+    return validate_rules._carried(driver_row, type_name, fields)
 
 
 def _vendor_stamp(reading, field):

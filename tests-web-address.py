@@ -13,9 +13,9 @@ sys.path.insert(0, str(ROOT / "api"))
 
 import act
 import register
-import register_validate
 import smarthq
 import tesla
+import validate_rules
 import web_address as wa
 import wire
 
@@ -130,8 +130,8 @@ for good in ("", "192.0.2.7", "192.0.2.7:80", "api.example.com", "/2.2/eeros/9",
 for bad in ("a b", "a\n", "a/b", "me@evil", "//evil", "/a?b", "a..b", "ftp://a"):
     check(f"{bad!r} is not", not pattern.search(bad))
 inside = [dict(SHADE, calls=[dict(MOVE, verb="set_position", query={"ids": "x{gateway_id}"})])]
-check("a value inside a text of a query is a fault", any("whole value" in why for _n, why in register_validate.template_refusals(inside, [])),
-      register_validate.template_refusals(inside, []))
+check("a value inside a text of a query is a fault", any("whole value" in why for _n, why in validate_rules.template_refusals(inside, [])),
+      validate_rules.template_refusals(inside, []))
 
 print("\nnowhere else")
 

@@ -22,6 +22,7 @@ import threading
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "api"))
 
 import keep
+import keep_said
 
 KEYS = {"api": "suite-api", "logic": "suite-logic", "jobs": "suite-jobs",
         "move": "suite-move"}   # pragma: allowlist secret
@@ -167,7 +168,7 @@ class Khajana:
     def said(self, table, key, **cells):
         """A person's words, put there."""
         self._keep({"things": [{"kind": "said", "any": True, "thing": {
-            "kind": keep.kind_of(table), "which": keep.which_said(table, key), "cells": cells}}]})
+            "kind": keep.kind_of(table), "which": keep_said.which_said(table, key), "cells": cells}}]})
         return self
 
     def asked(self, path):

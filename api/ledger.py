@@ -31,6 +31,7 @@ import urllib.parse
 import uuid
 
 import keep
+import keep_wire
 import refusals
 
 import request_trace
@@ -131,7 +132,7 @@ class Store:
         import environment
         try:
             return act(*a, **k)
-        except (keep.KeepError, environment.StoreWorldRefusal) as e:
+        except (keep_wire.KeepError, environment.StoreWorldRefusal) as e:
             raise StoreUnavailable(str(e)) from e
 
     def put(self, row, timeout=None):

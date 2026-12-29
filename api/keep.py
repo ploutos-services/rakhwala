@@ -25,16 +25,13 @@ import json
 import os
 import pathlib
 import re
-import ssl
 import time
-import urllib.error
-import urllib.request
+
+import keep_said
+import keep_wire
 
 SCHEMA = pathlib.Path(__file__).resolve().parent / "data" / "register" / "schema.json"
 
-# The tables a person's words are laid over, and what names a row of each in `said`.
-SAID_OF = {"device": ("key",), "device_route": ("device_key", "kind", "driver"),
-           "sweep_mac": ("mac",)}
 
 # The columns a row carries that are no column of the thing: worked out here, or khajana's.
 _NOT_SAVED = ("curated_columns",)
@@ -44,38 +41,6 @@ _TYPES = {"string": "text", "int": "whole", "bool": "flag", "date": "date", "dat
           "quantity": "number(6)", "money": "number(6)", "json": "json"}
 
 TRIES = 3
-MOVE_KEY = ""       # handed to move-to-khajana.py for the move alone, and declared nowhere
-READS = {"requests": 0}
-
-
-class KeepError(Exception):
-    """A save or a get that did not happen; the words say why and for whom."""
-
-
-class NotConfigured(KeepError):
-    """A need is not placed on this ground; named."""
-
-
-class Away(KeepError):
-    """khajana, or its database, did not take the call this time; the same call may be sent again."""
-
-
-class Refused(KeepError):
-    """khajana does not know this key, or the key may not do this."""
-
-
-class Malformed(KeepError):
-    """The call holds something khajana cannot keep, or a kind it has not been told of."""
-
-
-class Clash(KeepError):
-    """Not saved: what is there is not what the caller had got. `why` is khajana's list."""
-
-    def __init__(self, why):
-        self.why = why or []
-        super().__init__("; ".join(
-            f"{w.get('kind')} {json.dumps(w.get('which'), ensure_ascii=False)}: {w.get('reason')}"
-            for w in self.why[:5]) or "not saved")
 
 
 # ── the tables, and what khajana is told of them ───────────────────────────────────────────────
@@ -93,7 +58,7 @@ def table_of(name):
     for t in (snake, "ha_" + snake):
         if t in tables():
             return t
-    raise Malformed(f"{name} is no table of rakhwala's")
+    raise keep_wire.Malformed(f"{name} is no table of rakhwala's")
 
 
 def kind_of(name):
@@ -147,83 +112,20 @@ def description(table):
 
 # ── the call ───────────────────────────────────────────────────────────────────────────────────
 
-def _key(role):
-    """The role's key. Each name is spelled here literally: the env emitter sees no other."""
-    if role == "api":
-        return "KHAJANA_KEY_API", os.environ.get("KHAJANA_KEY_API") or ""   # pragma: allowlist secret
-    if role == "logic":
-        return "KHAJANA_KEY_LOGIC", os.environ.get("KHAJANA_KEY_LOGIC") or ""   # pragma: allowlist secret
-    if role == "jobs":
-        return "KHAJANA_KEY_JOBS", os.environ.get("KHAJANA_KEY_JOBS") or ""   # pragma: allowlist secret
-    if role == "move":
-        return "the move's key", MOVE_KEY
-    raise ValueError(f"{role} is no role of rakhwala's")
-
-
-def missing(role):
-    """The names this role needs and this ground does not hold."""
-    name, key = _key(role)
-    return [n for n, v in (("KHAJANA_URL", os.environ.get("KHAJANA_URL")), (name, key)) if not v]
-
-
-def ask(method, path, body=None, role="jobs", timeout=30):
-    """One call. The world is checked before the first byte leaves (environment.py)."""
-    gone = missing(role)
-    if gone:
-        raise NotConfigured(f"not configured: {', '.join(gone)} — declared in service.json, "
-                            f"placed per ground; no defaults")
-    import environment
-    ok, why = environment.store_world_verdict()
-    if not ok:
-        raise environment.StoreWorldRefusal(why)
-    import request_trace
-    url = os.environ["KHAJANA_URL"].rstrip("/")
-    if not url.startswith(("http://", "https://")):
-        raise NotConfigured(f"KHAJANA_URL is {url!r}, which is no address")
-    req = urllib.request.Request(
-        f"{url}{path}", method=method,
-        data=None if body is None else json.dumps(body, ensure_ascii=False, allow_nan=False).encode(),
-        headers={"Content-Type": "application/json", "X-Khajana-Key": _key(role)[1],
-                 **request_trace.headers()})
-    READS["requests"] += 1
-    context = ssl.create_default_context() if url.startswith("https:") else None
-    try:
-        with urllib.request.urlopen(req, timeout=timeout, context=context) as r:
-            return json.loads(r.read().decode() or "{}")
-    except urllib.error.HTTPError as e:
-        raw = e.read().decode(errors="replace")
-        try:
-            said = json.loads(raw)
-        except ValueError:
-            said = {}
-        said = said if isinstance(said, dict) else {}
-        words = said.get("refused") or "; ".join(
-            str(w.get("reason")) for w in said.get("why") or [] if isinstance(w, dict)) or raw[:300]
-        words = f"{method} {path} refused {e.code}: {words[:600]}"
-        if e.code == 409:
-            raise Clash(said.get("why")) from e
-        if e.code in (401, 403):
-            raise Refused(words) from e
-        if e.code in (413, 422):
-            raise Malformed(words) from e
-        raise Away(words) from e
-    except (urllib.error.URLError, OSError, ValueError) as e:
-        raise Away(f"{method} {path} did not answer: {e}") from e
-
 
 def describe(role="jobs", only=None):
     """Tell khajana every kind. Told again it changes nothing. Returns the kinds."""
     done = []
     for t in tables():
         if only is None or t in only:
-            ask("PUT", f"/v1/kinds/{kind_of(t)}", description(t), role=role)
+            keep_wire.ask("PUT", f"/v1/kinds/{kind_of(t)}", description(t), role=role)
             done.append(kind_of(t))
     return done
 
 
 def undescribed(role="jobs", timeout=15):
     """A sentence for each kind this role reaches that khajana holds otherwise than ours."""
-    theirs = ask("GET", "/v1/kinds", role=role, timeout=timeout).get("kinds") or {}
+    theirs = keep_wire.ask("GET", "/v1/kinds", role=role, timeout=timeout).get("kinds") or {}
     out = []
     for t in tables():
         k, mine = kind_of(t), description(t)
@@ -293,14 +195,14 @@ def thing_of(table, row, whole=False):
     known = _types(table)
     extra = sorted(c for c in row if c not in known and c not in _NOT_SAVED)
     if extra:
-        raise Malformed(f"{table_of(table)} has no column {', '.join(extra)}")
+        raise keep_wire.Malformed(f"{table_of(table)} has no column {', '.join(extra)}")
     out = {}
     for c in known:
         if c in row:
             try:
                 out[c] = _sent(table, c, row[c])
             except (TypeError, ValueError, OverflowError) as e:
-                raise Malformed(f"{table_of(table)}.{c}: {e}") from e
+                raise keep_wire.Malformed(f"{table_of(table)}.{c}: {e}") from e
     if whole:
         out = {**{c: None for c in known}, **out}
     return out
@@ -325,12 +227,12 @@ def _get(role, timeout, copy_ok, **q):
     """The newest. Only when khajana says its database is away, and the caller may take a copy's
     answer, is a copy asked, no older than KHAJANA_AGE_OK_SECONDS."""
     try:
-        return ask("POST", "/v1/get", q, role=role, timeout=timeout)
-    except Away:
+        return keep_wire.ask("POST", "/v1/get", q, role=role, timeout=timeout)
+    except keep_wire.Away:
         age = (os.environ.get("KHAJANA_AGE_OK_SECONDS") or "").strip()
         if not (copy_ok and age.isdigit()):
             raise
-        return ask("POST", "/v1/get", {**q, "age_ok": int(age)}, role=role, timeout=timeout)
+        return keep_wire.ask("POST", "/v1/get", {**q, "age_ok": int(age)}, role=role, timeout=timeout)
 
 
 def whole(table, role="jobs", where=(), timeout=60, copy_ok=False):
@@ -339,14 +241,14 @@ def whole(table, role="jobs", where=(), timeout=60, copy_ok=False):
     no mark, and half a list saved back would remove the rest."""
     got = _get(role, timeout, copy_ok, kind=kind_of(table), where=[list(w) for w in where])
     if got.get("more"):
-        raise KeepError(f"{table_of(table)}: khajana answered {len(got['things'])} and says there "
+        raise keep_wire.KeepError(f"{table_of(table)}: khajana answered {len(got['things'])} and says there "
                         f"are more; a whole list is got in one answer (its KHAJANA_MOST)")
     return got["things"], got.get("mark"), got.get("age_seconds") or 0
 
 
 def one(table, which, role="jobs", timeout=30):
     """(thing, mark) or (None, None)."""
-    got = ask("POST", "/v1/get", {"kind": kind_of(table), "which": which}, role=role,
+    got = keep_wire.ask("POST", "/v1/get", {"kind": kind_of(table), "which": which}, role=role,
               timeout=timeout)["things"]
     return (got[0]["thing"], got[0]["mark"]) if got else (None, None)
 
@@ -357,29 +259,8 @@ def page(table, where=(), order=(), limit=1000, skip=0, role="jobs", timeout=30)
          "order": list(order) or list(identity_of(table)), "limit": limit}
     if skip:
         q["skip"] = skip
-    got = ask("POST", "/v1/get", q, role=role, timeout=timeout)
+    got = keep_wire.ask("POST", "/v1/get", q, role=role, timeout=timeout)
     return [row_of(table, t["thing"]) for t in got["things"]], bool(got.get("more"))
-
-
-def which_said(table, row):
-    """How `said` names a row: its key's values, as JSON."""
-    return json.dumps([row.get(c) for c in SAID_OF[kind_of(table)]], ensure_ascii=False)
-
-
-def _said(role, timeout, copy_ok=False):
-    """{(kind, which): (cells, mark)}, and the answer's age."""
-    things, _mark, age = whole("said", role=role, timeout=timeout, copy_ok=copy_ok)
-    return ({(t["thing"]["kind"], t["thing"]["which"]): (t["thing"]["cells"] or {}, t["mark"])
-             for t in things}, age)
-
-
-def _over(table, row, said):
-    """The person's cells over the program's row, and their names."""
-    cells: dict = (said.get((kind_of(table), which_said(table, row))) or ({}, None))[0]
-    out = dict(row)
-    out.update({c: _got(table, c, v) for c, v in cells.items()})
-    out["curated_columns"] = sorted(cells)
-    return out
 
 
 def one_list(things):
@@ -410,18 +291,18 @@ def rows(asked, role="jobs", timeout=60, budget=None, on_table=None, copy_ok=Fal
     started, said = time.monotonic(), None
     for name, table in asked.items():
         if budget is not None and time.monotonic() - started > budget:
-            raise Away(f"the store did not finish within {budget:.0f}s — {len(out)} of "
+            raise keep_wire.Away(f"the store did not finish within {budget:.0f}s — {len(out)} of "
                        f"{len(asked)} table(s) read, stopped before {table}")
         at = time.monotonic()
         things, _mark, age = whole(table, role=role, timeout=timeout, copy_ok=copy_ok)
         things = [t["thing"] for t in things]
-        if kind_of(table) in SAID_OF:
+        if kind_of(table) in keep_said.SAID_OF:
             if said is None:
-                said, said_age = _said(role, timeout, copy_ok)
+                said, said_age = keep_said._said(role, timeout, copy_ok)
                 age = max(age, said_age)
             if kind_of(table) == "sweep_mac":
                 things = one_list(things)
-            out[name] = [_over(table, row_of(table, t), said) for t in things]
+            out[name] = [keep_said._over(table, row_of(table, t), said) for t in things]
         else:
             out[name] = [row_of(table, t) for t in things]
         if ages is not None and age:
@@ -437,7 +318,7 @@ def save(things, alls=(), role="jobs", timeout=60):
     body = {"things": list(things)}
     if alls:
         body["all"] = list(alls)
-    return ask("POST", "/v1/save", body, role=role, timeout=timeout)
+    return keep_wire.ask("POST", "/v1/save", body, role=role, timeout=timeout)
 
 
 def _put(table, thing, mark=None, remove=False):
@@ -455,7 +336,7 @@ def deciding(act):
     for n in range(TRIES):
         try:
             return act()
-        except Clash:
+        except keep_wire.Clash:
             if n == TRIES - 1:
                 raise
 
@@ -463,7 +344,7 @@ def deciding(act):
 def _whole_key(table, row):
     empty = [c for c in key_of(table) if row.get(c) in (None, "")]
     if empty:
-        raise Malformed(f"a row of {table_of(table)} is identified by {', '.join(key_of(table))}, "
+        raise keep_wire.Malformed(f"a row of {table_of(table)} is identified by {', '.join(key_of(table))}, "
                         f"and this one has no {', '.join(empty)}")
 
 
@@ -479,50 +360,16 @@ def upsert(table, row, role="jobs", timeout=30):
             left = persons(table) - set(identity_of(table))
             new = {c: v for c, v in new.items() if c not in left}
         got = save([_put(table, new, mark)], role=role, timeout=timeout)
-        return {"table": table_of(table), "id": _name(table, row), "outcome":
+        return {"table": table_of(table), "id": keep_said._name(table, row), "outcome":
                 "inserted" if there is None else ("updated" if got["added"] else "unchanged"),
                 "changed": sorted(c for c in new if (there or {}).get(c) != new[c])}
-    return deciding(act)
-
-
-def _name(table, row):
-    return "/".join(str(row.get(c)) for c in key_of(table))
-
-
-def said_by_person(table, key, cells, role="jobs", timeout=30):
-    """A person's cells on one live row. In a table with `said` they are laid over the row and
-    stay there whatever a program saves; in another they are its person's columns."""
-    _whole_key(table, key)
-    k = kind_of(table)
-    allowed = set(columns(table)) - set(key_of(table)) if k in SAID_OF else set(persons(table))
-    other = sorted(c for c in cells if c not in allowed)
-    if other:
-        raise Malformed(f"{', '.join(other)}: not a person's to write in {table_of(table)}")
-    sent = {c: _sent(table, c, v) for c, v in cells.items()}
-
-    def act():
-        if k in SAID_OF:
-            if not _live(table, key, role, timeout):
-                raise KeepError(f"{table_of(table)} {_name(table, key)} is not a live row")
-            which = {"kind": k, "which": which_said(table, key)}
-            there, mark = one("said", which, role=role, timeout=timeout)
-            before = (there or {}).get("cells") or {}
-            thing = _put("said", {**which, "cells": {**before, **sent}}, mark)
-        else:
-            new = {**thing_of(table, {c: key[c] for c in key_of(table)}), **sent}
-            before, mark = one(table, _id(table, new), role=role, timeout=timeout)
-            if before is None:
-                raise KeepError(f"{table_of(table)} {_name(table, key)} is not a live row")
-            thing = _put(table, new, mark)
-        save([thing], role=role, timeout=timeout)
-        return {"table": table_of(table), "id": _name(table, key), "changed": sorted(cells)}
     return deciding(act)
 
 
 def _live(table, key, role, timeout):
     """[(thing, mark)] of the row `key` names; a scanned MAC has one for each house."""
     where = [[c, "=", _sent(table, c, key[c])] for c in key_of(table)]
-    got = ask("POST", "/v1/get", {"kind": kind_of(table), "where": where}, role=role,
+    got = keep_wire.ask("POST", "/v1/get", {"kind": kind_of(table), "where": where}, role=role,
               timeout=timeout)["things"]
     return [(t["thing"], t["mark"]) for t in got]
 
@@ -531,23 +378,23 @@ def insert(table, row, role="jobs", timeout=30):
     """A row a person puts in: every cell it carries is the person's word."""
     _whole_key(table, row)
     k = kind_of(table)
-    if k not in SAID_OF:
-        raise Malformed(f"{table_of(table)} takes no row put in by a person")
+    if k not in keep_said.SAID_OF:
+        raise keep_wire.Malformed(f"{table_of(table)} takes no row put in by a person")
 
     def act():
         if _live(table, row, role, timeout):
-            raise KeepError(f"{table_of(table)} {_name(table, row)} is there already")
+            raise keep_wire.KeepError(f"{table_of(table)} {keep_said._name(table, row)} is there already")
         key = {c: row[c] for c in key_of(table)}
         if k == "sweep_mac":
             key["house"] = ""
-        which = {"kind": k, "which": which_said(table, row)}
+        which = {"kind": k, "which": keep_said.which_said(table, row)}
         _old, mark = one("said", which, role=role, timeout=timeout)
         cells = {c: _sent(table, c, v) for c, v in row.items() if c not in key_of(table)}
         thing_of(table, row)                       # an unknown column is refused by name
         # ALL OF IT, so a row that was removed does not come back with its old cells.
         save([_put(table, thing_of(table, key, whole=True)),
               _put("said", {**which, "cells": cells}, mark)], role=role, timeout=timeout)
-        return {"table": table_of(table), "id": _name(table, row), "changed": sorted(row)}
+        return {"table": table_of(table), "id": keep_said._name(table, row), "changed": sorted(row)}
     return deciding(act)
 
 
@@ -565,8 +412,8 @@ def retire(table, key, role="jobs", timeout=30):
         if not there:
             return {"table": table_of(table), "outcome": "absent"}
         things = [_put(table, t, m, remove=True) for t, m in there]
-        if kind_of(table) in SAID_OF:
-            which = {"kind": kind_of(table), "which": which_said(table, key)}
+        if kind_of(table) in keep_said.SAID_OF:
+            which = {"kind": kind_of(table), "which": keep_said.which_said(table, key)}
             said, mark = one("said", which, role=role, timeout=timeout)
             if said is not None:
                 things.append(_put("said", which, mark, remove=True))
@@ -589,7 +436,7 @@ def publish(sets, held, role="jobs", timeout=120, stays=lambda table, thing: Fal
 
     A held row of which `stays(table, thing)` is true is sent back as it is stored: no new row of
     it came, and it is not removed."""
-    said, _age = _said(role, timeout)
+    said, _age = keep_said._said(role, timeout)
     things, alls, out = [], [], {}
     for table, new_rows in sets.items():
         table = table_of(table)
@@ -602,8 +449,8 @@ def publish(sets, held, role="jobs", timeout=120, stays=lambda table, thing: Fal
             who = _text(_id(table, new))
             named.add(who)
             left: set = set()
-            if kind_of(table) in SAID_OF:
-                left = set((said.get((kind_of(table), which_said(table, r))) or ({},))[0])
+            if kind_of(table) in keep_said.SAID_OF:
+                left = set((said.get((kind_of(table), keep_said.which_said(table, r))) or ({},))[0])
             elif who in there:
                 left = set(persons(table))
             left = left - set(identity_of(table))
@@ -632,7 +479,7 @@ def save_scan(house, macs, leases=None, role="jobs", timeout=60):
     """One house's scan: the MACs it saw, and its leases as all there are. No other house's row is
     read for it or changed by it. Returns {table: {written, retired}}."""
     if not house:
-        raise Malformed("a scan is one house's, and no house is named")
+        raise keep_wire.Malformed("a scan is one house's, and no house is named")
 
     def act():
         had, _m, _a = whole("sweep_mac", role=role, where=[["house", "=", house]], timeout=timeout)
@@ -670,7 +517,7 @@ def once(table, new_rows, role, timeout=15):
     try:
         save([_put(table, thing_of(table, r)) for r in new_rows], role=role, timeout=timeout)
         return []
-    except Clash as e:
+    except keep_wire.Clash as e:
         bad = {_text(w.get("which")): w.get("reason") for w in e.why if w.get("which")}
         lost: list = []
         rest: list = []
@@ -680,17 +527,17 @@ def once(table, new_rows, role, timeout=15):
                         if _same_id(table, t, json.loads(which))), None)
             (rest if why is None else lost).append(r if why is None else (r, why))
         if not lost:
-            raise Away(f"{table_of(table)} refused, naming none of the rows sent: {e}") from e
+            raise keep_wire.Away(f"{table_of(table)} refused, naming none of the rows sent: {e}") from e
         return lost + once(table, rest, role, timeout)
-    except Malformed as e:
+    except keep_wire.Malformed as e:
         try:
             told = [w for w in undescribed(role, timeout) if re.split(r"[.:]", w)[0] == kind_of(table)]
-            known = kind_of(table) in (ask("GET", "/v1/kinds", role=role, timeout=timeout)
+            known = kind_of(table) in (keep_wire.ask("GET", "/v1/kinds", role=role, timeout=timeout)
                                        .get("kinds") or {})
-        except KeepError as again:
-            raise Away(str(again)) from e
+        except keep_wire.KeepError as again:
+            raise keep_wire.Away(str(again)) from e
         if told or not known:
-            raise Away(f"khajana has not been told of {kind_of(table)} as it is here: "
+            raise keep_wire.Away(f"khajana has not been told of {kind_of(table)} as it is here: "
                        f"{'; '.join(told) or 'not at all'}") from e
         if len(new_rows) == 1:
             return [(new_rows[0], str(e))]
@@ -715,4 +562,4 @@ def _same_id(table, thing, which):
 
 def clashed(role, timeout=15):
     """What khajana took while its database was away and could not keep afterwards."""
-    return ask("GET", "/v1/clashed", role=role, timeout=timeout).get("clashed") or []
+    return keep_wire.ask("GET", "/v1/clashed", role=role, timeout=timeout).get("clashed") or []

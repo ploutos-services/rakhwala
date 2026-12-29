@@ -18,6 +18,7 @@ sys.path[:0] = [str(ROOT / "api"), str(ROOT / "tests-fixtures")]
 
 import estate_publish
 import keep
+import keep_wire
 import khajana_stub
 import register_publish as rp
 import register_validate as rv
@@ -297,7 +298,7 @@ rp.patch_row = lambda t, k, ch, timeout=30: rp._asked(_away)
 
 
 def _away(**k):
-    raise keep.Away("the store does not answer")
+    raise keep_wire.Away("the store does not answer")
 
 
 said = why(lambda: rp.apply_corrections([name("one"), name(3)]))
