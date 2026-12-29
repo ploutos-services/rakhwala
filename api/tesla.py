@@ -26,6 +26,7 @@ A car can be connected for days without charging: connected, contactor open, ses
 Reporting either alone as "charging" would be wrong half the time.
 """
 
+import web_address
 import wire
 
 # What `evse_state` means. Tesla publishes no table; these are the values this estate has
@@ -45,7 +46,7 @@ class CannotExpress(Exception):
 
 
 def _get(w, address, path):
-    url = f"http://{address}{path}"
+    url = web_address.url("http", address, path)
     try:
         a = w.send("read", "GET", url)
     except wire.Unanswered as e:

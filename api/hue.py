@@ -6,6 +6,8 @@ state and the write's acceptance — and imports no network client: it is handed
 """
 import json
 
+import web_address
+
 BRI_MAX = 254  # the Hue wire's brightness ceiling; the register speaks 0..1
 SAT_MAX = 254  # the Hue wire's saturation ceiling; the register speaks 0..1
 
@@ -30,10 +32,10 @@ def members(w, address, key):
     onto each light instead."""
     w.secrets.add(key, "{key}")
     got = {}
-    for path in ("/lights", "/groups"):
-        a = w.send("members", "GET", f"http://{address}/api/{key}{path}")
+    for path in ("lights", "groups"):
+        a = w.send("members", "GET", web_address.url("http", address, "/api/{key}/{path}", key=key, path=path))
         got[path] = a.json(f"the Hue bridge at {address}")
-    lights, groups = got["/lights"], got["/groups"]
+    lights, groups = got["lights"], got["groups"]
     if isinstance(lights, list):  # the bridge's error shape is a list, its data shape is not
         err = (lights[0] or {}).get("error", {}) if lights else {}
         raise Unreachable(
@@ -97,7 +99,7 @@ def to_wire_saturation(saturation):
 
 def _control(w, address, key, light_id):
     """The lamp's `capabilities.control`, as the bridge states it, read before a colour write."""
-    a = w.send("read", "GET", f"http://{address}/api/{key}/lights/{light_id}")
+    a = w.send("read", "GET", web_address.url("http", address, "/api/{key}/lights/{id}", key=key, id=light_id))
     light = payload_of(a)
     if isinstance(light, list):
         err = (light[0] or {}).get("error", {}) if light else {}
@@ -110,7 +112,7 @@ def _control(w, address, key, light_id):
 
 
 def _state_url(address, key, light_id):
-    return f"http://{address}/api/{key}/lights/{light_id}/state"
+    return web_address.url("http", address, "/api/{key}/lights/{id}/state", key=key, id=light_id)
 
 
 def set_color_temperature(w, address, key, light_id, mired):
@@ -150,7 +152,7 @@ def lights_off(w, address, key):
     bridge with one is refused by name and nothing is sent."""
     import ownership
     ownership.assert_may_write(f"hue: lights_off, every lamp of {address}")
-    a = w.send("read", "GET", f"http://{address}/api/{key}/lights")
+    a = w.send("read", "GET", web_address.url("http", address, "/api/{key}/lights", key=key))
     lights = payload_of(a)
     if a.status != 200 or not isinstance(lights, dict):
         raise Unreachable(f"Hue bridge at {address} answered {a.status} with no list of its lamps")
@@ -159,7 +161,7 @@ def lights_off(w, address, key):
     if others:
         raise Cannot("driver-cannot", f"the bridge at {address} also holds {', '.join(others)}, "
                                       f"not a lamp, and its group of everything would switch it off")
-    a = w.send("write", "PUT", f"http://{address}/api/{key}/groups/0/action", json={"on": False})
+    a = w.send("write", "PUT", web_address.url("http", address, "/api/{key}/groups/0/action", key=key), json={"on": False})
     return a.status, payload_of(a)
 
 

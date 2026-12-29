@@ -27,6 +27,7 @@ API process that can read the secret store is a larger door than the one it was 
 import json
 import urllib.parse
 
+import web_address
 import wire
 
 import fault_log
@@ -142,7 +143,7 @@ def session(w, user, password):
     w.secrets.add(user, "{user}")
     w.secrets.add(password, "{password}")
     try:
-        r = w.send("sign-in", "GET", f"{LOGIN}/oauth2/auth", query={
+        r = w.send("sign-in", "GET", LOGIN + "/oauth2/auth", query={
             "client_id": k.CLIENT_ID, "response_type": "code",
             "access_type": "offline", "redirect_uri": k.REDIRECT_URI})
         if r.status >= 400:
@@ -153,7 +154,7 @@ def session(w, user, password):
         post["username"] = user
         post["password"] = password
 
-        r = w.send("sign-in", "POST", f"{LOGIN}/oauth2/g_authenticate", form=post,
+        r = w.send("sign-in", "POST", LOGIN + "/oauth2/g_authenticate", form=post,
                    redirects=False)
         if r.status == 200 and "Invalid Credentials" in r.text():
             raise WireError(
@@ -163,12 +164,12 @@ def session(w, user, password):
         # THE MFA-ENROLMENT INTERSTITIAL. The page reads as if GE forces MFA enrolment;
         # it does not: the SKIP button posts mfaType='' and this takes it.
         if "add/mfamethod" in loc:
-            page = w.send("sign-in", "GET", LOGIN + loc)
+            page = w.send("sign-in", "GET", web_address.follow(LOGIN, loc))
             t = etree.HTML(page.text())
             data = {i.attrib["name"]: (i.attrib.get("value") or "")
                     for i in t.xpath("//form[@id='addMfaForm']//input")}
             data["mfaType"] = ""
-            r = w.send("sign-in", "POST", f"{LOGIN}/account/active/redirect", form=data,
+            r = w.send("sign-in", "POST", LOGIN + "/account/active/redirect", form=data,
                        redirects=False)
             loc = r.headers.get("location", "")
 
@@ -182,7 +183,7 @@ def session(w, user, password):
         w.secrets.add(code, "{code}")
 
         # /oauth2/token, NOT /oauth2/getoken — the latter 400s with "Missing parameters: mdt".
-        tok = w.send("sign-in", "POST", f"{LOGIN}/oauth2/token",
+        tok = w.send("sign-in", "POST", LOGIN + "/oauth2/token",
                      basic=(k.CLIENT_ID, k.CLIENT_SECRET),
                      form={"code": code, "client_id": k.CLIENT_ID,
                            "client_secret": k.CLIENT_SECRET, "redirect_uri": k.REDIRECT_URI,
@@ -225,7 +226,7 @@ def _get(w, url, what):
 
 def _appliance(w, appliance_id):
     """(the appliance's listing item, the account's userId) — one GET of the listing."""
-    listing = _get(w, f"{API}/v1/appliance", "the appliance list")
+    listing = _get(w, API + "/v1/appliance", "the appliance list")
     items = listing.get("items", [])
     found = next((a for a in items if a.get("applianceId", "").upper()
                   == str(appliance_id).upper()), None)
@@ -239,7 +240,7 @@ def _appliance(w, appliance_id):
 
 def _erds(w, found):
     """{ERD code upper-cased: {erd, value, time}} — one GET of the appliance's ERDs."""
-    got = _get(w, f"{API}/v1/appliance/{found['applianceId']}/erd", "the ERD read")
+    got = _get(w, API + web_address.path("/v1/appliance/{id}/erd", id=found["applianceId"]), "the ERD read")
     try:
         return {i["erd"].upper(): i for i in got["items"]}
     except (KeyError, TypeError, AttributeError) as e:
@@ -311,7 +312,7 @@ def _erd_write(w, found, user_id, erd, value):
     body = {"kind": "appliance#erdListEntry", "userId": user_id, "applianceId": mac,
             "erd": erd, "value": value, "ackTimeout": 10, "delay": 0}
     try:
-        a = w.send("write", "POST", f"{API}/v1/appliance/{mac}/erd/{erd}", json=body)
+        a = w.send("write", "POST", API + web_address.path("/v1/appliance/{id}/erd/{erd}", id=mac, erd=erd), json=body)
     except wire.Unanswered as e:
         raise WireError(f"the ERD {erd} write did not answer: {e}") from e
     if a.status in (401, 403):

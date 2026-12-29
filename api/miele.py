@@ -36,8 +36,8 @@ ITS WIRE IS `wire_https_miele.py`: this module imports no network client.
 
 import json
 import os
-import urllib.parse
 
+import web_address
 import wire
 
 BASE = "https://api.mcs3.miele.com"
@@ -191,7 +191,7 @@ def devices(w, token):
 def actions_of(w, token, device_id):
     """What this appliance says it will accept RIGHT NOW. Read, never assumed — the write's own
     first exchange, at the read class's timeout."""
-    return _get(w, token, f"/v1/devices/{urllib.parse.quote(device_id)}/actions")
+    return _get(w, token, web_address.path("/v1/devices/{id}/actions", id=device_id))
 
 
 def state_of(device):
@@ -220,7 +220,7 @@ def state_of(device):
 def programs_of(w, token, device_id):
     """The programmes this appliance lists RIGHT NOW, as {programId: name}. Read, never assumed —
     a start's own first exchange, at the read class's timeout, as `actions_of` is for power."""
-    got = _get(w, token, f"/v1/devices/{urllib.parse.quote(device_id)}/programs")
+    got = _get(w, token, web_address.path("/v1/devices/{id}/programs", id=device_id))
     out = {}
     for p in got if isinstance(got, list) else []:
         if isinstance(p, dict) and isinstance(p.get("programId"), int):
@@ -233,7 +233,7 @@ def _put_action(w, token, device_id, body, leaf="actions"):
     EMPTY BODY, and Miele answers 5xx for a command it has forwarded, so neither is raised here:
     the miele acceptance arm accepts a 5xx and refuses a 4xx by its body, and the door's verify
     decides. 401 and 403 are the lost session."""
-    path = f"/v1/devices/{urllib.parse.quote(device_id)}/{leaf}"
+    path = web_address.path("/v1/devices/{id}/{leaf}", id=device_id, leaf=leaf)
     try:
         a = w.send("write", "PUT", BASE + path, json=body, bearer=token,
                    headers={"Accept": "application/json"})

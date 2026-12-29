@@ -195,7 +195,7 @@ class TccWire(wire_http.HttpWire):
         body = urllib.parse.urlencode({"timeOffset": "240", "UserName": self.user,
                                        "Password": self.password,
                                        "RememberMe": "false"}).encode()
-        a = self.send("sign-in", "POST", f"{BASE}/portal", data=body,
+        a = self.send("sign-in", "POST", BASE + "/portal", data=body,
                       headers={"Content-Type": "application/x-www-form-urlencoded"})
         if "TooManyAttempts" in a.path:
             raise wire.LockedOut(

@@ -42,6 +42,7 @@ and "this driver did not ask".
 
 import re
 
+import web_address
 import wire
 
 PORT = 8001
@@ -52,7 +53,7 @@ class WireError(Exception):
 
 
 def _call(w, address, path="/api/v2/"):
-    url = f"http://{address}:{PORT}{path}"
+    url = web_address.url("http", address, path, port=PORT)
     try:
         a = w.send("read", "GET", url)
     except wire.Unanswered as e:
@@ -156,7 +157,7 @@ def play(w, address, video):
     ownership.assert_may_write(f"samsung: play {video} at {address}")
     if not isinstance(video, str) or not VIDEO_ID.match(video):
         raise CannotExpress(f"{video!r} is not a YouTube video id (11 of A-Z a-z 0-9 _ -)")
-    url = f"http://{address}:{DIAL_PORT}/ws/apps/YouTube"
+    url = web_address.url("http", address, "/ws/apps/YouTube", port=DIAL_PORT)
     try:
         a = w.send("write", "POST", url, data=f"v={video}".encode(),
                    headers={"Origin": YOUTUBE_ORIGIN,

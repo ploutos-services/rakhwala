@@ -74,6 +74,7 @@ import tesla
 import thinq
 import tuya
 import wattbox
+import web_address
 import wire
 
 import fault_log
@@ -85,7 +86,7 @@ logger = fault_log.logger
 
 
 def _fill(template, values):
-    """Render a driver's templated path/query/body against this call's values.
+    """Render a driver's templated query or body against this call's values. A path is web_address.path's.
 
     Substitution is whole-value, not string interpolation: {"primary": "{primary}"}
     with primary=0.2 yields the number 0.2, not the string "0.2". A gateway that
@@ -99,9 +100,6 @@ def _fill(template, values):
         key = template[1:-1]
         if key in values:
             return values[key]
-    if isinstance(template, str):
-        for k, v in values.items():
-            template = template.replace("{" + k + "}", str(v))
     return template
 
 
@@ -115,6 +113,13 @@ def _fill(template, values):
 
 def _wire_module(kind):
     return importlib.import_module(WIRES[kind][1])
+
+
+def _driver_module(name):
+    """A driver's module, by the table alone: a name the table does not hold imports nothing."""
+    if name not in DRIVER_MODULES:
+        raise register.Refused("no-such-driver", f"no driver of this program is named {name!r}")
+    return importlib.import_module(DRIVER_MODULES[name])
 
 
 def wire_for(kind):
@@ -160,7 +165,7 @@ def lists_rows(driver):
 def member_reading(driver_name, members_value, key):
     """A member's reading served from its gateway's members answer, where the driver's module
     serves one (the Enphase CTs); None where it does not."""
-    mod = importlib.import_module(DRIVER_MODULES.get(driver_name, driver_name))
+    mod = _driver_module(driver_name)
     fn = getattr(mod, "reading_of", None)
     return (fn(members_value, key), True) if fn is not None else (None, False)
 
@@ -168,7 +173,7 @@ def member_reading(driver_name, members_value, key):
 def gateway_of_members(driver_name, members_value):
     """What the gateway's own row reads from its members answer, where its driver's module counts
     it (the Hue bridge's lamps); None where it does not."""
-    mod = importlib.import_module(DRIVER_MODULES.get(driver_name, driver_name))
+    mod = _driver_module(driver_name)
     fn = getattr(mod, "lamps_of", None)
     return fn(members_value) if fn is not None else None
 
@@ -176,7 +181,7 @@ def gateway_of_members(driver_name, members_value):
 def gateway_reread(driver_name):
     """The seconds after a gateway read's last attempt before the cycle sends it again (Enphase's
     `tz`), or None where the cycle sends it every time."""
-    mod = importlib.import_module(DRIVER_MODULES.get(driver_name, driver_name))
+    mod = _driver_module(driver_name)
     return getattr(mod, "TZ_REREAD_SECONDS", None)
 
 
@@ -215,6 +220,10 @@ def _refuse(e):
 
 def _http(verb, address, values, spec=None, driver=None):
     """The generic HTTP kind: the driver row's templated call rendered and sent on the wire."""
+    try:
+        url = web_address.url(driver["transport"], address, web_address.path(spec["path"], **values))
+    except web_address.BadAddress as e:
+        raise register.Refused("unreachable", str(e)) from e
     w = _held_or_new("http", values)
     if driver["driver"] == "hue":
         w.secrets.add(values.get("key"), "{key}")
@@ -261,9 +270,7 @@ def _http(verb, address, values, spec=None, driver=None):
             raise register.Refused(
                 "unreachable", f"the powerview gateway at {address} did not answer the tilt's "
                                f"read: {getattr(e, 'cost', None) or e}") from e
-    path = _fill(spec["path"], values)
     query = _fill(spec.get("query") or {}, values)
-    url = f"{driver['transport']}://{address}{path}"
     # The display form a refusal may carry: scheme, address, and the TEMPLATE path with its
     # placeholders unfilled — {key} stays the literal string "{key}".
     safe = f"{driver['transport']}://{address}{spec['path']}"

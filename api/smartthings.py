@@ -38,6 +38,7 @@ differently on purpose.
 import json
 import os
 
+import web_address
 import wire
 
 BASE = "https://api.smartthings.com/v1"
@@ -190,7 +191,7 @@ def read(w, device_id, token):
     so a stale attribute is indistinguishable from a current one WITHOUT them. The TV's volume
     read 0 with a timestamp from the previous year.
     """
-    d = _call(w, f"/devices/{device_id}/status", token)
+    d = _call(w, web_address.path("/devices/{id}/status", id=device_id), token)
     main = (d.get("components") or {}).get("main") or {}
 
     def val(cap, attr):

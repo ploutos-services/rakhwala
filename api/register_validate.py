@@ -149,6 +149,15 @@ def param_refusals(device_types):
     return out
 
 
+def _texts(value):
+    """Every text inside a template."""
+    if isinstance(value, dict):
+        value = list(value.values())
+    if isinstance(value, list):
+        return [t for v in value for t in _texts(v)]
+    return [value] if isinstance(value, str) else []
+
+
 def template_refusals(drivers, device_types):
     """A `wire: http` template naming a placeholder outside its driver's inputs."""
     import act
@@ -164,6 +173,11 @@ def template_refusals(drivers, device_types):
         for c in d.get("calls") or []:
             outside = sorted(_placeholders([c.get("path"), c.get("query"), c.get("body")])
                              - inputs)
+            for text in _texts([c.get("query"), c.get("body")]):
+                if _placeholders(text) and not re.fullmatch(r"\{\w+\}", text):
+                    out.append((f"driver:{d.get('driver')}",
+                                (f"call {c.get('verb')!r} has {text!r}: a query or a body takes a whole value, never "
+                                 f"one inside a text")))
             if outside:
                 out.append((f"driver:{d.get('driver')}",
                             (f"call {c.get('verb')!r} names {', '.join('{' + o + '}' for o in outside)}"

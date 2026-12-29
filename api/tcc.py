@@ -20,6 +20,7 @@ callers.
 
 
 import ownership
+import web_address
 import wire
 
 
@@ -63,7 +64,7 @@ class TCC:
         """One thermostat's data — one `raw`, by its device id."""
         self._counter += 1
         d = self.w.exchange("read", "GET",
-                            f"{self.BASE}/portal/Device/CheckDataSession/{did}?_={self._counter}")
+                            self.BASE + web_address.path("/portal/Device/CheckDataSession/{id}?_={n}", id=did, n=self._counter))
         if not d or "latestData" not in d:
             raise wire.Unanswered(f"tcc:read:{did}  the portal answered without device data")
         return d
@@ -81,7 +82,7 @@ class TCC:
         # THE WRITE IS SENT ONCE, WHATEVER IT MET — the client's own rule, so every caller
         # of the client gets it, `presence`'s included.
         r = self.w.exchange("write", "POST",
-                            f"{self.BASE}/portal/Device/SubmitControlScreenChanges",
+                            self.BASE + "/portal/Device/SubmitControlScreenChanges",
                             json_body=body)
         if not r or r.get("success") != 1:
             raise WireError(f"tcc:write:{did}  the portal refused the settings: {r}")

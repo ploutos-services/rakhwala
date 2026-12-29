@@ -31,6 +31,7 @@ as one field, so the driver reads the client back and refuses when it does not h
 
 import time
 
+import web_address
 import wire
 
 BASE = "https://api-user.e2ro.com"
@@ -80,7 +81,7 @@ def _call(w, cls, method, path, token, json=None, data=None, form=None):
 
 
 def _unit(w, cls, address, token):
-    unit = _call(w, cls, "GET", address, token)
+    unit = _call(w, cls, "GET", web_address.given_path(address), token)
     if not isinstance(unit, dict) or not unit.get("url"):
         raise WireError(f"the eero cloud answered {address} with no unit")
     return unit
@@ -114,7 +115,7 @@ def restart(w, address, token):
     # unit that is a bridge behind another router is not one.
     if _unit(w, "write", address, token).get("gateway"):
         raise WireError(f"{address} is its network's gateway: a restart would take the house offline")
-    _call(w, "write", "POST", address + "/reboot", token, data=b'""')
+    _call(w, "write", "POST", web_address.given_path(address) + "/reboot", token, data=b'""')
     return {"sent": "reboot"}
 
 
@@ -138,12 +139,12 @@ def set_paused(w, address, token, client, paused):
     mac = _client_mac(client)
     ownership.assert_may_write(f"eero: paused={paused} for {mac} via {address}")
     network = _network(_unit(w, "write", address, token), address)
-    _call(w, "write", "PUT", f"/2.3/networks/{network}/devices/{mac}", token,
+    _call(w, "write", "PUT", web_address.path("/2.3/networks/{network}/devices/{mac}", network=network, mac=mac), token,
           json={"paused": bool(paused)})
     got = None
     for wait in READBACK_SECONDS:
         time.sleep(wait)
-        clients = _call(w, "write", "GET", f"/2.2/networks/{network}/devices", token) or []
+        clients = _call(w, "write", "GET", web_address.path("/2.2/networks/{network}/devices", network=network), token) or []
         row = next((c for c in clients if (c.get("mac") or "").lower() == mac), None)
         if row is None:
             raise WireError(f"network {network} lists no client {mac}")
@@ -156,7 +157,7 @@ def set_paused(w, address, token, client, paused):
 def _led_path(u, address):
     """The unit's published `led_action` link, else its own path's `/led`."""
     link = ((u.get("resources") or {}).get("led_action") or "")
-    return link if link.startswith("/2.") else address + "/led"
+    return web_address.given_path(link if link.startswith("/2.") else address + "/led")
 
 
 def set_led(w, address, token, on):
@@ -178,7 +179,7 @@ def set_guest_network(w, address, token, on):
     import ownership
     ownership.assert_may_write(f"eero: guest network enabled={bool(on)} via {address}")
     network = _network(_unit(w, "write", address, token), address)
-    path = f"/2.2/networks/{network}/guestnetwork"
+    path = web_address.path("/2.2/networks/{network}/guestnetwork", network=network)
     before = (_call(w, "write", "GET", path, token) or {}).get("enabled")
     if before is bool(on):
         return {"sent": None, "network": network, "guest_network": before}

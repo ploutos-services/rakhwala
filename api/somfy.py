@@ -28,6 +28,7 @@ the house LAN to a device whose token we hold, and this line is here so the next
 knows it was a decision rather than an oversight.
 """
 
+import web_address
 import wire
 
 BASE = "/enduser-mobile-web/1/enduserAPI"
@@ -46,7 +47,7 @@ class CannotExpress(Exception):
 def _call(w, cls, address, token, path, body=None):
     """One request on the gateway's wire (`wire_https_tahoma.py`, which leaves TLS unverified —
     see the module docstring). The token is the reach's credential, substituted by the wire."""
-    url = f"https://{address}:8443{BASE}{path}"
+    url = web_address.url("https", address, BASE + path, port=8443)
     w.secrets.add(token, "{token}")
     try:
         a = w.send(cls, "POST" if body is not None else "GET", url, json=body, bearer=token)

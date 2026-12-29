@@ -14,6 +14,8 @@ non-driver clients (api/clients.json).
 """
 import time
 
+import web_address
+
 # The mailbox poll inside one mint, and its pace.
 MAILBOX_POLL_SECONDS = 10
 
@@ -64,13 +66,12 @@ def _gmail_get(url, token):
 
 def mailbox_messages(after_epoch=0, limit=10):
     """[(epoch, subject, from, text)] — the messages the matcher would consider, newest first."""
-    import urllib.parse
     token = _gmail_token()
     base = "https://gmail.googleapis.com/gmail/v1/users/me/messages"
     out = []
-    lst = _gmail_get(f"{base}?q={urllib.parse.quote(OTP_QUERY)}&maxResults={limit}", token)
+    lst = _gmail_get(base + web_address.path("?q={q}&maxResults={n}", q=OTP_QUERY, n=limit), token)
     for m in lst.get("messages", []):
-        full = _gmail_get(f"{base}/{m['id']}?format=full", token)
+        full = _gmail_get(base + web_address.path("/{id}?format=full", id=m["id"]), token)
         at = int(full.get("internalDate", 0)) / 1000
         if at < after_epoch:
             continue

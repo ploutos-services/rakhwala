@@ -26,6 +26,7 @@ Input selection is not built.
 
 import xml.etree.ElementTree as ET
 
+import web_address
 import wire
 
 PORT = 11000
@@ -53,7 +54,7 @@ class Declined(Exception):
 
 def _call(w, address, path, cls="read"):
     """One request on the player's wire (`wire_http_bluos.py`), its XML parsed here."""
-    url = f"http://{address}:{PORT}{path}"
+    url = web_address.url("http", address, path, port=PORT)
     try:
         a = w.send(cls, "GET", url)
     except wire.Unanswered as e:
@@ -139,7 +140,7 @@ def set_volume(w, address, level):
         raise CannotExpress(f"volume is 0..1 in this register's language; got {level!r}")
     level_on_wire = round(level * VOLUME_MAX)
     # ONE EXCHANGE: the door's verify is the read-back.
-    _call(w, address, f"/Volume?level={level_on_wire}", cls="write")
+    _call(w, address, web_address.path("/Volume?level={level}", level=level_on_wire), cls="write")
     return {"volume": level}
 
 
@@ -202,7 +203,7 @@ def set_mute(w, address, muted):
     ownership.assert_may_write(f"bluos: set_mute muted={muted} at {address}")
     if not isinstance(muted, bool):
         raise CannotExpress(f"muted is true or false; got {muted!r}")
-    root = _command(w, address, f"/Volume?mute={1 if muted else 0}")
+    root = _command(w, address, "/Volume?mute=1" if muted else "/Volume?mute=0")
     return {"muted": root.get("mute") == "1" if root.get("mute") is not None else muted}
 
 
@@ -214,7 +215,7 @@ def preset(w, address, preset_id):
     if isinstance(preset_id, bool) or not isinstance(preset_id, int) or preset_id < 1:
         raise CannotExpress(f"a preset id is a whole number from 1; got {preset_id!r}")
     try:
-        _command(w, address, f"/Preset?id={preset_id}")
+        _command(w, address, web_address.path("/Preset?id={id}", id=preset_id))
     except WireError as e:
         if e.status == 404:
             raise Declined(f"the player has no preset {preset_id} (404 Preset Not Found)") from e

@@ -32,6 +32,7 @@ import pathlib
 import re
 import time
 
+import web_address
 import wire
 
 import fault_log
@@ -64,16 +65,17 @@ class LoginRefused(Exception):
     """Entrez refused the login, or its token page answered no token for this gateway."""
 
 
-def base(address):
+def base(address, path=""):
     """HTTPS unless the route's address names a scheme of its own."""
     if not address:
         raise NotConfigured("the Enphase gateway's route carries no address")
-    return address if address.startswith("http") else "https://" + address
+    scheme, named, rest = address.partition("://")
+    return web_address.url(scheme, rest, path) if named else web_address.url("https", address, path)
 
 
 def info_serial(w, address, cls="read"):
     """The serial the box at `address` answers with on /info.xml — no auth."""
-    a = w.send(cls, "GET", base(address) + "/info.xml")
+    a = w.send(cls, "GET", base(address, "/info.xml"))
     if a.status >= 400:
         raise wire.Unanswered(f"the Enphase gateway at {address} answered {a.status} on "
                               f"/info.xml")
@@ -207,10 +209,10 @@ def _audience(tok):
 def members(w, address):
     """Every live CT the gateway reports: key, eid, channel, measurement type and its reading —
     the members read's two requests, on the reach's one client."""
-    cfg = {m["eid"]: m for m in w.get("members", base(address) + "/ivp/meters").json(
+    cfg = {m["eid"]: m for m in w.get("members", base(address, "/ivp/meters")).json(
         "/ivp/meters")}
     out = []
-    for m in w.get("members", base(address) + "/ivp/meters/readings").json("/ivp/meters/readings"):
+    for m in w.get("members", base(address, "/ivp/meters/readings")).json("/ivp/meters/readings"):
         c = cfg.get(m.get("eid"))
         if not c:
             continue
@@ -239,7 +241,7 @@ def reading_of(members_value, key):
 def gateway(w, address):
     """The gateway row's own read: `tz` from /home.json, one request at the `gateway` class's
     thirty seconds."""
-    return {"tz": offset(w.get("gateway", base(address) + "/home.json").json("/home.json"))}
+    return {"tz": offset(w.get("gateway", base(address, "/home.json")).json("/home.json"))}
 
 
 def offset(home, now_utc=None):

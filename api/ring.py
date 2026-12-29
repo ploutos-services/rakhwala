@@ -26,6 +26,7 @@ and this driver does not command it.
 import json
 import os
 
+import web_address
 import wire
 
 BASE = "https://api.ring.com/clients_api"
@@ -125,7 +126,7 @@ def devices(w, token):
     reach's held bearer."""
     w.secrets.add(token, "{access_token}")
     try:
-        r = w.send("read", "GET", f"{BASE}/ring_devices", bearer=token,
+        r = w.send("read", "GET", BASE + "/ring_devices", bearer=token,
                    headers={"User-Agent": w.kind.USER_AGENT})
     except wire.Unanswered as e:
         raise WireError(f"the device list did not answer: {e}") from e
@@ -247,7 +248,7 @@ def set_volume(w, token, device_id, volume):
         raise OutOfRange(f"a chime's volume is a whole number {lo}..{hi}; got {volume!r}")
     found = _the_device(w, token, device_id, "chimes")
     _answer(w, token, "the chime volume", lambda: w.send(
-        "write", "PUT", f"{BASE}/chimes/{found['id']}", bearer=token,
+        "write", "PUT", BASE + web_address.path("/chimes/{id}", id=found["id"]), bearer=token,
         query={"chime[description]": found["name"], "chime[settings][volume]": str(volume)},
         data=b"null", headers={"User-Agent": w.kind.USER_AGENT,
                                "Content-Type": "application/json"}))
@@ -263,7 +264,7 @@ def test_sound(w, token, device_id, kind):
         raise OutOfRange(f"a test sound is one of {', '.join(TEST_SOUND_KINDS)}; got {kind!r}")
     found = _the_device(w, token, device_id, "chimes")
     _answer(w, token, "the test sound", lambda: w.send(
-        "write", "POST", f"{BASE}/chimes/{found['id']}/play_sound", bearer=token,
+        "write", "POST", BASE + web_address.path("/chimes/{id}/play_sound", id=found["id"]), bearer=token,
         query={"kind": kind}, headers={"User-Agent": w.kind.USER_AGENT}))
     return {"kind": kind}
 
@@ -282,7 +283,7 @@ def set_motion_detection(w, token, device_id, enabled):
     if (found["raw"].get("settings") or {}).get("motion_detection_enabled") is None:
         raise DeviceCannot(f"{found['name']} carries no motion_detection_enabled setting")
     _answer(w, token, "the motion detection setting", lambda: w.send(
-        "write", "PATCH", f"{DEVICES_API}/devices/{found['id']}/settings", bearer=token,
+        "write", "PATCH", DEVICES_API + web_address.path("/devices/{id}/settings", id=found["id"]), bearer=token,
         json={"motion_settings": {"motion_detection_enabled": enabled}},
         headers={"User-Agent": w.kind.USER_AGENT}))
     return {"motion_detection": enabled}

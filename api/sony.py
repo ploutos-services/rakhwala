@@ -45,6 +45,7 @@ be one recording.
 
 import html
 
+import web_address
 import wire
 
 PORT = 80
@@ -92,7 +93,7 @@ def _rpc(w, cls, address, method, params=None, psk=None, service="system", versi
     headers = {METHOD_HEADER: method}
     if psk is not None:
         headers[PSK_HEADER] = psk
-    url = f"http://{address}:{PORT}/sony/{service}"
+    url = web_address.url("http", address, "/sony/{service}", port=PORT, service=service)
     body = {"method": method, "id": 1, "params": params or [], "version": version}
     try:
         a = w.send(cls, "POST", url, headers=headers, json=body)
@@ -205,12 +206,12 @@ def wake_code(w, address):
 
 def _press(w, address, psk, name, code):
     """One remote code over IRCC. The answer carries no state."""
-    url = f"http://{address}:{PORT}/sony/IRCC"
+    url = web_address.url("http", address, "/sony/IRCC", port=PORT)
     headers = {PSK_HEADER: psk, METHOD_HEADER: "X_SendIRCC", "SOAPACTION": _IRCC_ACTION,
                "Content-Type": "text/xml; charset=UTF-8"}
     try:
         a = w.send("write", "POST", url, headers=headers,
-                   data=_IRCC_BODY.format(code=code).encode())
+                   data=_IRCC_BODY.format(code=html.escape(str(code))).encode())
     except wire.Unanswered as e:
         raise _unanswered(address, e) from e
     if a.status != 200:

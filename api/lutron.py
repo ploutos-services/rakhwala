@@ -35,6 +35,7 @@ long-lived reader rather than sharing this one.
 import re
 import xml.etree.ElementTree as ET
 
+import web_address
 import wire
 
 PROMPT = b"GNET> "
@@ -214,7 +215,7 @@ def members(w, address):
     Returns {"outputs": [...]}: each output's id, name, type and area. Keypads are inputs and are
     not returned. The reading the loop holds is the one copy; no module caches it beside the loop.
     """
-    url = f"http://{address}/DbXmlInfo.xml"
+    url = web_address.url("http", address, "/DbXmlInfo.xml")
     a = w.send("members", "GET", url)
     if a.status != 200:
         raise wire.Unanswered(f"{url} answered {a.status}")

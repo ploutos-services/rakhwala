@@ -26,6 +26,7 @@ is false (2301), which a person sets at the machine; the type's `requires` refus
 import base64
 import uuid
 
+import web_address
 import wire
 
 import homes
@@ -133,7 +134,7 @@ def state_of(state):
 
 
 def read(w, address, token):
-    return state_of(_call(w, "read", "GET", f"/devices/{_device_id(address)}/state", token))
+    return state_of(_call(w, "read", "GET", web_address.path("/devices/{id}/state", id=_device_id(address)), token))
 
 
 def _operation(profile):
@@ -157,7 +158,7 @@ def operate(w, address, token, verb):
         raise CannotExpress(f"the ThinQ driver has no operation for {verb!r}")
     ownership.assert_may_write(f"thinq: {verb} at {address}")
     device_id = _device_id(address)
-    profile = _call(w, "write", "GET", f"/devices/{device_id}/profile", token)
+    profile = _call(w, "write", "GET", web_address.path("/devices/{id}/profile", id=device_id), token)
     location, key, offered = _operation(profile)
     if value not in offered:
         raise CannotExpress(f"the machine's profile offers {key} " + ", ".join(offered)
@@ -165,6 +166,6 @@ def operate(w, address, token, verb):
     body = {"operation": {key: value}}
     if location:
         body = {"location": {"locationName": location}, **body}
-    _call(w, "write", "POST", f"/devices/{device_id}/control", token, json=body,
+    _call(w, "write", "POST", web_address.path("/devices/{id}/control", id=device_id), token, json=body,
           headers={"x-conditional-control": "true"})
     return {"sent": body}

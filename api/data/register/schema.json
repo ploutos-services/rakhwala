@@ -339,7 +339,8 @@
             "string",
             "null"
           ],
-          "$comment": "What the driver calls — usually the via device's ip, or a cloud base URL."
+          "pattern": "^(|(https?://)?[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*(:[0-9]{1,5})?|(/[A-Za-z0-9._~:-]+)+)(?!\\n)$",
+          "$comment": "What the driver calls: a host, with a port of its own where it has one, or the path a cloud gave the device. web_address.py refuses the rest."
         },
         "gateway_id": {
           "type": [

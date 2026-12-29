@@ -5,6 +5,8 @@ This module is the parsing that lived in `register.py` and `act.py` — the memb
 state and the write's acceptance — and imports no network client: it is handed the wire.
 """
 
+import web_address
+
 
 class Unreachable(Exception):
     """The gateway did not answer with its shades."""
@@ -61,7 +63,7 @@ def admit_tilt(payload):
 def check_tilt(w, address, shade_id):
     """The tilt's first exchange: one read of the shade, at the read class, and admit_tilt on it.
     Read rather than taken from the register, because the closed-ness it grades moves."""
-    payload = w.send("read", "GET", f"http://{address}/home/shades/{shade_id}").json(
+    payload = w.send("read", "GET", web_address.url("http", address, "/home/shades/{id}", id=shade_id)).json(
         f"the PowerView gateway at {address}")
     if not isinstance(payload, dict):
         raise Unreachable(f"the PowerView gateway at {address} did not answer with shade "
@@ -74,9 +76,9 @@ def members(w, address):
     """THE GATEWAY'S MEMBERS READ — its shades and rooms, two requests on the wire. It owns every
     fact about a shade, including the ones about shades it can no longer reach — a no-contact
     shade still returns its identity."""
-    shades = w.send("members", "GET", f"http://{address}/home/shades").json(
+    shades = w.send("members", "GET", web_address.url("http", address, "/home/shades")).json(
         f"the PowerView gateway at {address}")
-    rooms = w.send("members", "GET", f"http://{address}/home/rooms").json(
+    rooms = w.send("members", "GET", web_address.url("http", address, "/home/rooms")).json(
         f"the PowerView gateway at {address}")
     if not isinstance(shades, list) or not isinstance(rooms, list):
         raise Unreachable(f"the PowerView gateway at {address} did not answer with its shades "

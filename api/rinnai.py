@@ -37,6 +37,7 @@ import json
 import os
 import time
 
+import web_address
 import wire
 
 import homes
@@ -45,7 +46,7 @@ COGNITO = "https://cognito-idp.us-east-1.amazonaws.com/"
 POOL_ID = homes.app("rinnai", "pool_id")
 CLIENT_ID = homes.app("rinnai", "client_id")
 GRAPHQL = "https://s34ox7kri5dsvdr43bfgp6qh6i.appsync-api.us-east-1.amazonaws.com/graphql"
-SHADOW = "https://698suy4zs3.execute-api.us-east-1.amazonaws.com/Prod/thing/{thing}/shadow"
+SHADOW = "https://698suy4zs3.execute-api.us-east-1.amazonaws.com/Prod/thing"
 # The app's own key, which every Control-R app carries: the vendor's, so a home's settings supply it.
 APPSYNC_KEY = homes.app("rinnai", "api_key")
 GRAPHQL_HEADERS = {"x-amz-user-agent": "aws-amplify/3.4.3 react-native", "x-api-key": APPSYNC_KEY}
@@ -274,7 +275,7 @@ def _patch(w, address, settings, action):
     ownership.assert_may_write(f"rinnai: {action} at {address}")
     thing = device(w, address, "write")["thing_name"]
     try:
-        a = w.send("write", "PATCH", SHADOW.format(thing=thing), data=json.dumps(settings).encode(),
+        a = w.send("write", "PATCH", SHADOW + web_address.path("/{thing}/shadow", thing=thing), data=json.dumps(settings).encode(),
                    headers=SHADOW_HEADERS)
     except wire.Unanswered as e:
         raise WireError(f"Rinnai's shadow did not answer {action} ({e})") from e

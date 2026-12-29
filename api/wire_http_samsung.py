@@ -20,6 +20,7 @@ import struct
 import sys
 import urllib.parse
 
+import web_address
 import wire
 import wire_http
 
@@ -43,10 +44,11 @@ class SamsungWire(wire_http.HttpWire):
     def remote_key(self, cls, address, token, key):
         """One remote key over the set's websocket: connect with the paired name and token, read the
         set's first event, send the key. Returns the event name; raises Unanswered on no answer."""
+        web_address.host(address)      # it goes into the Host line below
         timeout = TIMEOUTS[cls]
         name = base64.b64encode(CLIENT_NAME.encode()).decode()
         query = urllib.parse.urlencode({"name": name, "token": token})
-        path = f"/api/v2/channels/samsung.remote.control?{query}"
+        path = "/api/v2/channels/samsung.remote.control?" + query
         self.sent.append((cls, "WS", self.safe(f"wss://{address}:{WS_PORT}{path}")))
         ctx = ssl.create_default_context()
         ctx.check_hostname = False
