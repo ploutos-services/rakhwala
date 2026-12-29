@@ -399,8 +399,7 @@ def warming_objects():
     """Every hold with nothing held, whatever its last attempt did, as `{hold, attempt,
     last_error}` — the objects health and a composition door's 503 carry."""
     import front
-    import main
-    holds = list(main.STORE_HOLDS())
+    holds = list(STORE_HOLDS())
     if register.FRONT_SOURCE["on"]:
         holds += list(front.holds())
     out = [h.warming_object() for h in holds if h.rows is None]
@@ -458,3 +457,13 @@ _held_doors = store_cache.Held(
     log=_log, ttl=DOOR_TTL, budget=DOOR_BUDGET, floor=DOOR_FLOOR,
     ceiling=DOOR_CEILING_REQUESTS_A_DAY, request_timeout=PROBE_TIMEOUT_SECONDS,
     requests_per_attempt=1, slow_read=SLOW_DOOR_SECONDS, slow_table=SLOW_DOOR_SECONDS)
+
+
+def STORE_HOLDS():
+    """The four holds: register-store, estate-store, estate-store-leases and
+    actuator-doors."""
+    import estate_store
+    import register_store
+    import standing
+    return (register_store._held, estate_store._held, estate_store._leases_held,
+            standing._held_doors)

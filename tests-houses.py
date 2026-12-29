@@ -8,6 +8,7 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(ROOT), str(ROOT / "api")]
+import doors_register
 import main
 
 import homes
@@ -29,7 +30,7 @@ check("a home that says neither is called by its code, with no position", homes.
       [{"code": "A", "spoken": "A", "position": None}])
 check("the order is the file's", [h["code"] for h in homes.houses([{"name": "B"}, {"name": "A"}])], ["B", "A"])
 check("the settings' own homes are what is served", [h["code"] for h in homes.houses()], list(homes.NAMES))
-check("the route answers with them", asyncio.run(main.register_houses()), {"houses": homes.houses()})
+check("the route answers with them", asyncio.run(doors_register.register_houses()), {"houses": homes.houses()})
 check("the route is a GET at /v1/register/houses",
       [sorted(r.methods) for r in main.app.routes if getattr(r, "path", "") == "/v1/register/houses"], [["GET"]])
 

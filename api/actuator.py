@@ -219,8 +219,8 @@ def info():
 
 def _put_holds(out: Body) -> list[store_cache.Held]:
     """What is held in memory, as `holds`; the holds themselves are returned for the verdict."""
-    import main
-    holds = list(main.STORE_HOLDS())
+    import standing
+    holds = list(standing.STORE_HOLDS())
     if register.FRONT_SOURCE["on"]:
         import front
         holds += list(front.holds())

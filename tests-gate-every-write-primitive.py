@@ -137,7 +137,7 @@ NOT_A_DEVICE_WRITE = {
     "smarthq.py:_token_from": "reads the token response",
     "smarthq.py:_erd_write": "the ERD write transport; it is reached only from set_cook, "
                              "oven_off and set_light, which are gated",
-    "main.py:do_act": "the FastAPI route decorator @app.post, not an outbound call at all — "
+    "doors_state.py:do_act": "the FastAPI route decorator @app.post, not an outbound call at all — "
                       "the handler behind it reaches devices only through act's gated dispatcher",
     "wire_tcp_nut.py:list_var": "the NUT protocol: 'LIST VAR' and 'LOGOUT' are reads written to "
                                 "a socket; the driver's commands go through `command`",

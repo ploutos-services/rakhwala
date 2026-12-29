@@ -198,7 +198,7 @@
  },
  {
   "test": "tests-houses.py",
-  "file": "api/main.py",
+  "file": "api/doors_register.py",
   "from": "    return {\"houses\": homes.houses()}\n",
   "to": "    return None\n",
   "red": "the route answers with them"

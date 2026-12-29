@@ -23,6 +23,7 @@ os.environ["RAKHWALA_REACH_DIRECTORY"] = "{}"
 
 import act
 import actuator
+import doors_state
 import fastapi
 import httpx
 import main
@@ -145,7 +146,7 @@ async def doors():
     check("fresh=false is `bad-parameter` before the identity is asked", "bad-parameter" in text and got == [], text)
     os.environ["RAKHWALA_OWNS_REACHES"] = "[]"
     ownership.reset()
-    main._forward_fresh = lambda key: ask_front(key)
+    doors_state._forward_fresh = lambda key: ask_front(key)
     code, got, text = await ask("GET", "/v1/act/by-key/k", "")
     check("an instance that owns nothing forwards for every caller", code == 200 and got == ["front"], (code, got, text))
     for method, path in (("GET", "/v1/act/lamp"), ("POST", "/v1/act")):
