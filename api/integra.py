@@ -19,10 +19,15 @@ while no sound arrives). SILENCE is a value it does not know, or a receiver stil
 waking.
 """
 import re
+import typing
 
 import ownership
 import refusals
 import seam
+
+if typing.TYPE_CHECKING:
+    import wire_tcp_eiscp
+
 
 PORT = 60128
 
@@ -54,26 +59,26 @@ class CannotExpress(Exception):
     """A value this receiver will not take: refused, never clamped."""
 
 
-def _hex(what, value):
+def _hex(what: str, value: str) -> int:
     try:
         return int(value, 16)
     except (TypeError, ValueError):
         raise WireError(f"the receiver's {what} reads {value!r}, not a number") from None
 
 
-def _limits(info):
+def _limits(info: str | None) -> tuple[str | None, int | None]:
     """(model, highest volume) as the receiver states them, None for what it does not state."""
     model, top = _MODEL.search(info or ""), _VOLMAX.search(info or "")
     return model and model.group(1), top and int(top.group(1))
 
 
-def _sound(info):
+def _sound(info: str | None) -> tuple[str | None, str | None]:
     """(what comes in, what goes out) in the receiver's own words, None for a side it leaves empty."""
     parts = [p.strip() for p in (info or "").split(",")] + [""] * 6
     return " ".join(filter(None, parts[1:4])) or None, " ".join(filter(None, parts[4:6])) or None
 
 
-def read(w, address):
+def read(w: 'wire_tcp_eiscp.EiscpWire', address: str) -> dict[str, typing.Any]:
     got = {k: None if v == "N/A" else v for k, v in w.ask("read", address, READS).items()}
     if got["PWRQSTN"] not in ("00", "01"):
         raise WireError(f"the receiver at {address} does not say whether it is on "
@@ -94,7 +99,7 @@ def read(w, address):
             "model": model}
 
 
-def _tell(w, address, line):
+def _tell(w: 'wire_tcp_eiscp.EiscpWire', address: str, line: str) -> str:
     """One command and the receiver's answer to it."""
     answer = w.ask("write", address, (line,))[line]
     if answer is None:
@@ -105,7 +110,7 @@ def _tell(w, address, line):
     return answer
 
 
-def _held(w, address, line, want):
+def _held(w: 'wire_tcp_eiscp.EiscpWire', address: str, line: str, want: str) -> str:
     """A setting the type reads nowhere: the receiver's own answer is the read-back."""
     answer = _tell(w, address, line)
     if answer.upper() != want.upper():
@@ -113,32 +118,32 @@ def _held(w, address, line, want):
     return answer
 
 
-def _choice(what, value, choices):
+def _choice(what: str, value: str | None, choices: dict[str, str]) -> str:
     if value not in choices:
         raise CannotExpress(f"{what} {value!r} is not one of " + ", ".join(choices))
     return choices[value]
 
 
-def _whole(what, value, low, high):
+def _whole(what: str, value: object, low: int, high: int) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
         raise CannotExpress(f"{what} is a whole number from {low} to {high}, not {value!r}")
     return value
 
 
-def _flag(what, value):
+def _flag(what: str, value: bool | str | None) -> bool:
     if not isinstance(value, bool):
         raise CannotExpress(f"{what} is true or false, not {value!r}")
     return value
 
 
-def set_on(w, address, on):
+def set_on(w: 'wire_tcp_eiscp.EiscpWire', address: str, on: bool) -> dict[str, bool]:
     ownership.assert_may_write("integra.set_on")
     line = "PWR01" if _flag("on", on) else "PWR00"
     _tell(w, address, line)
     return {"on": on}
 
 
-def set_volume(w, address, volume):
+def set_volume(w: 'wire_tcp_eiscp.EiscpWire', address: str, volume: bool | float | None) -> dict[str, typing.Any]:
     ownership.assert_may_write("integra.set_volume")
     _whole("volume", volume, 0, 0xFF)
     _model, top = _limits(w.ask("read", address, ("NRIQSTN",))["NRIQSTN"])
@@ -149,30 +154,30 @@ def set_volume(w, address, volume):
     return {"volume": volume}
 
 
-def step_volume(w, address, up):
+def step_volume(w: 'wire_tcp_eiscp.EiscpWire', address: str, up: bool) -> dict[str, int]:
     ownership.assert_may_write("integra.step_volume")
     return {"volume": _hex("volume", _tell(w, address, "MVLUP" if up else "MVLDOWN"))}
 
 
-def set_mute(w, address, muted):
+def set_mute(w: 'wire_tcp_eiscp.EiscpWire', address: str, muted: bool | str | None) -> dict[str, typing.Any]:
     ownership.assert_may_write("integra.set_mute")
     _tell(w, address, "AMT01" if _flag("muted", muted) else "AMT00")
     return {"muted": muted}
 
 
-def set_input(w, address, input):
+def set_input(w: 'wire_tcp_eiscp.EiscpWire', address: str, input: str | None) -> dict[str, typing.Any]:
     ownership.assert_may_write("integra.set_input")
     _tell(w, address, "SLI" + _choice("input", input, INPUTS))
     return {"input": input}
 
 
-def set_sound_mode(w, address, mode):
+def set_sound_mode(w: 'wire_tcp_eiscp.EiscpWire', address: str, mode: str | None) -> dict[str, typing.Any]:
     ownership.assert_may_write("integra.set_sound_mode")
     _tell(w, address, "LMD" + _choice("sound mode", mode, SOUND_MODES))
     return {"sound_mode": mode}
 
 
-def set_subwoofer(w, address, level):
+def set_subwoofer(w: 'wire_tcp_eiscp.EiscpWire', address: str, level: float | None) -> dict[str, typing.Any]:
     """The subwoofer's level in decibels, by the half."""
     ownership.assert_may_write("integra.set_subwoofer")
     if isinstance(level, bool) or not isinstance(level, (int, float)) or level * 2 != int(level * 2) \
@@ -184,14 +189,14 @@ def set_subwoofer(w, address, level):
     return {"subwoofer": level}
 
 
-def set_display_light(w, address, light):
+def set_display_light(w: 'wire_tcp_eiscp.EiscpWire', address: str, light: str | None) -> dict[str, typing.Any]:
     ownership.assert_may_write("integra.set_display_light")
     code = _choice("display light", light, LIGHTS)
     _held(w, address, "DIM" + code, code)
     return {"display_light": light}
 
 
-def set_sleep(w, address, minutes):
+def set_sleep(w: 'wire_tcp_eiscp.EiscpWire', address: str, minutes: int | None) -> dict[str, typing.Any]:
     """The receiver switches itself off after the minutes; 0 cancels it."""
     ownership.assert_may_write("integra.set_sleep")
     _whole("minutes", minutes, 0, SLEEP_MAX)
@@ -200,7 +205,7 @@ def set_sleep(w, address, minutes):
     return {"sleep_minutes": minutes}
 
 
-def key(w, address, button):
+def key(w: 'wire_tcp_eiscp.EiscpWire', address: str, button: str | None) -> dict[str, typing.Any]:
     """One key of the remote's menu. Its answer is `N/A` or nothing, so silence is not a refusal here."""
     ownership.assert_may_write("integra.key")
     line = "OSD" + _choice("key", button, KEYS)
@@ -210,7 +215,7 @@ def key(w, address, button):
     return {"key": button}
 
 
-def arm(verb, address, values, **_):
+def arm(verb: str, address: str, values: dict[str, typing.Any], **_: object) -> tuple[int, dict[str, typing.Any]]:
     """Integra and Onkyo receivers over eISCP. No credential exists: the receiver commands for the LAN."""
     w = seam._held_or_new("tcp-eiscp", values)
     with seam.named({CannotExpress: "out-of-range",

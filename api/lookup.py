@@ -1,4 +1,6 @@
 """From a name or a key to a device, and from a verb to its route and its checked parameters: each refusal is named."""
+import typing
+
 import compose
 import gateway_members
 import refusals
@@ -28,7 +30,7 @@ _PRECONDITIONS = {
 }
 
 
-def elsewhere(device):
+def elsewhere(device: dict[str, typing.Any]) -> str | None:
     """The reach of a device that another server owns, else None: every direct route it has is on
     a reach this server does not own. A device with no such route is nobody's to refuse."""
     import owner
@@ -39,7 +41,7 @@ def elsewhere(device):
     return next((r["reach"] for r in routes if r.get("preferred")), routes[0]["reach"])
 
 
-def refuse_elsewhere(device):
+def refuse_elsewhere(device: dict[str, typing.Any]) -> None:
     """`not-owner` for a device another server owns, from its route and whatever any gateway
     says. It names no server: this one knows its own reaches alone."""
     reach = elsewhere(device)
@@ -48,7 +50,7 @@ def refuse_elsewhere(device):
                                    f"nothing was read or sent here")
 
 
-def find_device(name):
+def find_device(name: str | None) -> dict[str, typing.Any]:
     """Resolve a caller's name to exactly one device, or refuse.
 
     Exact match on the curated name first, case-insensitively; then a unique substring.
@@ -80,7 +82,7 @@ def find_device(name):
                      + ", so a device of it cannot be named here"))
 
 
-def find_key(key):
+def find_key(key: str | None) -> dict[str, typing.Any]:
     """One device by the register's own key, from the held inputs that compose it.
     A key of a lost gateway is refused naming its family and reason; no other loss refuses it."""
     rows, lost = compose.devices_partial()
@@ -107,7 +109,7 @@ def find_key(key):
         f"/v1/state/<name> instead, and that door refuses a name two devices share.")
 
 
-def find_action(device, verb):
+def find_action(device: dict[str, typing.Any], verb: str) -> tuple[dict[str, typing.Any], dict[str, typing.Any]]:
     types = {t["type"]: t for t in register.device_types()}
     t = types.get(device["type"])
     if t is None:
@@ -122,7 +124,7 @@ def find_action(device, verb):
                   f"type {device['type']!r} takes " + ", ".join(a["verb"] for a in t["actions"]))
 
 
-def pick_route(device, kind=None):
+def pick_route(device: dict[str, typing.Any], kind: str | None = None) -> typing.Any:
     routes = device.get("routes") or []
     if not routes:
         raise refusals.Refused("inventory-only",
@@ -136,7 +138,7 @@ def pick_route(device, kind=None):
     return (preferred or usable)[0]
 
 
-def check_params(action, given):
+def check_params(action: dict[str, typing.Any], given: dict[str, typing.Any]) -> dict[str, typing.Any]:
     """Validate against the type's declared params. Range is enforced, not documented."""
     out = {}
     declared = {p["name"]: p for p in action.get("params", [])}
@@ -186,7 +188,7 @@ def check_params(action, given):
     return out
 
 
-def check_preconditions(device, action):
+def check_preconditions(device: dict[str, typing.Any], action: dict[str, typing.Any]) -> None:
     """Refuse before the wire on what the register can answer, and NAME what it cannot.
 
     THE FAIL-CLOSED HALF IS THE POINT. An unrecognised precondition raises rather than

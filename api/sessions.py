@@ -1,4 +1,6 @@
 """The sign-in of each kind that holds a session, and the held session handed to a call."""
+import typing
+
 import adc
 import enphase
 import lutron
@@ -30,7 +32,7 @@ SIGN_IN = {
 }
 
 
-def _session_for(kind, values):
+def _session_for(kind: typing.Any, values: dict[str, typing.Any]) -> dict[str, typing.Any]:
     provider = getattr(seam._SESSION, "provider", None)
     sign_in = SIGN_IN.get(kind)
     if provider is None or sign_in is None:

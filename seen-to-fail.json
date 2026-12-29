@@ -276,8 +276,8 @@
  {
   "test": "tests-one-list.py",
   "file": "api/register_publish.py",
-  "from": "        routes.append({c: (d.get(\"key\") if c == \"device_key\" else r.get(c))\n",
-  "to": "        routes.append({c: (d.get(\"key\") if (not (c == \"device_key\")) else r.get(c))\n",
+  "from": "        routes.append({c: (d.get(\"key\") if c == \"device_key\" else r.get(c))",
+  "to": "        routes.append({c: (d.get(\"key\") if (not (c == \"device_key\")) else r.get(c))",
   "red": "and carries the reach it was given"
  },
  {
@@ -501,8 +501,8 @@
  {
   "test": "tests-who-may.py",
   "file": "api/who_may.py",
-  "from": "async def anyone():",
-  "to": "async def anyone(x_word: str = fastapi.Header()):",
+  "from": "async def anyone() -> None:",
+  "to": "async def anyone(x_word: str = fastapi.Header()) -> None:",
   "red": "anyone at all at GET /v1/register/houses is let in",
   "rule": [
    "anyone",
@@ -578,8 +578,8 @@
  {
   "test": "tests-who-may.py",
   "file": "api/who_may.py",
-  "from": "    why = ownership.admit(\"act\", identity)\n    if why:\n",
-  "to": "    why = ownership.admit(\"act\", identity)\n    if not why:\n",
+  "from": "    wall = ownership.admit(\"act\", identity)\n    if wall:\n",
+  "to": "    wall = ownership.admit(\"act\", identity)\n    if not wall:\n",
   "red": "CN=rakhwala@production at POST /v1/act is let in",
   "rule": [
    "act",
@@ -589,8 +589,8 @@
  {
   "test": "tests-who-may.py",
   "file": "api/who_may.py",
-  "from": "    why = ownership.admit(\"act\", identity)\n    if why:\n",
-  "to": "    why = ownership.admit(\"act\", identity)\n    if False:\n",
+  "from": "    wall = ownership.admit(\"act\", identity)\n    if wall:\n",
+  "to": "    wall = ownership.admit(\"act\", identity)\n    if False:\n",
   "red": "another application is not let in at POST /v1/act",
   "rule": [
    "act",

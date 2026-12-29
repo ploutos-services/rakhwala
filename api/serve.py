@@ -9,17 +9,23 @@ listener's TLS server follows a primary that serves the rest, runs the lifespan 
 signals; either stopping stops the other, so the process never serves without its entry.
 """
 import asyncio
+import collections.abc
 import contextlib
 import logging
 import os
 import socket
+import typing
+
+if typing.TYPE_CHECKING:
+    import listeners
+
 
 
 class NotConfigured(Exception):
     """The bind need, or one of the identity listener's, is unset or unusable."""
 
 
-def bind():
+def bind() -> tuple[str, int]:
     """(host, port) from the one need, or NotConfigured naming it."""
     v = (os.environ.get("RAKHWALA_API_BIND") or "").strip()
     if not v:
@@ -34,7 +40,7 @@ def bind():
     return hp
 
 
-def config(app, host, port, protocol=None):
+def config(app: typing.Any, host: str, port: int, protocol: type | None = None) -> typing.Any:
     """The server's configuration: one loop, `http=` the H11Protocol subclass itself — never a
     string, so `auto` is never consulted — and no forwarded header rewrites `client`."""
     import listeners
@@ -43,13 +49,13 @@ def config(app, host, port, protocol=None):
                           loop="asyncio", lifespan="on", proxy_headers=False)
 
 
-def anonymous_socket(host, port, backlog=2048):
+def anonymous_socket(host: str, port: int, backlog: int = 2048) -> socket.socket:
     """The anonymous loopback listener, bound and listening."""
     family = socket.AF_INET6 if ":" in host else socket.AF_INET
     return socket.create_server((host, port), family=family, backlog=backlog)
 
 
-def listeners_of():
+def listeners_of() -> tuple[typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any]:
     """Every need resolved and the three sockets made, or NotConfigured naming the one that
     refuses."""
     import listeners
@@ -75,7 +81,7 @@ def listeners_of():
 
 
 # The entry listener's own server, and the two run together.
-def entry_config(app, ent):
+def entry_config(app: typing.Any, ent: 'listeners.Entry') -> typing.Any:
     """The entry server's configuration: the same protocol shape, no lifespan (the primary runs
     it), and TLS from the entry's own context, set after load so the server never builds one."""
     import listeners
@@ -86,21 +92,22 @@ def entry_config(app, ent):
     return cfg
 
 
-def follower(cfg):
+def follower(cfg: typing.Any) -> typing.Any:
     """A server that takes no signals: the primary takes them and stops it."""
     import uvicorn
 
     class Follower(uvicorn.Server):
         @contextlib.contextmanager
-        def capture_signals(self):
+        def capture_signals(self) -> collections.abc.Iterator[None]:
             yield
 
     return Follower(cfg)
 
 
-async def serve_both(primary, primary_socks, entry_server, entry_socks):
+async def serve_both(primary: typing.Any, primary_socks: list[socket.socket], entry_server: typing.Any,
+                     entry_socks: list[socket.socket]) -> None:
     """The primary and the entry's server in one loop; either stopping stops the other."""
-    def entry_stopped(_task):
+    def entry_stopped(_task: object) -> None:
         primary.should_exit = True
 
     task = asyncio.create_task(entry_server.serve(sockets=entry_socks))
@@ -112,7 +119,7 @@ async def serve_both(primary, primary_socks, entry_server, entry_socks):
         await task
 
 
-def run():
+def run() -> None:
     """Resolve every need, make the three listeners, log them, and serve until stopped."""
     import listeners
     import main

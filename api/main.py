@@ -12,7 +12,9 @@ No login for the reads. That is a decision, not an absence: every door names who
 """
 
 import asyncio
+import collections.abc
 import logging
+import typing
 
 import actuator
 import catalog
@@ -41,7 +43,7 @@ register_publish.READ_ONLY = True
 log = logging.getLogger("rakhwala")
 
 
-def attach_app_logging():
+def attach_app_logging() -> bool:
     """Give this application's loggers somewhere to write, and say whether it worked.
 
     Without it every log.info and log.warning in this application is discarded silently,
@@ -72,7 +74,7 @@ def attach_app_logging():
     return True
 
 
-def _effective_handlers(logger):
+def _effective_handlers(logger: typing.Any) -> list[typing.Any]:
     """The handlers a record from this logger would ACTUALLY reach, found the way logging finds them.
 
     THE FIRST VERSION OF attach_app_logging() ASKED `uvicorn.error` FOR ITS OWN HANDLERS AND GOT
@@ -105,7 +107,7 @@ def _effective_handlers(logger):
 app = door_app.app      # uvicorn is given `main:app`
 
 @app.on_event("startup")
-async def _startup():
+async def _startup() -> None:
     # The prefix goes on first: the application's loggers borrow these same handlers below.
     request_trace.prefix_logging()
     # Wired HERE, not at import: uvicorn configures its own logging before it imports the app
@@ -138,9 +140,10 @@ async def _startup():
         h.start()
     # ONE PROCESS HOLDS EVERY REACH IT OWNS: a loop, a lock, a queue and a session
     # per reach. The pool carries the store holds' tokens until a reach's depth is derived.
-    if ownership.owned():
+    owned = ownership.owned()
+    if owned:
         import owner
-        owner.start(ownership.owned(), store_holds=len(standing.STORE_HOLDS()))
+        owner.start(owned, store_holds=len(standing.STORE_HOLDS()))
     else:
         # A NO-REACH INSTANCE: two holds of the front, warmed by their own threads;
         # it composes nothing and opens no gateway.
@@ -163,7 +166,7 @@ SLOW_REQUEST_SECONDS = 3.0
 
 
 @app.middleware("http")
-async def _time_requests(request, call_next):
+async def _time_requests(request: typing.Any, call_next: collections.abc.Callable[..., typing.Any]) -> typing.Any:
     import time as _t
     started = _t.monotonic()
     slow = asyncio.get_running_loop().call_later(
@@ -180,8 +183,8 @@ async def _time_requests(request, call_next):
                         request.method, request.url.path, took)
 
 
-@app.get("/actuator/info", dependencies=[fastapi.Depends(who_may.watcher)])
-async def actuator_info():
+@app.get("/actuator/info", dependencies=[fastapi.Depends(who_may.watcher)], response_model=None)
+async def actuator_info() -> dict[str, typing.Any]:
     """What this process is and lacks: 503 where the ground has not handed it what the report needs."""
     try:
         # The report reads the checkout with git — subprocesses — so it runs on a thread this
@@ -194,13 +197,13 @@ async def actuator_info():
         raise fastapi.HTTPException(status_code=503, detail=str(e))
 
 
-@app.get("/actuator/health", dependencies=[door_app.ANYONE])
-async def actuator_health():
+@app.get("/actuator/health", dependencies=[door_app.ANYONE], response_model=None)
+async def actuator_health() -> dict[str, typing.Any]:
     return actuator.health()
 
 
-@app.get("/health", dependencies=[door_app.ANYONE])
-async def health():
+@app.get("/health", dependencies=[door_app.ANYONE], response_model=None)
+async def health() -> typing.Any:
     """Alias — external monitors pull this path.
 
     Open, unlike /actuator/info: it carries a verdict about this process and nothing
@@ -209,8 +212,8 @@ async def health():
     return actuator.health()
 
 
-@app.get("/v1/devices", dependencies=[door_app.ANYONE])
-async def devices():
+@app.get("/v1/devices", dependencies=[door_app.ANYONE], response_model=None)
+async def devices() -> typing.Any:
     return catalog.build()
 
 

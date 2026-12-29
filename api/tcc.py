@@ -19,11 +19,17 @@ callers.
 """
 
 
+import typing
+
 import ownership
 import refusals
 import seam
 import web_address
 import wire
+
+if typing.TYPE_CHECKING:
+    import wire_https_tcc
+
 
 # THE REGISTER'S MODE WORDS -> THE CLIENT'S (the type's `mode` is the register's enum).
 _SETPOINT_KEY = {"cool": "CoolSetpoint", "heat": "HeatSetpoint"}
@@ -40,7 +46,7 @@ class CannotExpress(Exception):
 class Refusal(Exception):
     """The act arm's refusal before the wire, carrying the door's reason."""
 
-    def __init__(self, reason, message):
+    def __init__(self, reason: str, message: str) -> None:
         super().__init__(message)
         self.reason = reason
 
@@ -55,7 +61,7 @@ class TCC:
     FAN_ALLOWED = ("fanModeAutoAllowed", "fanModeOnAllowed", "fanModeCirculateAllowed",
                    "fanModeFollowScheduleAllowed")
 
-    def __init__(self, user, password, w):
+    def __init__(self, user: str, password: str, w: 'wire_https_tcc.TccWire') -> None:
         """`w` is the kind's wire (`wire_https_tcc.py`), handed in — the session and its arm."""
         # TWO STATEMENTS, NOT A TUPLE: a credential scan reads a tuple assignment
         # as a key called `_password` and refuses it.
@@ -65,7 +71,7 @@ class TCC:
         w.credentials(user, password)
         self._counter = 1700000000000
 
-    def raw(self, did):
+    def raw(self, did: str) -> dict[str, typing.Any]:
         """One thermostat's data — one `raw`, by its device id."""
         self._counter += 1
         d = self.w.exchange("read", "GET",
@@ -74,7 +80,7 @@ class TCC:
             raise wire.Unanswered(f"tcc:read:{did}  the portal answered without device data")
         return d
 
-    def _submit(self, did, **settings):
+    def _submit(self, did: str, **settings: typing.Any) -> dict[str, typing.Any]:
         # THE WRITE GATE. Every TCC write — set_and_hold, release,
         # set_mode — funnels through this one function, so this is the point of action for
         # the thermostats. The selector decides by what this process is: the owner writes only a
@@ -100,31 +106,31 @@ class TCC:
     # purpose: this file is under the enumerating scan now, and its rule is that a verb
     # named like a write proves the gate itself rather than trusting the funnel it happens
     # to call today.
-    def set_and_hold(self, did, mode, temp):
+    def set_and_hold(self, did: str, mode: str, temp: int) -> dict[str, int]:
         """The number and the permanent hold, in ONE request that cannot half-land."""
         ownership.assert_may_write(f"tcc: set_and_hold {mode} {temp} on thermostat {did}")
         key = "CoolSetpoint" if mode == "cool" else "HeatSetpoint"
         return self._submit(did, **{key: float(temp), "StatusCool": 2, "StatusHeat": 2})
 
-    def release(self, did):
+    def release(self, did: str) -> dict[str, int]:
         """Give the schedule back its own thermostat."""
         ownership.assert_may_write(f"tcc: release the hold on thermostat {did}")
         return self._submit(did, StatusCool=0, StatusHeat=0)
 
-    def set_mode(self, did, mode):
+    def set_mode(self, did: str, mode: str) -> typing.Any:
         ownership.assert_may_write(f"tcc: set_mode {mode} on thermostat {did}")
         if mode not in self.MODES:
             raise CannotExpress(f"tcc:mode  {mode!r} is not one of {self.MODES}")
         return self._submit(did, SystemSwitch=self.MODES.index(mode))
 
-    def set_fan(self, did, mode):
+    def set_fan(self, did: str, mode: str) -> dict[str, int]:
         ownership.assert_may_write(f"tcc: set_fan {mode} on thermostat {did}")
         if mode not in self.FAN:
             raise CannotExpress(f"tcc:fan  {mode!r} is not one of {self.FAN}")
         return self._submit(did, FanMode=self.FAN.index(mode))
 
 
-def act(c, verb, did, reading, values):
+def act(c: 'TCC', verb: str, did: str, reading: dict[str, typing.Any] | None, values: dict[str, typing.Any]) -> dict[str, int]:
     """THE TCC ACT ARM: `set_and_hold`, `release`, `set_mode` and `set_fan`
     through the client, each write sent once whatever it met. The mode, the bound and the fan modes
     offered are the door's `requires` read of the device, handed in as `reading` — the driver
@@ -166,7 +172,7 @@ def act(c, verb, did, reading, values):
     return c.set_and_hold(did, mode, temp)
 
 
-def fields(c, did):
+def fields(c: 'TCC', did: int | str) -> dict[str, typing.Any]:
     """ONE thermostat in the register's words — the `thermostat` type's fields.
 
     `mode` is the register's lower-case enum; `run_mode` is the ACTIVE mode's hold and null in
@@ -210,7 +216,7 @@ def fields(c, did):
     }
 
 
-def arm(verb, address, values, **_):
+def arm(verb: str, address: str | None, values: dict[str, typing.Any], **_: object) -> tuple[int, dict[str, typing.Any]]:
     """Total Connect Comfort — the thermostats' portal, on its kind's wire.
 
     HELD: the reach's session is a client on the kind's wire — its cookie jar, its re-login arm,
@@ -230,7 +236,7 @@ def arm(verb, address, values, **_):
             "driver-cannot", f"the https-tcc driver has no wire call for {verb!r}")
 
 
-def sign_in(values):
+def sign_in(values: dict[str, typing.Any]) -> 'TCC':
     """The portal's client on its wire. Nothing is sent here: the first read that lands on the
     sign-in page signs in through the wire's arm, under the floor."""
     return TCC(values["user"], values["password"], seam.wire_for("https-tcc"))

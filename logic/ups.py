@@ -24,7 +24,9 @@ A ROW ON CHANGE, A SEND EVERY RUN: the change key is the verdict word and the se
 its reasons' classes, numbers dropped. An unchanged subject gets no row; its send is the retry, and
 Alertmanager says a BAD once and its resolution once.
 """
+import collections.abc
 import os
+import typing
 
 from logic import alert, door, memory, process, running, settings
 
@@ -47,20 +49,20 @@ CLASSES = ("not-online", "on-battery", "low-battery", "alarm", "charge", "runtim
            "disagree", "no-data:tcp-nut", "no-data:telnet-wattbox", "no-data:tcp-nut-runtime")
 
 
-def _value(cell):
+def _value(cell: dict[str, typing.Any] | None) -> tuple[bool, typing.Any]:
     """A cell's value where it is a reading the rule may decide on, else the door is dark."""
     non_act, _why = memory.grade(cell)
     return (False, None) if non_act else (True, (cell or {}).get("value"))
 
 
-def _num(v):
+def _num(v: typing.Any) -> float | None:
     try:
         return float(v)
     except (TypeError, ValueError):
         return None
 
 
-def judge_two_doors(cells):
+def judge_two_doors(cells: dict[str, typing.Any]) -> tuple[str, list[tuple[str, str]], list[str]]:
     """(word, [(class, sentence)], [note]) for a unit read over USB and through its WattBox."""
     reasons, notes = [], []
     got = {f: _value(cells.get(f)) for f in TWO_DOORS}
@@ -133,7 +135,7 @@ def judge_two_doors(cells):
     return ("BAD" if reasons else "OK"), reasons, notes
 
 
-def judge_one_door(cells):
+def judge_one_door(cells: dict[str, typing.Any]) -> tuple[str, list[tuple[str, str]], list[str]]:
     """(word, [(class, sentence)], [note]) for a unit upsd alone reads — the USB arms over its one
     door, every failing condition collected, plus the corroboration rule on runtime."""
     reasons, notes = [], []
@@ -185,7 +187,7 @@ def judge_one_door(cells):
 READ_BY = {"usb-and-wattbox": (TWO_DOORS, judge_two_doors), "nut-alone": (ONE_DOOR, judge_one_door)}
 
 
-def known(said):
+def known(said: list[dict[str, str]]) -> tuple[tuple[str, str, dict[str, typing.Any], collections.abc.Callable[..., typing.Any]], ...]:
     """((key, name, doors, judge), …) for every unit the file names."""
     for u in said:
         lacks = [c for c in ("key", "name", "doors") if not u.get(c)]
@@ -204,7 +206,7 @@ class NotConfigured(Exception):
     """UPS_UNIT_KEYS is not handed to this process, or names a unit this rule does not know."""
 
 
-def units():
+def units() -> tuple[typing.Any, ...]:
     """The units this server judges, of those the rule knows."""
     raw = os.environ.get("UPS_UNIT_KEYS") or ""
     keys = [k.strip() for k in raw.split(",") if k.strip()]
@@ -218,15 +220,15 @@ def units():
 
 
 class Ups:
-    def __init__(self, book=None, out=print):
+    def __init__(self, book: 'memory.Book | None' = None, out: collections.abc.Callable[..., typing.Any] = print) -> None:
         self.book = book or memory.Book(RULE)
         self.out = out
         self.units = units()
 
-    def subjects(self):
+    def subjects(self) -> list[str]:
         return [u[0] for u in self.units]
 
-    def run(self, readings):
+    def run(self, readings: dict[str, typing.Any]) -> None:
         """One scheduled run: judge each unit and send it; record a change of its key."""
         for key, name, doors, judge in self.units:
             fields = ((readings or {}).get("readings") or {}).get(key) or {}
@@ -245,13 +247,13 @@ class Ups:
             memory.send_subject(self.book, key, name, word, alert.subject_key(word, classes),
                                 summary, decision, seen, memory.on("schedule"), out=self.out)
 
-    def unjudged(self, why):
+    def unjudged(self, why: str) -> None:
         """A run whose door raised: each unit's newest verdict re-sent, `not read this run`."""
         for key, name, _doors, _judge in self.units:
             memory.resend_subject(self.book, key, name, why, out=self.out)
 
 
-def check(out=print):
+def check(out: collections.abc.Callable[..., typing.Any] = print) -> int:
     """Read the units by keyless `state()` at the door and nothing else; rc 1 on the ground's
     faults, rc 0 holding every cell the door serves."""
     out(RULE.line())
@@ -268,7 +270,7 @@ def check(out=print):
     return 1 if absent or not green else 0
 
 
-def cycle(rule, out=print):
+def cycle(rule: 'Ups', out: collections.abc.Callable[..., typing.Any] = print) -> int:
     """One run inside the process."""
     rule.book.read_back(rule.subjects())
     try:
@@ -281,7 +283,7 @@ def cycle(rule, out=print):
     return 0
 
 
-def run(argv, out=print):
+def run(argv: list[str], out: collections.abc.Callable[..., typing.Any] = print) -> int:
     import argparse
     ap = argparse.ArgumentParser(prog="rakhwala.py ups", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -298,7 +300,7 @@ def run(argv, out=print):
     if a.watch:
         return process.forever(RULE, lambda: cycle(rule, out), rule.book, out=out)
 
-    def once():
+    def once() -> int:
         rule.book.read_back(rule.subjects())
         rule.run(door.state())
         return 0

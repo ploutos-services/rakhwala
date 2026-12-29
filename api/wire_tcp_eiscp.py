@@ -14,6 +14,7 @@ import json
 import socket
 import struct
 import time
+import typing
 
 import wire
 
@@ -31,12 +32,12 @@ HEADER = 16
 LONGEST = 1 << 20
 
 
-def packet(line):
+def packet(line: str) -> bytes:
     data = b"!1" + line.encode("ascii") + b"\r"
     return b"ISCP" + struct.pack(">II", HEADER, len(data)) + b"\x01\x00\x00\x00" + data
 
 
-def unpack(buf):
+def unpack(buf: bytes) -> tuple[list[str], bytes]:
     """(the messages in `buf`, the rest that is not a whole packet yet)."""
     out = []
     while len(buf) >= HEADER:
@@ -55,16 +56,16 @@ def unpack(buf):
 
 
 class EiscpWire:
-    def __init__(self, recorder=None):
+    def __init__(self, recorder: 'wire.Recorder | None' = None) -> None:
         self.recorder = recorder
         self.secrets = wire.Secrets()
-        self.sent = []
+        self.sent: list[typing.Any] = []
         self.connections = 0
 
-    def close(self):
+    def close(self) -> None:
         pass
 
-    def ask(self, cls, host, lines, port=None):
+    def ask(self, cls: str, host: str, lines: tuple[typing.Any, ...], port: int | None = None) -> dict[str, typing.Any]:
         """One connection: each line sent and read to its answer. Returns {line: answer}, the answer without
         its three letters, or None where the receiver stayed silent."""
         timeout = TIMEOUTS[cls]
@@ -92,7 +93,7 @@ class EiscpWire:
         return got
 
     @staticmethod
-    def _answer(s, buf, letters, timeout):
+    def _answer(s: socket.socket, buf: bytes, letters: str, timeout: float) -> tuple[str | None, bytes]:
         ends = time.monotonic() + timeout
         while True:
             messages, buf = unpack(buf)
@@ -112,5 +113,5 @@ class EiscpWire:
             buf += chunk
 
 
-def new(recorder=None):
+def new(recorder: 'wire.Recorder | None' = None) -> 'EiscpWire':
     return EiscpWire(recorder)

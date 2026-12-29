@@ -5,6 +5,7 @@ keep.py is its one user for rows. Each process presents the key of its own role,
 import json
 import os
 import ssl
+import typing
 import urllib.error
 import urllib.request
 
@@ -36,14 +37,14 @@ class Malformed(KeepError):
 class Clash(KeepError):
     """Not saved: what is there is not what the caller had got. `why` is khajana's list."""
 
-    def __init__(self, why):
+    def __init__(self, why: list[dict[str, typing.Any]] | None) -> None:
         self.why = why or []
         super().__init__("; ".join(
             f"{w.get('kind')} {json.dumps(w.get('which'), ensure_ascii=False)}: {w.get('reason')}"
             for w in self.why[:5]) or "not saved")
 
 
-def _key(role):
+def _key(role: str) -> tuple[str, str]:
     """The role's key. Each name is spelled here literally: the env emitter sees no other."""
     if role == "api":
         return "KHAJANA_KEY_API", os.environ.get("KHAJANA_KEY_API") or ""   # pragma: allowlist secret
@@ -56,13 +57,14 @@ def _key(role):
     raise ValueError(f"{role} is no role of rakhwala's")
 
 
-def missing(role):
+def missing(role: str) -> list[str]:
     """The names this role needs and this ground does not hold."""
     name, key = _key(role)
     return [n for n, v in (("KHAJANA_URL", os.environ.get("KHAJANA_URL")), (name, key)) if not v]
 
 
-def ask(method, path, body=None, role="jobs", timeout=30):
+def ask(method: str, path: str, body: dict[str, typing.Any] | None = None, role: str = "jobs",
+        timeout: float = 30) -> dict[str, typing.Any]:
     """One call. The world is checked before the first byte leaves (environment.py)."""
     gone = missing(role)
     if gone:

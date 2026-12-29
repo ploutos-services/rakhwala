@@ -13,6 +13,7 @@ import subprocess
 import sys
 import time
 import traceback
+import typing
 
 import settings_folder
 
@@ -23,13 +24,13 @@ HOUR = 3600
 MOST_STEPS = 30
 
 
-def own(file):
+def own(file: str) -> bool:
     """Is it a file of this program: the core, or the home's own folder? Its installed libraries are not."""
     path = pathlib.Path(file).resolve()
     return "site-packages" not in path.parts and any(folder in path.parents for folder in OWN)
 
 
-def expected(e):
+def expected(e: typing.Any) -> bool:
     """Is it a failure the program was written for?"""
     if isinstance(e, EXPECTED):
         return True
@@ -42,7 +43,7 @@ def expected(e):
     return False
 
 
-def steps(e):
+def steps(e: typing.Any) -> str:
     """The error and those behind it: each one's class, and the file, line and function of its last steps."""
     out: list = []
     seen: set = set()
@@ -54,7 +55,7 @@ def steps(e):
     return "\nafter ".join(out)
 
 
-def place(e):
+def place(e: typing.Any) -> str:
     """The last step in the program's own files, so two callers of one library function are two places."""
     frames = traceback.extract_tb(e.__traceback__)
     f = next((f for f in reversed(frames) if own(f.filename)), frames[-1] if frames else None)
@@ -64,18 +65,18 @@ def place(e):
 class Faults(logging.Filter):
     """On the logger itself, so no process has the logger without it. It never raises: `logging` does not guard a filter."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
-        self.said = {}
+        self.said: dict[typing.Any, typing.Any] = {}
 
-    def filter(self, record):
+    def filter(self, record: typing.Any) -> bool:
         with contextlib.suppress(Exception):   # told by the fixed line below; the logger would come back here
             return self.judge(record)
         record.msg, record.args = "FAULT  fault_log: an error was caught and could not be described", ()
         record.exc_info = record.exc_text = None
         return True
 
-    def judge(self, record):
+    def judge(self, record: typing.Any) -> bool:
         e = record.exc_info[1] if record.exc_info else None
         if e is None:
             return True

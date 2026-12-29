@@ -9,6 +9,7 @@ entry's words, which the unbroken run does not print. Nothing is written in <fol
 """
 import ast
 import collections
+import collections.abc
 import concurrent.futures
 import contextlib
 import json
@@ -20,6 +21,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import typing
 
 LIST = "seen-to-fail.json"
 SECONDS = 180
@@ -49,11 +51,11 @@ class Wrong(Exception):
     """An entry that cannot be played, in one sentence."""
 
 
-def tests_of(root):
+def tests_of(root: typing.Any) -> list[str]:
     return sorted(p.name for p in root.glob("tests-*.py"))
 
 
-def copy_of(root, into):
+def copy_of(root: typing.Any, into: typing.Any) -> typing.Any:
     """The tree as it stands, its .git with it, and no compiled file."""
     tree = into / root.name
     shutil.copytree(root, tree, symlinks=True, ignore=shutil.ignore_patterns("__pycache__", ".ruff_cache"))
@@ -64,7 +66,7 @@ def copy_of(root, into):
     return tree
 
 
-def run(tree, test, seconds=SECONDS, **more):
+def run(tree: typing.Any, test: str, seconds: float = SECONDS, **more: str) -> typing.Any:
     env = {k: v for k, v in os.environ.items() if k not in ("ALERTS_API_URL", "ALERT_IDENTITY_DIR")}
     env.update(PYTHONDONTWRITEBYTECODE="1", **more)
     try:
@@ -75,12 +77,12 @@ def run(tree, test, seconds=SECONDS, **more):
         return None, []
 
 
-def failed_lines(said):
+def failed_lines(said: list[str]) -> list[str]:
     return [line.strip() for line in said if line.strip().startswith("FAIL")]
 
 
 @contextlib.contextmanager
-def changed(path, text):
+def changed(path: typing.Any, text: str) -> collections.abc.Iterator[None]:
     was = path.read_bytes()
     path.write_text(text)
     try:
@@ -89,7 +91,7 @@ def changed(path, text):
         path.write_bytes(was)
 
 
-def broken_text(tree, entry):
+def broken_text(tree: typing.Any, entry: dict[str, typing.Any]) -> tuple[typing.Any, str]:
     path = tree / entry["file"]
     if path.name.startswith("tests-") or "tests-fixtures" in path.parts:
         raise Wrong(f"{entry['file']} is a test or its fixture, and the break is of the program")
@@ -101,7 +103,7 @@ def broken_text(tree, entry):
     return path, text.replace(entry["from"], entry["to"])
 
 
-def why_not_red(tree, entry, unbroken):
+def why_not_red(tree: typing.Any, entry: dict[str, typing.Any], unbroken: typing.Any) -> str:
     """"" where the break turns the entry's check red, else why not."""
     rc, said = unbroken
     if rc != 0:
@@ -123,7 +125,7 @@ def why_not_red(tree, entry, unbroken):
     return f"another check fails: {red[0][:160]}" if red else f"it crashes, and no check fails: {(said or [''])[-1][:160]}"
 
 
-def play(root, words=()):
+def play(root: typing.Any, words: tuple[typing.Any, ...] | list[str] = ()) -> tuple[list[tuple[str, str]], int]:
     """[(entry's name, why it is wrong)]"""
     entries = json.loads((root / LIST).read_text())
     tests = tests_of(root)
@@ -135,7 +137,7 @@ def play(root, words=()):
         if e["test"] in tests and (not words or any(w in e["test"] for w in words)):
             by_test[e["test"]].append(e)
 
-    def one(tree, test):
+    def one(tree: typing.Any, test: str) -> list[tuple[str, str]]:
         unbroken, out = run(tree, test), []
         for e in by_test[test]:
             try:
@@ -151,7 +153,7 @@ def play(root, words=()):
     return wrong, sum(map(len, by_test.values()))
 
 
-def in_copies(root, act, items):
+def in_copies(root: typing.Any, act: collections.abc.Callable[..., typing.Any], items: list[str]) -> collections.abc.Iterator[typing.Any]:
     """`act(tree, item)` for each item, each worker in a copy of its own."""
     many = min(8, os.cpu_count() or 2, max(1, len(items)))
     with tempfile.TemporaryDirectory(prefix="seen-to-fail.") as t:
@@ -160,7 +162,7 @@ def in_copies(root, act, items):
             (pathlib.Path(t) / str(n)).mkdir()
             trees.put(copy_of(root, pathlib.Path(t) / str(n)))
 
-        def with_tree(item):
+        def with_tree(item: str) -> typing.Any:
             tree = trees.get()
             try:
                 return act(tree, item)
@@ -170,7 +172,7 @@ def in_copies(root, act, items):
             yield from pool.map(with_tree, items)
 
 
-def rules_without_arms(root, entries):
+def rules_without_arms(root: typing.Any, entries: list[dict[str, typing.Any]]) -> list[tuple[str, str]]:
     """The rules that the list says must show both arms, and those of the code, with an arm missing."""
     shown = {tuple(e["rule"]) for e in entries if e.get("rule")}
     need = set()
@@ -186,7 +188,7 @@ def rules_without_arms(root, entries):
 
 # ── proposing a break ────────────────────────────────────────────────────────────────────
 
-def called(tree, test, scratch):
+def called(tree: typing.Any, test: str, scratch: typing.Any) -> list[tuple[int, str, int]]:
     """[(times called, file, first line)] of the program's functions, the least called first."""
     hook = scratch / "hook"
     hook.mkdir(exist_ok=True)
@@ -203,7 +205,7 @@ def called(tree, test, scratch):
                   if not pathlib.Path(name).name.startswith(skip) and "tests-fixtures" not in name)
 
 
-def ways(source, line):
+def ways(source: str, line: int) -> typing.Any:
     """[(from line, to line, the new lines)] — the small breaks of the function that starts at `line`."""
     lines = source.splitlines(keepends=True)
     for f in ast.walk(ast.parse(source)):
@@ -212,7 +214,7 @@ def ways(source, line):
     else:
         return
 
-    def put(node, text):
+    def put(node: typing.Any, text: str) -> tuple[int, int, str] | None:
         if node.lineno != node.end_lineno:
             return None
         row = lines[node.lineno - 1].encode()
@@ -239,7 +241,7 @@ def ways(source, line):
         yield first.lineno, f.body[-1].end_lineno, " " * first.col_offset + "return None\n"
 
 
-def find(tree, test, most=250):
+def find(tree: typing.Any, test: str, most: int = 250) -> dict[str, str] | str:
     """An entry whose break turns a check of `test` red, or a sentence."""
     began = time.monotonic()
     rc, said = run(tree, test)
@@ -275,7 +277,8 @@ def find(tree, test, most=250):
     return fallback or f"{test}: no break found, {tried} tried"
 
 
-def entry_of(tree, test, path, source, change, red):
+def entry_of(tree: typing.Any, test: str, path: typing.Any, source: str, change: tuple[int, int, str],
+             red: list[str]) -> dict[str, str] | None:
     """The change as text that stands once: lines above are taken in until it does."""
     a, b, new = change
     rows = source.splitlines(keepends=True)
@@ -290,7 +293,7 @@ def entry_of(tree, test, path, source, change, red):
     return None
 
 
-def main(argv):
+def main(argv: list[str]) -> None:
     if len(argv) < 2 or argv[0] not in ("play", "find"):
         sys.exit(__doc__)
     root = pathlib.Path(argv[1]).resolve()

@@ -22,9 +22,11 @@ NOTHING HERE FALLS BACK TO A FILE. A read that fails raises, named, and the call
 that silently finds nothing is worse than a refusal.
 """
 
+import collections.abc
 import json
 import logging
 import pathlib
+import typing
 
 import register_publish
 import store_cache
@@ -42,7 +44,7 @@ _SHIPPED_DIR = pathlib.Path(__file__).resolve().parent / "data" / "register"
 _shipped_cache: dict = {}
 
 
-def shipped():
+def shipped() -> dict[str, list[dict[str, typing.Any]]]:
     """{set: its rows}, as the store would hand them. A key no column holds is refused by name."""
     if not _shipped_cache:
         for name, (file, _key, flatten) in SHIPPED.items():
@@ -57,7 +59,7 @@ def shipped():
 _listed_cache: dict = {}
 
 
-def _file():
+def _file() -> dict[str, dict[str, dict[str, typing.Any]]]:
     """What the home's own `devices.json` lists, its columns, types and drivers checked once: a word
     this build does not know is refused by name. The store's cells stand over the file's."""
     if not _listed_cache:
@@ -121,7 +123,7 @@ HOLD_TABLES = {**{k: t for k, t in register_publish.SETS_TO_TABLE.items() if k n
 _ages: dict = {}
 
 
-def _read(budget, on_table):
+def _read(budget: int, on_table: collections.abc.Callable[..., typing.Any]) -> dict[str, list[dict[str, typing.Any]]]:
     _ages.clear()
     return {**register_publish.read_rows(timeout=SERVE_TIMEOUT_SECONDS, budget=budget,
                                          on_table=on_table, tables=HOLD_TABLES, copy_ok=True,
@@ -140,17 +142,17 @@ _held = store_cache.Held(
     slow_table=SLOW_TABLE_SECONDS)
 
 
-def _rows(fresh=False):
+def _rows(fresh: bool = False) -> dict[str, list[dict[str, typing.Any]]]:
     return _held.fresh() if fresh else _held.get()
 
 
-def reread():
+def reread() -> dict[str, list[dict[str, typing.Any]]] | None:
     """The hold's rows read NOW, from the store's writer and never from a copy — for a
     composition that is saved whole: old rows would go over new ones under a mark that still
     matches, and it must carry what a writer just put in the store. The register job's before-pass posts a person's
     row and then publishes the front's composition; a front hold older than that post composes
     without the row, and the whole-set PUT retires what the pass had just written."""
-    def read(budget):
+    def read(budget: int) -> dict[str, list[dict[str, typing.Any]]]:
         rows = register_publish.read_rows(timeout=SERVE_TIMEOUT_SECONDS, budget=budget,
                                           tables=HOLD_TABLES)
         _ages.clear()
@@ -158,7 +160,7 @@ def reread():
     return _held.newest(read)
 
 
-def _norm(row):
+def _norm(row: dict[str, typing.Any]) -> dict[str, typing.Any]:
     """A store row by its snake_case column names, with the store's own bookkeeping gone."""
     out = {}
     for k, v in row.items():
@@ -169,7 +171,7 @@ def _norm(row):
     return out
 
 
-def _un(v):
+def _un(v: list[str] | str | None) -> typing.Any:
     """A JSON column comes back as TEXT — the flattener serialised it (see _JSON_COLUMNS).
 
     THIS MUST BE THE EXACT INVERSE OF `register_publish._dumps`: parsing only text that opens
@@ -198,7 +200,7 @@ def _un(v):
         return v
 
 
-def _pick(row, *names):
+def _pick(row: dict[str, typing.Any], *names: str) -> typing.Any:
     for n in names:
         k = register_publish._norm_key(n)
         if k in row:
@@ -206,7 +208,7 @@ def _pick(row, *names):
     return None
 
 
-def _listed(n):
+def _listed(n: dict[str, typing.Any]) -> list[str]:
     """The row's `curated_columns` — the cells a person's door wrote — as a list of names."""
     v = _un(_pick(n, "curated_columns"))
     return [c for c in v if isinstance(c, str)] if isinstance(v, list) else []
@@ -219,7 +221,7 @@ DEVICE_CELLS = tuple(c for c in register_publish.DEVICE_COLUMNS if c != "key")
 ROUTE_CELLS = tuple(c for c in register_publish.ROUTE_COLUMNS if c != "device_key")
 
 
-def overlay(fresh=False):
+def overlay(fresh: bool = False) -> dict[str, dict[str, dict[str, typing.Any]]]:
     """`{"devices": {key: {...}}, "defaults": {...}}` — the cells a PERSON wrote, and nothing else.
 
     THE OVERLAY IS THE SET OF CELLS A PERSON WROTE. Every device and route
@@ -277,7 +279,7 @@ def overlay(fresh=False):
 # `rows`, WHERE A CALLER HANDS THEM, ARE READ INSTEAD OF THE HOLD: the `register` job's grade
 # reads the store directly after its corrections land and shapes those rows here,
 # never through a hold filled before them.
-def device_types(fresh=False, rows=None):
+def device_types(fresh: bool = False, rows: dict[str, list[dict[str, typing.Any]]] | None = None) -> list[dict[str, typing.Any]]:
     out = []
     for r in (_rows(fresh) if rows is None else rows).get("device_types") or []:
         n = _norm(r)
@@ -295,7 +297,7 @@ def device_types(fresh=False, rows=None):
     return out
 
 
-def drivers(fresh=False, rows=None):
+def drivers(fresh: bool = False, rows: dict[str, list[dict[str, typing.Any]]] | None = None) -> list[dict[str, typing.Any]]:
     out = []
     for r in (_rows(fresh) if rows is None else rows).get("drivers") or []:
         n = _norm(r)
@@ -305,7 +307,7 @@ def drivers(fresh=False, rows=None):
     return out
 
 
-def knowledge(fresh=False, rows=None):
+def knowledge(fresh: bool = False, rows: dict[str, list[dict[str, typing.Any]]] | None = None) -> list[dict[str, typing.Any]]:
     out = []
     for r in (_rows(fresh) if rows is None else rows).get("knowledge") or []:
         n = _norm(r)
@@ -313,7 +315,7 @@ def knowledge(fresh=False, rows=None):
     return out
 
 
-def reaches(fresh=False, rows=None):
+def reaches(fresh: bool = False, rows: dict[str, list[dict[str, typing.Any]]] | None = None) -> dict[typing.Any, dict[str, typing.Any]]:
     """{key: row} — the reach table. A route names one of these keys, and a route
     whose reach has no row here is refused at compose and at publish."""
     cells = ("key", "kind", "depth_ceiling", "min_period_seconds", "min_period_source", "locality")
@@ -326,11 +328,11 @@ def reaches(fresh=False, rows=None):
     return out
 
 
-def counts(fresh=False):
+def counts(fresh: bool = False) -> dict[str, typing.Any]:
     return {k: len(v) for k, v in _rows(fresh).items()}
 
 
-def hold_state():
+def hold_state() -> dict[str, dict[str, typing.Any]]:
     """What each hold in this module has and what its last read did — a verdict, never rows.
 
     Read by /actuator/health so a WARMING process can say so without composing anything. It

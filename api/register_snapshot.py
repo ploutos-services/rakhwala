@@ -19,9 +19,11 @@ store's bookkeeping gone except `curated_columns`, which is the person's list an
 a row says. A JSON column is kept exactly as the store served it — text for the columns the
 flattener serialises, an object for the store's json kind — so the comparison never re-encodes.
 """
+import collections.abc
 import datetime
 import json
 import pathlib
+import typing
 
 from settings_folder import FOLDER
 
@@ -43,20 +45,20 @@ TABLES = REGISTER + INFORMATION
 KEPT_STORE_ASSIGNED = ("curated_columns",)
 
 
-def camel(table):
+def camel(table: str) -> str:
     head, *rest = table.split("_")
     return head + "".join(w.title() for w in rest)
 
 
-def _snake(k):
+def _snake(k: str) -> str:
     return "".join("_" + ch.lower() if ch.isupper() else ch for ch in k)
 
 
-def declaration(path=None):
+def declaration(path: str | None = None) -> dict[str, typing.Any]:
     return json.loads(pathlib.Path(path or SCHEMA).read_text())["tables"]
 
 
-def columns(table, decl=None):
+def columns(table: str, decl: dict[str, typing.Any] | None = None) -> list[str]:
     """The columns a snapshot row carries, in the schema's order."""
     decl = declaration() if decl is None else decl
     spine = decl.get("$every_table") or {}
@@ -66,12 +68,12 @@ def columns(table, decl=None):
             if v.get("class") != "store-assigned" or c in KEPT_STORE_ASSIGNED]
 
 
-def key_of(table, decl=None):
+def key_of(table: str, decl: dict[str, typing.Any] | None = None) -> tuple[typing.Any, ...]:
     decl = declaration() if decl is None else decl
     return tuple(decl[table]["key"] or ())
 
 
-def normalise(table, served, decl=None):
+def normalise(table: str, served: list[dict[str, typing.Any]], decl: dict[str, typing.Any] | None = None) -> list[dict[str, typing.Any]]:
     """The door's rows as snapshot rows, sorted by the table's key."""
     decl = declaration() if decl is None else decl
     cols = columns(table, decl)
@@ -83,14 +85,16 @@ def normalise(table, served, decl=None):
     return sorted(out, key=lambda r: tuple("" if r.get(k) is None else str(r.get(k)) for k in key))
 
 
-def take(read_rows, decl=None):
+def take(read_rows: collections.abc.Callable[..., typing.Any], decl: dict[str, typing.Any] | None = None) -> dict[str,
+         list[dict[str, typing.Any]]]:
     """{table: rows} read through `read_rows(tables={table: camel})`, normalised."""
     decl = declaration() if decl is None else decl
     served = read_rows(tables={t: camel(t) for t in TABLES})
     return {t: normalise(t, served.get(t) or [], decl) for t in TABLES}
 
 
-def write(rows, world, read_at=None, out=None):
+def write(rows: dict[str, list[dict[str, typing.Any]]], world: str, read_at: str | None = None,
+          out: typing.Any = None) -> dict[str, typing.Any]:
     """Write the fourteen files and the stamp. Returns the stamp."""
     out = pathlib.Path(out or DIR)
     out.mkdir(parents=True, exist_ok=True)
@@ -107,7 +111,7 @@ def write(rows, world, read_at=None, out=None):
     return stamp
 
 
-def load(where=None):
+def load(where: typing.Any = None) -> tuple[dict[str, list[dict[str, typing.Any]]], dict[str, typing.Any] | None]:
     """(rows, stamp) as the tree holds them. A table file absent is an empty table, and an
     absent stamp is `None` — the reader says UNSTAMPED, never fresh."""
     where = pathlib.Path(where or DIR)
@@ -119,7 +123,7 @@ def load(where=None):
     return rows, (json.loads(s.read_text()) if s.exists() else None)
 
 
-def _canon(v):
+def _canon(v: list[str] | str | None) -> str | None:
     """One spelling for a value either side may encode differently: JSON text and the object
     it holds compare equal, as do an int and its string."""
     if isinstance(v, str):
@@ -134,7 +138,8 @@ def _canon(v):
     return str(v)
 
 
-def behind(snapshot, store, decl=None):
+def behind(snapshot: dict[str, list[dict[str, typing.Any]]], store: dict[str, list[dict[str, typing.Any]]],
+           decl: dict[str, typing.Any] | None = None) -> list[tuple[str, tuple[str], str]]:
     """[(table, key, what)] — every row the deployed snapshot and the store differ on.
 
     `what` is `absent-from-store`, `absent-from-snapshot` or the columns that differ.
@@ -145,7 +150,8 @@ def behind(snapshot, store, decl=None):
         key = key_of(t, decl)
         cols = columns(t, decl)
 
-        def by_key(rows, key=key):
+        def by_key(rows: list[dict[str, typing.Any]], key: tuple[typing.Any, ...] = key) -> dict[tuple[typing.Any, ...],
+                   dict[str, typing.Any]]:
             return {tuple(_canon(r.get(k)) for k in key): r for r in rows}
 
         a, b = by_key(snapshot.get(t) or []), by_key(store.get(t) or [])

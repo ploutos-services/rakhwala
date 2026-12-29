@@ -24,11 +24,18 @@ and this driver does not command it.
 """
 
 
+import collections.abc
+import typing
+
 import refusals
 import seam
 import token_cache
 import web_address
 import wire
+
+if typing.TYPE_CHECKING:
+    import wire_http
+
 
 BASE = "https://api.ring.com/clients_api"
 OAUTH = "https://oauth.ring.com/oauth/token"
@@ -58,7 +65,7 @@ def _cache_read(path: str) -> dict:
     return token_cache.read(path, "Ring", WireError)
 
 
-def _cache_write(path, value):
+def _cache_write(path: str, value: dict[str, typing.Any]) -> None:
     try:
         token_cache.write(path, value)
     except OSError as e:
@@ -73,7 +80,7 @@ class RefreshRefused(WireError):
     """Ring refused the refresh token itself — not its 403, which is a client block."""
 
 
-def _refresh(w, refresh_token):
+def _refresh(w: 'wire_http.HttpWire', refresh_token: str) -> dict[str, typing.Any]:
     w.secrets.add(refresh_token, "{refresh_token}")
     r = w.send("sign-in", "POST", OAUTH,
                json={"client_id": w.kind.CLIENT_ID, "grant_type": "refresh_token",
@@ -94,7 +101,7 @@ def _refresh(w, refresh_token):
     return r.json("the Ring refresh")
 
 
-def access_token(w, seed_refresh, cache_path, cause=None):
+def access_token(w: 'wire_http.HttpWire', seed_refresh: str, cache_path: str, cause: str | None = None) -> str:
     """A usable access token, under the bound every token kind keeps, persisting the
     rotation whenever one is issued. The cache file is read first; the owner's mirror sends a
     rotation to storage behind the reach's loop and restores an absent cache at start — nothing here calls storage.
@@ -112,7 +119,7 @@ def access_token(w, seed_refresh, cache_path, cause=None):
     return token
 
 
-def devices(w, token):
+def devices(w: 'wire_http.HttpWire', token: str) -> list[dict[str, typing.Any]]:
     """Every device on the account, flattened, with the kind Ring calls it — one listing on the
     reach's held bearer."""
     w.secrets.add(token, "{access_token}")
@@ -141,7 +148,7 @@ def devices(w, token):
     return out
 
 
-def read(w, token, device_id):
+def read(w: 'wire_http.HttpWire', token: str, device_id: str) -> dict[str, typing.Any]:
     """One device's state, in the fields the register's type declares."""
     found = next((d for d in devices(w, token) if str(d["id"]) == str(device_id)), None)
     if found is None:
@@ -149,7 +156,7 @@ def read(w, token, device_id):
     return reading_of(found)
 
 
-def reading_of(found):
+def reading_of(found: dict[str, typing.Any]) -> dict[str, typing.Any]:
     """A device's row of the listing, in the fields the register's type declares."""
     x = found["raw"]
     health = x.get("health") or {}
@@ -192,7 +199,7 @@ class DeviceCannot(Exception):
     """A device of another kind than the verb is for, or one that carries no such setting."""
 
 
-def _the_device(w, token, device_id, group):
+def _the_device(w: 'wire_http.HttpWire', token: str, device_id: str, group: str) -> dict[str, typing.Any]:
     """The device by id from one listing, refused unless it is in `group` — a chime's verb on a
     doorbell would be a request for another family's endpoint with this id."""
     found = next((d for d in devices(w, token) if str(d["id"]) == str(device_id)), None)
@@ -204,7 +211,7 @@ def _the_device(w, token, device_id, group):
     return found
 
 
-def _answer(w, token, what, send):
+def _answer(w: 'wire_http.HttpWire', token: str, what: str, send: collections.abc.Callable[..., typing.Any]) -> int:
     """One write exchange on the reach's bearer, `send` the verb's own `w.send` (each verb spells
     its method, so the write audit sees it): 401 is the lost session, 403 a client block, any
     other status outside 2xx the vendor's refusal."""
@@ -222,7 +229,7 @@ def _answer(w, token, what, send):
     return r.status
 
 
-def set_volume(w, token, device_id, volume):
+def set_volume(w: 'wire_http.HttpWire', token: str, device_id: str, volume: int) -> dict[str, int]:
     """A chime's volume, CHIME_VOLUME. Refused out of range, never clamped."""
     # THE WRITE GATE, AT THE WIRE. Ownership, asked of the reach the door
     # named for this call (ownership.py): the owner writes only a reach it owns, and any other
@@ -241,7 +248,7 @@ def set_volume(w, token, device_id, volume):
     return {"volume": volume}
 
 
-def test_sound(w, token, device_id, kind):
+def test_sound(w: 'wire_http.HttpWire', token: str, device_id: str, kind: str) -> dict[str, str]:
     """The chime plays its ding or its motion sound once. Nothing reads back."""
     # THE WRITE GATE, AT THE WIRE: it makes a sound in the house.
     import ownership
@@ -255,7 +262,7 @@ def test_sound(w, token, device_id, kind):
     return {"kind": kind}
 
 
-def set_motion_detection(w, token, device_id, enabled):
+def set_motion_detection(w: 'wire_http.HttpWire', token: str, device_id: str, enabled: bool | str) -> dict[str, bool]:
     """A doorbell's motion detection on or off. Refused on a doorbell whose listing carries no
     `motion_detection_enabled`, as the library refuses it."""
     # THE WRITE GATE, AT THE WIRE. Ownership, asked of the reach the door
@@ -275,7 +282,7 @@ def set_motion_detection(w, token, device_id, enabled):
     return {"motion_detection": enabled}
 
 
-def arm(verb, address, values, **_):
+def arm(verb: str, address: str | None, values: dict[str, typing.Any], **_: object) -> tuple[int, dict[str, typing.Any]]:
     """Ring's cloud: the listing, and the chime and doorbell writes of
     design/rakhwala-every-command.md section 3 (api/ring.py)."""
     seed, cache = values["ring"]
@@ -294,9 +301,9 @@ def arm(verb, address, values, **_):
         if verb == "read":
             token = held.bearer if held is not None else access_token(w, seed, cache)
             return 200, read(w, token, values["gateway_id"])
-        writes = {"set_volume": (set_volume, "volume"),
-                  "test_sound": (test_sound, "kind"),
-                  "set_motion_detection": (set_motion_detection, "enabled")}
+        writes: dict[str, tuple[typing.Any, str]] = {"set_volume": (set_volume, "volume"),
+                                                     "test_sound": (test_sound, "kind"),
+                                                     "set_motion_detection": (set_motion_detection, "enabled")}
         if verb in writes:
             fn, param = writes[verb]
             token = held.bearer if held is not None else access_token(w, seed, cache)
@@ -308,7 +315,7 @@ def arm(verb, address, values, **_):
             f"location modes are not built: no endpoint for them could be confirmed.")
 
 
-def sign_in(values):
+def sign_in(values: dict[str, typing.Any]) -> 'wire_http.HttpWire':
     seed, cache = values["ring"]
     w = seam.wire_for("https-ring")
     return seam._bearer_session(w, access_token(w, seed, cache, values.get("cause")), cache,

@@ -3,6 +3,7 @@ settle outside it.
 """
 import asyncio
 import time
+import typing
 
 import exchanges
 import fresh_reads
@@ -10,8 +11,12 @@ import listings
 import owner
 import reaches as _reaches
 
+if typing.TYPE_CHECKING:
+    import reaches
 
-def default_deadline(plan):
+
+
+def default_deadline(plan: typing.Any) -> float | None:
     """`deadline`'s DEFAULT for an act sent with none: the action's per-reach ceiling less
     the terms after the write take; None — never dropped — where the ceiling is absent."""
     import calls
@@ -31,21 +36,21 @@ class Deadline:
     """A span in seconds from the door's receipt of the act — never an instant, so no
     caller's clock enters the test."""
 
-    def __init__(self, seconds, received=None):
+    def __init__(self, seconds: float, received: float | None = None) -> None:
         base = time.monotonic() if received is None else received
         self.at = None if seconds is None else base + float(seconds)
 
-    def passed(self):
+    def passed(self) -> bool:
         return self.at is not None and time.monotonic() > self.at
 
 
-async def act_entry(plan, wait=True, deadline=None):
+async def act_entry(plan: dict[str, typing.Any], wait: bool = True, deadline: 'Deadline | None' = None) -> typing.Any:
     """The act: the reach's queue slot, the device token from write to verify, the `requires`
     read and the write each one exchange under the lock, the settle awaited outside it, the
     verify one exchange more. Runs on a task of the door's own."""
     import act
     import refusals
-    rt = owner.runtime()
+    rt = owner.running()
     reach = rt.get(plan["reach"])
     if reach is None:
         raise refusals.Refused("not-owner", f"{plan['reach']} is not this instance's reach")
@@ -86,18 +91,19 @@ async def act_entry(plan, wait=True, deadline=None):
         reach.release()
 
 
-def _dropped(plan):
+def _dropped(plan: dict[str, typing.Any]) -> dict[str, typing.Any]:
     return {"device": plan["device"]["name"], "verb": plan["verb"], "accepted": False,
             "reason": "deadline", "verified": None, "verify_error": None, "ledger_ref": None,
             "state": None, "_dest": None}
 
 
-def _write_sync(reach, plan, graded, self_reading, deadline=None):
+def _write_sync(reach: 'reaches.Reach', plan: dict[str, typing.Any], graded: list[dict[str, typing.Any]],
+                self_reading: dict[str, typing.Any] | None, deadline: 'Deadline | None' = None) -> dict[str, typing.Any]:
     import act
     return exchanges._on_reach(reach, act.write, plan, graded, self_reading, deadline=deadline)
 
 
-def _verify_sync(reach, plan):
+def _verify_sync(reach: 'reaches.Reach', plan: dict[str, typing.Any]) -> tuple[dict[str, typing.Any] | None, Exception | None]:
     import act
     import gateway_members
     import refusals
@@ -121,7 +127,7 @@ def _verify_sync(reach, plan):
     return got
 
 
-def _triples(plan, live):
+def _triples(plan: dict[str, typing.Any], live: typing.Any) -> typing.Any:
     """The verify read as the door serves a reading: (value, as_of, source) per field."""
     if not isinstance(live, dict):
         return live
@@ -130,7 +136,8 @@ def _triples(plan, live):
             for k, v in live.items()}
 
 
-async def _requires_async(plan, deadline=None):
+async def _requires_async(plan: dict[str, typing.Any],
+                          deadline: 'Deadline | None' = None) -> tuple[list[dict[str, typing.Any]], dict[str, typing.Any] | None]:
     """Each `requires` entry read live before the write — on the reach's queue entry the act
     already holds, a pool token and one exchange each. A target under another act's token
     waits behind that act's verify."""
@@ -145,7 +152,7 @@ async def _requires_async(plan, deadline=None):
             graded.append(already)
             continue
         troute = lookup.pick_route(target)
-        treach = owner.runtime().get(troute.get("reach"))
+        treach = owner.running().get(troute.get("reach"))
         if target["key"] != device["key"] and treach is not None:
             tok = treach.tokens.get(target["key"])
             if tok is not None and tok.locked():

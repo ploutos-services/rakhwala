@@ -6,7 +6,9 @@ corrections alone. The two scan tables are written by each house's `sweep`, `swe
 `identity`. The columns are schema.json's; the lists below are the order each set is served in.
 """
 
+import collections.abc
 import json
+import typing
 
 import keep
 import keep_scan
@@ -80,11 +82,11 @@ JSON_COLUMNS = {
 
 # ── flattening ─────────────────────────────────────────────────────────────────────────
 
-def _dumps(v):
+def _dumps(v: list[str] | None) -> str | None:
     return None if v is None else json.dumps(v, ensure_ascii=False)
 
 
-def flatten(set_name, obj, dropped):
+def flatten(set_name: str, obj: dict[str, typing.Any], dropped: dict[str, typing.Any]) -> dict[str, typing.Any]:
     """One source row -> one store row, over the set's FULL declared column list.
 
     Over the full list deliberately: a row emitted as only the keys it happens to carry
@@ -117,24 +119,27 @@ ITEM_TYPES_EXCLUDED_KEY = "$excluded"
 
 
 
-def _norm(k):
+def _norm(k: dict[str, typing.Any]) -> typing.Any:
     """gatewayId and gateway_id are one column named two ways — the door serves camelCase."""
     return register_publish._norm_key(k)
 
 
-def read_rows(timeout=60, sets=None, budget=None, on_table=None, copy_ok=False, ages=None):
+def read_rows(timeout: int = 60, sets: list[str] | None = None, budget: int | None = None,
+              on_table: collections.abc.Callable[..., typing.Any] | None = None, copy_ok: bool = False,
+              ages: dict[str, typing.Any] | None = None) -> dict[str, list[dict[str, typing.Any]]]:
     """Every row the store holds, per set. The register's own reader, passed its arguments."""
     return register_publish.read_rows(
         timeout=timeout, tables={k: v for k, v in TABLES.items() if sets is None or k in sets},
         budget=budget, on_table=on_table, copy_ok=copy_ok, ages=ages)
 
 
-def scanned():
+def scanned() -> list[dict[str, typing.Any]]:
     """The scanned MACs of every home as the scans have them, without a person's words."""
     return register_publish._asked(keep_scan.scanned)
 
 
-def save_scan(house, macs, leases=None):
+def save_scan(house: str, macs: list[dict[str, typing.Any]], leases: list[dict[str, typing.Any]] | None = None) -> dict[str,
+              dict[str, int]]:
     """One house's scan, saved without reading or changing the other's (design rakhwala-khajana,
     section 5). `macs` are the MACs this scan saw; `leases` are all this house's leases, or None
     where the router was not read. A scan that saw nothing names nothing and removes no lease."""

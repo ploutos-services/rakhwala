@@ -14,6 +14,9 @@ decided that deliberately. A rule that uses it carries its own gate, and the typ
 refuses an `open` while the alarm is armed. That read is of the held session, so `command` asks
 once more on the update it makes just before the door is moved.
 """
+import collections.abc
+import typing
+
 import refusals
 import seam
 
@@ -45,11 +48,11 @@ class Armed(CannotExpress):
 
 # ── the mappings: a controller in, readings out ───────────────────────────────────────────────
 
-def _state(d):
+def _state(d: typing.Any) -> str | None:
     return d.state.name if d.state is not None else None
 
 
-def the_partition(c):
+def the_partition(c: typing.Any) -> typing.Any:
     """THE ACCESSOR IS `c.devices.partitions` AND IT RETURNS A DICT. None or two partitions is
     `unknown-precondition` for every caller, never a guess at which of them the house is."""
     parts = list(c.devices.partitions.values())
@@ -59,11 +62,11 @@ def the_partition(c):
     return parts[0]
 
 
-def partition_of(c):
+def partition_of(c: typing.Any) -> dict[str, typing.Any]:
     return {"state": _state(the_partition(c))}
 
 
-def sensor_of(c, name):
+def sensor_of(c: typing.Any, name: str) -> dict[str, str | None]:
     """One named sensor. A sensor the account does not have is NAMED, not silently None:
     `presence` gates the open-door rule on it, and "the sensor is absent" and "the door is shut"
     must not look alike."""
@@ -75,7 +78,7 @@ def sensor_of(c, name):
     return {"state": _state(d)}
 
 
-def find_door(c, door_id):
+def find_door(c: typing.Any, door_id: str) -> typing.Any:
     """A garage door BY ID OR BY NAME, and the register is why: its route for each door carries
     the panel's own name as `gateway_id` — alarm.com's device ids are opaque per account, and the
     name is what a person says. A name is only an id while it is unique."""
@@ -95,13 +98,13 @@ def find_door(c, door_id):
     raise CannotExpress(f"the panel has no garage door with id or name {door_id!r}. It has: {have}")
 
 
-def door_of(c, door_id):
+def door_of(c: typing.Any, door_id: str) -> dict[str, str | None]:
     return {"state": _state(find_door(c, door_id))}
 
 
 # ── the owner's write, on the held session ───────────────────────────────────────────────────
 
-def command(held, door_id, verb):
+def command(held: typing.Any, door_id: str, verb: str) -> dict[str, str]:
     """open or close ONE door, by the panel's own id or its unique name, on the reach's held
     session — no process but the owner signs in to alarm.com.
 
@@ -114,7 +117,7 @@ def command(held, door_id, verb):
     ownership.assert_may_write(f"adc: command {verb} on door {door_id}")
     if verb not in ("open", "close"):
         raise CannotExpress(f"{verb!r} is not something a garage door does: open, close")
-    def find(ctl):
+    def find(ctl: typing.Any) -> typing.Any:
         """The door, on the wire's fresh update; for `open`, only if that update reads DISARMED."""
         door = find_door(ctl, door_id)
         if verb == "open":
@@ -131,7 +134,7 @@ def command(held, door_id, verb):
 # ── the partition's four verbs ─────────────────────────────────────────────────────────────
 
 
-def partition_call(verb, options):
+def partition_call(verb: str, options: dict[str, typing.Any]) -> collections.abc.Callable[..., typing.Any]:
     """What `verb` sends to the partition: a function of the controller, run under the reach's
     lock by the wire, returning (the partition, the coroutine's name, its keyword arguments).
 
@@ -152,7 +155,7 @@ def partition_call(verb, options):
     if verb == "disarm" and asked:
         raise OutOfRange(f"disarm takes no option; got {sorted(asked)}")
 
-    def call(c):
+    def call(c: typing.Any) -> tuple[typing.Any, str, dict[str, bool]]:
         part = the_partition(c)
         if offered_by is None:
             return part, method, {}
@@ -170,7 +173,7 @@ def partition_call(verb, options):
     return call
 
 
-def arm_partition(held, verb, options):
+def arm_partition(held: typing.Any, verb: str, options: dict[str, typing.Any]) -> dict[str, str]:
     """arm_stay, arm_away, arm_night or disarm the house's one partition, on the reach's held
     session. Returns the partition's state read on the held controller after the command."""
     # THE WRITE GATE, AT THE WIRE. Ownership, asked of the reach the door
@@ -183,7 +186,7 @@ def arm_partition(held, verb, options):
     return held.call(partition_of, held.owner.controller)
 
 
-def arm(verb, address, values, **_):
+def arm(verb: str, address: str | None, values: dict[str, typing.Any], **_: object) -> tuple[int, dict[str, str]]:
     """The alarm.com kind: a library-held session (`wire_adc.py`); the panel is the only way in.
 
     THE ONLY PHYSICAL-ACCESS VERB IN THIS DOOR. The policy that decides WHEN a garage may open
@@ -231,7 +234,7 @@ def arm(verb, address, values, **_):
         raise refusals.Refused("unreachable", str(e)) from e
 
 
-def sign_in(values):
+def sign_in(values: dict[str, typing.Any]) -> typing.Any:
     # THE OWNER'S ONE HOLDER OF `cloud:alarm.com`: one session, one
     # controller, its keep-alive and its stream, on the reach's own loop. The mint's mailbox read
     # and the device name it enrols under are the owner's, handed in as `mint`.

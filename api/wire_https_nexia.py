@@ -3,8 +3,13 @@ session, which is this wire. A listing is the session request and one per house;
 is the reach's last held listing's, served on the health body. The sign-in floor is
 none; a 401 or 403 is the kind's lost session."""
 import sys
+import typing
 
 import wire_http
+
+if typing.TYPE_CHECKING:
+    import wire
+
 
 KIND = "https-nexia"
 SHAPE = "http"
@@ -20,5 +25,5 @@ VOLATILES = ()
 LISTS = True
 
 
-def new(recorder=None):
+def new(recorder: 'wire.Recorder | None' = None) -> 'wire_http.HttpWire':
     return wire_http.HttpWire(sys.modules[__name__], recorder)

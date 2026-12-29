@@ -7,6 +7,7 @@ keeps its own row of a MAC and the one list is made when it is got, so no home c
 SO THE CASES BELOW ARE ABOUT LOSS: a row the other home wrote must survive this home's publish, a
 row's earlier attributes must survive, and two scans at one moment must both land whole.
 """
+import inspect
 import pathlib
 import sys
 
@@ -34,8 +35,8 @@ check("...and the git publish is GONE, not merely unreferenced",
       and "def write_leases(" not in src and "--no-sync" not in src
       and "def git_pull(" not in src and "def git_preflight(" not in src, True)
 check("...and merge() takes its rows from the caller, reading no file",
-      "def merge(site, live, seen_on, hostnames, now, oui, feed_rows=None)"
-      in src and "json.load(open(FEED))" not in src and "FEED = " not in src, True)
+      list(inspect.signature(sweep_feed.merge).parameters) == ["site", "live", "seen_on", "hostnames", "now", "oui", "feed_rows"]
+      and "json.load(open(FEED))" not in src and "FEED = " not in src, True)
 check("...and data/sweep/ holds no file at all",
       sorted(p.name for p in (ROOT / "data" / "sweep").glob("*")) if (ROOT / "data" / "sweep").exists()
       else [], [])

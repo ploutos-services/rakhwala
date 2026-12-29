@@ -3,10 +3,15 @@
 reads `Location` with redirects off. HELD: the session is the bearer and the cookie jar. A read is
 one listing and one ERD read per appliance; a 401 or 403 is the kind's lost session."""
 import sys
+import typing
 
 import wire_http
 
 import homes
+
+if typing.TYPE_CHECKING:
+    import wire
+
 
 KIND = "https-smarthq"
 SHAPE = "http"
@@ -27,5 +32,5 @@ REDIRECT_URI = homes.app("smarthq", "redirect_uri")
 CONSTANTS = ("CLIENT_ID", "CLIENT_SECRET", "REDIRECT_URI")
 
 
-def new(recorder=None):
+def new(recorder: 'wire.Recorder | None' = None) -> 'wire_http.HttpWire':
     return wire_http.HttpWire(sys.modules[__name__], recorder)

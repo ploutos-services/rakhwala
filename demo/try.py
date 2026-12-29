@@ -2,13 +2,14 @@
 """The README's first steps against the demo, each answer checked:   python3 demo/try.py"""
 import json
 import sys
+import typing
 import urllib.error
 import urllib.request
 
 RAKHWALA, SIGN_IN = "http://127.0.0.1:18090", "http://127.0.0.1:18094"
 
 
-def ask(path, body=None, token=None, status=200):
+def ask(path: str, body: typing.Any = None, token: str | None = None, status: int = 200) -> typing.Any:
     h = {"content-type": "application/json", **({"authorization": f"Bearer {token}"} if token else {})}
     r = urllib.request.Request(RAKHWALA + path, json.dumps(body).encode() if body else None, h)
     try:
@@ -21,7 +22,7 @@ def ask(path, body=None, token=None, status=200):
     return said
 
 
-def signed_in(who):
+def signed_in(who: typing.Any) -> typing.Any:
     with urllib.request.urlopen(f"{SIGN_IN}/token/{who}", timeout=10) as r:
         return json.load(r)["token"]
 

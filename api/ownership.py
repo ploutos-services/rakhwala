@@ -65,41 +65,40 @@ class NotOwner(Exception):
 # The reach of the route the door is about to use, set by calls._call around every driver call
 # so a gate inside a driver module asks ownership of the reach the register named — never a
 # reach a driver module would have to spell itself.
-_REACH = contextvars.ContextVar("rakhwala_write_reach", default=None)
+_REACH: contextvars.ContextVar[str | None] = contextvars.ContextVar("rakhwala_write_reach", default=None)
 
 
 class reach_of_call:
     """`with reach_of_call(reach): ...` — the reach every gate inside the block is asked about."""
 
-    def __init__(self, reach):
+    def __init__(self, reach: str | None) -> None:
         self.reach = reach
-        self._token = None
+        self._token: contextvars.Token[str | None] | None = None
 
-    def __enter__(self):
+    def __enter__(self) -> typing.Self:
         self._token = _REACH.set(self.reach)
         return self
 
-    def __exit__(self, *exc):
+    def __exit__(self, *exc: object) -> None:
         if self._token is not None:
             _REACH.reset(self._token)
-        return False
 
 
-def current_reach():
+def current_reach() -> str | None:
     return _REACH.get()
 
 
 _OWNED: dict[str, typing.Any] = {"read": False, "set": None, "directory": None, "error": None}
 
 
-def _read_list(raw):
+def _read_list(raw: str) -> frozenset[str]:
     got = json.loads(raw)
     if not isinstance(got, list) or not all(isinstance(x, str) and x for x in got):
         raise ValueError("not a JSON list of reach keys")
     return frozenset(got)
 
 
-def _read_directory(raw):
+def _read_directory(raw: str) -> dict[str, typing.Any]:
     got = json.loads(raw)
     if not isinstance(got, dict) or not all(isinstance(k, str) and isinstance(v, str)
                                              for k, v in got.items()):
@@ -107,7 +106,7 @@ def _read_directory(raw):
     return dict(got)
 
 
-def load():
+def load() -> None:
     """Read the two needs once. Literal reads so check-manifest and the env emitter see them."""
     owns = os.environ.get("RAKHWALA_OWNS_REACHES")
     directory = os.environ.get("RAKHWALA_REACH_DIRECTORY")
@@ -131,41 +130,41 @@ def load():
         _OWNED["error"] = f"{DIRECTORY_NEED} is not usable: {e}"
 
 
-def owned():
+def owned() -> frozenset[str] | None:
     """The owned set as a frozenset, or None when it was not handed (`error()` says why)."""
     if not _OWNED["read"]:
         load()
     return _OWNED["set"]
 
 
-def directory():
+def directory() -> dict[str, typing.Any] | None:
     if not _OWNED["read"]:
         load()
     return _OWNED["directory"]
 
 
-def error():
+def error() -> str:
     if not _OWNED["read"]:
         load()
     return _OWNED["error"]
 
 
-def reset():
+def reset() -> None:
     """Forget what was read — for the suite, which hands each case its own environment."""
     _OWNED.update(read=False, set=None, directory=None, error=None)
 
 
-def owns(reach):
+def owns(reach: str | None) -> typing.Any:
     got = owned()
-    return bool(got) and reach in got
+    return got is not None and reach in got
 
 
-def _journal(line):
+def _journal(line: str) -> None:
     stamp = datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
     print(request_trace.prefixed(f"{stamp} {line}"), file=sys.stderr, flush=True)
 
 
-def select(reach, action, who=None):
+def select(reach: str | None, action: str, who: typing.Any = None) -> str:
     """The one selector. Returns where an accepted write is recorded — LEDGER, the owner's — or
     raises before any wire.
 
@@ -196,7 +195,7 @@ def select(reach, action, who=None):
     raise NotOwner(line)
 
 
-def assert_may_write(action):
+def assert_may_write(action: str) -> str:
     """The gate a driver module calls before a wire write: the selector, asked about the reach
     the door set around this call."""
     return select(current_reach(), action)
@@ -205,7 +204,7 @@ def assert_may_write(action):
 # ── THE WORLD WALL ─────────────────────────────────────────────────────────────────────────────
 
 
-def _parse(identity):
+def _parse(identity: str) -> tuple[str, str, str]:
     cn = (identity or "").strip()
     if cn.upper().startswith("CN="):
         cn = cn[3:]
@@ -214,7 +213,7 @@ def _parse(identity):
     return who.strip(), sep, world.strip()
 
 
-def admit_recording(identity, own_world=None):
+def admit_recording(identity: str, own_world: typing.Any = None) -> str | None:
     """None when the caller is admitted to `recording()`, else the refusal.
 
     The identity is the one the listener admitted (who_may.require_identity): the program homes.json
@@ -235,7 +234,7 @@ def admit_recording(identity, own_world=None):
             + (f"{OWNING_AGENT}@<any world> and " if OWNING_AGENT else "") + f"{SELF}@{mine}")
 
 
-def admit(verb, identity, own_world=None):
+def admit(verb: str, identity: str, own_world: str | None = None) -> str | None:
     """None when the caller is admitted to `verb` ('act', 'fresh' or 'credentials'), else the
     refusal sentence.
 

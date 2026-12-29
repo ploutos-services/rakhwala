@@ -217,7 +217,8 @@ def _changes(c: Correction) -> Row:
             for k, v in (c.get("columns") or {c["column"]: c["value"]}).items()}
 
 
-def apply_corrections(outstanding, timeout=30, done=None):
+def apply_corrections(outstanding: list[tuple[dict[str, typing.Any], typing.Any, typing.Any]], timeout: int = 30,
+                      done: list[typing.Any] | None = None) -> list[tuple[dict[str, typing.Any], dict[str, typing.Any]]]:
     """Write each outstanding correction through the door it DECLARES. [(c, reply)] in order.
 
     `done`, when the caller hands one, is filled AS EACH WRITE LANDS, so a refusal part way
@@ -267,13 +268,13 @@ def apply_corrections(outstanding, timeout=30, done=None):
     return done
 
 
-def _moved(c):
+def _moved(c: dict[str, typing.Any]) -> tuple[str, str]:
     """What a retire and a post are of together: the device, for its routes; else the row."""
     m = c["match"]
     return c["table"], m["device_key"] if "device_key" in m else corrections_declared.correction_address(c)
 
 
-def _send(corrections, timeout, done):
+def _send(corrections: list[tuple[dict[str, typing.Any], typing.Any, typing.Any]], timeout: int, done: list[typing.Any]) -> None:
     """Each through its door, in order; `done` is filled as each lands."""
     for c, row_key, _have in corrections:
         if c.get("door") == "retire":

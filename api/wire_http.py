@@ -10,10 +10,13 @@ THE GENERIC KIND'S driver rows are data: each call a method, a path, a query and
 renders. The parsing of what they answer is each driver's own module (`hue.py`, `powerview.py`).
 Neither holds a session: one request per exchange.
 """
+import collections.abc
 import http.cookiejar
 import json as _json
 import sys
 import time
+import types
+import typing
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -40,7 +43,7 @@ SESSION_LOST = None
 VOLATILES = ()
 
 
-def new(recorder=None):
+def new(recorder: 'wire.Recorder | None' = None) -> 'HttpWire':
     return HttpWire(sys.modules[__name__], recorder)
 
 
@@ -51,30 +54,30 @@ class HttpWire:
     driver set on it, its bearer. The kind's module names its timeouts, its preparer and its
     exclusions; a driver hands it a raw credential and the wire builds the encoding."""
 
-    def __init__(self, kind, recorder=None):
+    def __init__(self, kind: types.ModuleType, recorder: 'wire.Recorder | None' = None) -> None:
         self.kind = kind                 # the kind's wire module
         self.recorder = recorder
         self.secrets = wire.Secrets()
-        self.headers = {}                # set by the driver on the session (nexia's api key)
+        self.headers: dict[typing.Any, typing.Any] = {}                # set by the driver on the session (nexia's api key)
         self.jar = http.cookiejar.CookieJar()
-        self.bearer = None
-        self.expires_at = None           # a token kind's clock, read by the reach
-        self.sent = []                   # (class, method, safe url), what the suite counts
-        self._requests = None
-        self.on_answered = None          # clears a bypass mark at the first answered read
-        self.prepared = None             # the last request as prepared, substituted
+        self.bearer: str | None = None
+        self.expires_at: float | None = None           # a token kind's clock, read by the reach
+        self.sent: list[typing.Any] = []                   # (class, method, safe url), what the suite counts
+        self._requests: typing.Any = None
+        self.on_answered: collections.abc.Callable[..., typing.Any] | None = None          # clears a bypass mark at the first answered read
+        self.prepared: dict[str, typing.Any] | None = None             # the last request as prepared, substituted
 
-    def answered(self):
+    def answered(self) -> None:
         """The owner's word that an exchange on this session answered: a token a bypass
         minted is an ordinary token from here on."""
         clear, self.on_answered = self.on_answered, None
         if clear is not None:
             clear()
 
-    def expired(self):
+    def expired(self) -> bool:
         return self.expires_at is not None and self.expires_at - 300 <= time.time()
 
-    def close(self):
+    def close(self) -> None:
         s, self._requests = self._requests, None
         if s is not None:
             try:
@@ -82,14 +85,16 @@ class HttpWire:
             except Exception:
                 logger.exception("wire_http: close")
 
-    def safe(self, url):
+    def safe(self, url: str) -> str:
         """A URL as a refusal may carry it: no query, every secret substituted."""
         p = urllib.parse.urlparse(url or "")
         bare = f"{p.scheme}://{p.netloc}{p.path}" if p.scheme else (url or "").split("?")[0]
         return self.secrets(bare)
 
-    def send(self, cls, method, url, *, headers=None, json=None, form=None, data=None,
-             basic=None, bearer=None, redirects=True, query=None):
+    def send(self, cls: str, method: str, url: str, *, headers: dict[str, str] | None = None,
+             json: dict[str, typing.Any] | None = None, form: dict[str, str] | None = None, data: bytes | None = None,
+             basic: tuple[str, str] | None = None, bearer: str | None = None, redirects: bool = True,
+             query: dict[str, str] | None = None) -> 'wire.Answer':
         """One exchange at the kind's timeout for `cls`. Never raises on an HTTP status: the
         driver and the kind's arms read it. Raises Unanswered on no answer."""
         timeout = self.kind.TIMEOUTS[cls]
@@ -120,7 +125,8 @@ class HttpWire:
             self._record(method, url, hdrs, got)
         return got
 
-    def _prepared_view(self, method, url, hdrs, json_body, form, basic, tok):
+    def _prepared_view(self, method: str, url: str, hdrs: dict[str, str], json_body: dict[str, typing.Any] | None,
+                       form: dict[str, str] | None, basic: tuple[str, str] | None, tok: str | None) -> dict[str, typing.Any]:
         """THE REQUEST AS THE WIRE PREPARED IT, SUBSTITUTED IN ITS OWN ENCODING: a `Basic`
         header and a form body carry the placeholder encoded as the wire encodes the value —
         never the encoded live value — before the key's exclusions."""
@@ -142,14 +148,15 @@ class HttpWire:
 
     # THE TWO PREPARERS: the standard library's, and `requests` for a kind whose vendor edge
     # refuses the standard library's client fingerprint. The kind's module names which.
-    def _verifies(self, url):
+    def _verifies(self, url: str) -> bool:
         """Whether the certificate at `url` is checked: always, but for the box in the house a kind
         names by TLS_VERIFY = False; its vendor's own hosts, TLS_VERIFY_HOSTS, are checked still."""
         if getattr(self.kind, "TLS_VERIFY", True):
             return True
         return urllib.parse.urlsplit(url).hostname in getattr(self.kind, "TLS_VERIFY_HOSTS", ())
 
-    def _send_urllib(self, method, url, hdrs, body, timeout, redirects):
+    def _send_urllib(self, method: str, url: str, hdrs: dict[str, typing.Any], body: bytes | None, timeout: int,
+                     redirects: bool) -> 'wire.Answer':
         handlers: list[urllib.request.BaseHandler] = [urllib.request.HTTPCookieProcessor(self.jar)]
         if not self._verifies(url):
             import ssl
@@ -176,7 +183,7 @@ class HttpWire:
         except (urllib.error.URLError, OSError, TimeoutError) as e:
             raise wire.Unanswered(f"{self.safe(url)} did not answer: {_reason(e)}") from e
 
-    def _send_requests(self, method, url, hdrs, body, timeout, redirects):
+    def _send_requests(self, method: str, url: str, hdrs: dict[str, str], body: typing.Any, timeout: int, redirects: bool) -> typing.Any:
         try:
             import requests
         except ImportError as e:
@@ -197,15 +204,15 @@ class HttpWire:
                            r.content, r.url)
 
     # ── the recording ──────────────────────────────────────────────────────────────
-    def key(self, method, url, hdrs):
+    def key(self, method: str, url: str, hdrs: dict[str, str]) -> typing.Any:
         return http_key(self.kind, self.secrets, method, url, hdrs)
 
-    def _record(self, method, url, hdrs, got):
+    def _record(self, method: str, url: str, hdrs: dict[str, str], got: 'wire.Answer') -> None:
         record_answer(self.recorder, self.kind, self.secrets, method, url, hdrs, got.status,
                       got.headers, got.text())
 
 
-def http_key(kind, secrets, method, url, hdrs):
+def http_key(kind: types.ModuleType, secrets: 'wire.Secrets', method: str, url: str, hdrs: dict[str, str]) -> list[typing.Any]:
     """THE HTTP KEY: the kind, the method, the substituted path and query (the kind's
     volatiles a placeholder), and the substituted headers of the prepared request minus the
     kind's exclusion — the library's defaults and the wire's own credential and cookie headers.
@@ -219,7 +226,8 @@ def http_key(kind, secrets, method, url, hdrs):
                    if k.lower() not in excluded)]
 
 
-def record_answer(recorder, kind, secrets, method, url, hdrs, status, headers, body):
+def record_answer(recorder: typing.Any, kind: types.ModuleType, secrets: 'wire.Secrets', method: str, url: str,
+                  hdrs: dict[str, str], status: int, headers: dict[str, str], body: str) -> dict[str, typing.Any]:
     """THE HTTP ANSWER: the status, the headers minus the wire's own, and the body —
     headers kept because drivers parse `Location` and `Set-Cookie`; a cookie kept as its shape.
     Returns the answer kept, so a body read later can be added to it."""
@@ -234,15 +242,16 @@ def record_answer(recorder, kind, secrets, method, url, hdrs, status, headers, b
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
+    def redirect_request(self, req: typing.Any, fp: typing.Any, code: typing.Any, msg: typing.Any, headers: typing.Any,
+                         newurl: typing.Any) -> None:
         return None
 
 
-def _reason(e):
+def _reason(e: typing.Any) -> typing.Any:
     return getattr(e, "reason", None) or type(e).__name__
 
 
-def _volatile(url, names):
+def _volatile(url: str, names: tuple[typing.Any, ...]) -> str:
     """The kind's declared volatile query parameters, substituted by a placeholder."""
     if not names or "?" not in (url or ""):
         return url
@@ -252,7 +261,7 @@ def _volatile(url, names):
     return base + "?" + urllib.parse.urlencode(parts, safe="{}")
 
 
-def _cookie_shape(value):
+def _cookie_shape(value: str) -> str:
     """A Set-Cookie line kept as its shape: each cookie's name, its value a placeholder."""
     out = []
     for part in str(value).split(","):

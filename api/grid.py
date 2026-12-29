@@ -28,6 +28,7 @@ REFUSES to build one without both — a rule enforced by the constructor cannot 
 the next field added.
 """
 
+import collections.abc
 import concurrent.futures
 import datetime
 import json
@@ -65,11 +66,11 @@ class Unstamped(Exception):
     """A reading was built without an as_of or without a freshness flag."""
 
 
-def _now():
+def _now() -> str:
     return datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _reading(field, value, as_of, freshness):
+def _reading(field: str, value: bool | float, as_of: str | None, freshness: str | None) -> dict[str, typing.Any]:
     """The ONLY constructor for a reading in this response, and it refuses the unstamped.
 
     A test proves no reading can be serialised without a timestamp and
@@ -86,7 +87,7 @@ def _reading(field, value, as_of, freshness):
     return {"field": field, "value": value, "as_of": as_of, "freshness": freshness}
 
 
-def _labels():
+def _labels() -> dict[str, str]:
     """category -> the name a person reads. the device_type table owns it, one row per category.
 
     IT CANNOT COME FROM item-types.json, and the first live grid is why. That file's page
@@ -99,7 +100,7 @@ def _labels():
     return {t["type"]: t.get("label") or t["type"] for t in register.device_types()}
 
 
-def _page_types():
+def _page_types() -> dict[str, list[str]]:
     """category -> the finer names the classifier uses for it, which a cell holding five
     kinds of appliance genuinely needs. Reported beside the label, never instead of it."""
     out: dict = {}
@@ -109,18 +110,18 @@ def _page_types():
     return {k: sorted(v) for k, v in out.items()}
 
 
-def _types():
+def _types() -> dict[str, dict[str, typing.Any]]:
     return {t["type"]: t for t in register.device_types()}
 
 
-def _freshness_of(type_row, field):
+def _freshness_of(type_row: dict[str, typing.Any], field: str) -> str | None:
     for s in type_row.get("state", []):
         if s["field"] == field:
             return s.get("freshness")
     return None
 
 
-def _worst(freshnesses):
+def _worst(freshnesses: collections.abc.Iterable[typing.Any]) -> str | None:
     """The freshness a cell inherits: the least-trusted of the readings under it."""
     present = [f for f in freshnesses if f in _TRUST]
     if not present:
@@ -153,7 +154,7 @@ def _worst(freshnesses):
 _LAST: dict = {}
 
 
-def _remember(row):
+def _remember(row: dict[str, typing.Any]) -> None:
     """Keep a successful reading so `read=false` has something true to say about this cell."""
     if row.get("reading") is None:
         return
@@ -183,7 +184,7 @@ def _cell(device: dict, **reading: typing.Any) -> dict:
     }
 
 
-def _structure_only(device):
+def _structure_only(device: dict[str, typing.Any]) -> dict[str, typing.Any]:
     """The row `read=false` serves: no driver is called, and the last reading is offered as
     what it is."""
     row = _cell(device, unread="not read: this request asked for structure only",
@@ -198,7 +199,7 @@ def _structure_only(device):
     return row
 
 
-def _read_one(device, types):
+def _read_one(device: dict[str, typing.Any], types: dict[str, dict[str, typing.Any]]) -> dict[str, typing.Any]:
     """One device's headline reading, or the reason there is none. Never raises."""
     type_row = types.get(device["type"], {})
     headline = type_row.get("headline")
@@ -260,7 +261,7 @@ def _read_one(device, types):
     return row
 
 
-def _summary(rows):
+def _summary(rows: list[dict[str, typing.Any]]) -> dict[str, typing.Any]:
     """One summary naming N and the state that matters — agreement, or the exception.
 
     The rule is agreement-or-exception rather than a worst-case, because the purpose
@@ -280,7 +281,7 @@ def _summary(rows):
                      if rows else "none"),
         }
 
-    def key(r):
+    def key(r: dict[str, typing.Any]) -> str:
         return json.dumps(r["reading"]["value"], sort_keys=True, default=str)
 
     counts: dict = {}
@@ -365,7 +366,7 @@ def _absent(categories: list[str], labels: dict, page_types: dict, unknown_detai
             for c in categories]
 
 
-def build(read=True, houses=homes.NAMES, include_gateway_children=True):
+def build(read: bool = True, houses: tuple[str, str] = homes.NAMES, include_gateway_children: bool = True) -> dict[str, typing.Any]:
     """One row per category present in any home, each with a side per home.
 
     `include_gateway_children=False` composes from the committed inventory alone — no shade,

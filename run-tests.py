@@ -9,11 +9,12 @@ import os
 import pathlib
 import subprocess
 import sys
+import typing
 
 ROOT = pathlib.Path(__file__).resolve().parent
 
 
-def run(path):
+def run(path: typing.Any) -> tuple[str, int, str] | tuple[typing.Any, str, str]:
     env = {k: v for k, v in os.environ.items() if k not in ("ALERTS_API_URL", "ALERT_IDENTITY_DIR")}
     try:
         p = subprocess.run([sys.executable, path.name], cwd=ROOT, env=env, capture_output=True, text=True, timeout=180, check=False)

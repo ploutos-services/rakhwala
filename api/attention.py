@@ -20,7 +20,7 @@ from logic import memory, settings
 
 # A HOME THAT DOES NOT RUN A RULE says nothing of it in rules.json, and has no such device to judge.
 # A rule the file half tells stops this program, by name.
-def _rule(name) -> typing.Any:
+def _rule(name: str) -> typing.Any:
     try:
         return importlib.import_module(f"logic.{name}")
     except settings.NoSuchRule:
@@ -45,18 +45,18 @@ SHADE_SAYS = {"low-battery": "Its battery is low.",
               "no-contact": "Its gateway cannot reach it."}
 
 
-def _value(cells, field):
+def _value(cells: dict[str, dict[str, typing.Any]], field: str) -> typing.Any:
     """(value, as_of) of a reading that may be judged; (None, None) for one absent or too old."""
     cell = (cells or {}).get(field)
     non_act, _why = memory.grade(cell)
     return (None, None) if non_act or cell is None else (cell.get("value"), cell.get("as_of"))
 
 
-def _call(code, says, as_of, detail=None):
+def _call(code: str, says: str, as_of: typing.Any, detail: str | None = None) -> dict[str, typing.Any]:
     return {"code": code, "says": says, "detail": detail, "as_of": as_of}
 
 
-def _ups(key, cells):
+def _ups(key: str, cells: dict[str, dict[str, typing.Any]]) -> list[dict[str, str]]:
     judge = next((u[3] for u in (ups.UNITS if ups else ()) if u[0] == key), None)
     if judge is None:
         return []
@@ -65,7 +65,7 @@ def _ups(key, cells):
     return [_call(c, UPS_SAYS[c], at, said) for c, said in judge(cells)[1] if c in UPS_SAYS]
 
 
-def _shade(key, cells):
+def _shade(key: str, cells: dict[str, dict[str, typing.Any]]) -> list[dict[str, str]]:
     if shades is None:
         return []
     word, cls, said = shades.classify(cells)
@@ -73,7 +73,7 @@ def _shade(key, cells):
         if word == "BAD" else []
 
 
-def _coffee(key, cells):
+def _coffee(key: str, cells: dict[str, dict[str, typing.Any]]) -> list[dict[str, typing.Any]]:
     got, at = _value(cells, "signals")
     got = got if isinstance(got, dict) else {}
     return ([_call("fault", "It reports a fault.", at)] if got.get("failure") is True else []) + \
@@ -81,13 +81,13 @@ def _coffee(key, cells):
          else [])
 
 
-def _charger(key, cells):
+def _charger(key: str, cells: dict[str, dict[str, typing.Any]]) -> list[dict[str, str]]:
     got, at = _value(cells, "alerts")
     return [_call("fault", "It reports a fault.", at, ", ".join(str(x) for x in got))] \
         if isinstance(got, list) and got else []
 
 
-def _eero(key, cells):
+def _eero(key: str, cells: dict[str, dict[str, typing.Any]]) -> list[dict[str, typing.Any]]:
     online, at = _value(cells, "online")
     if online is False:
         return [_call("offline", "It is offline.", at)]
@@ -96,29 +96,29 @@ def _eero(key, cells):
         if status not in (None, "green") else []
 
 
-def _laundry(key, cells):
+def _laundry(key: str, cells: dict[str, dict[str, typing.Any]]) -> list[dict[str, typing.Any]]:
     got, at = _value(cells, "run_state")
     if got == "ERROR":
         return [_call("fault", "It stopped with an error.", at)]
     return [_call("finished", "It is done and can be emptied.", at)] if got == "END" else []
 
 
-def _oven(key, cells):
+def _oven(key: str, cells: dict[str, dict[str, typing.Any]]) -> list[dict[str, str]]:
     got, at = _value(cells, "online")
     return [_call("offline", "It is offline.", at, str(got))] if got not in (None, "ONLINE") else []
 
 
-def _pool(key, cells):
+def _pool(key: str, cells: dict[str, dict[str, typing.Any]]) -> list[dict[str, str]]:
     got, at = _value(cells, "alarm")
     return [_call("fault", "It reports an alarm.", at, str(got))] if got else []
 
 
-def _thermostat(key, cells):
+def _thermostat(key: str, cells: dict[str, dict[str, typing.Any]]) -> list[dict[str, typing.Any]]:
     got, at = _value(cells, "reachable")
     return [_call("offline", "Its maker's service cannot reach it.", at)] if got is False else []
 
 
-def _doorbell(key, cells):
+def _doorbell(key: str, cells: dict[str, dict[str, typing.Any]]) -> list[dict[str, typing.Any]]:
     connected, at = _value(cells, "connected")
     out = [_call("offline", "It is offline.", at)] if connected is False else []
     pct, at = _value(cells, "battery_pct")
@@ -142,7 +142,7 @@ WATCHES = {
 }
 
 
-def calls(rows, state):
+def calls(rows: typing.Any, state: dict[str, typing.Any]) -> dict[str, typing.Any]:
     """The answer, from the register's rows and a keyless `state()`. Pure: it reads no clock but the
     readings' age and asks nobody."""
     readings, devices = (state or {}).get("readings") or {}, []

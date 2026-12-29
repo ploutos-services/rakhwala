@@ -19,12 +19,18 @@ NOT TESTED, refused rather than risked: on/off toggles and open/close on a garag
 a visible test there switches an appliance or moves an entrance. Those are NEEDS-A-PERSON.
 """
 import collections
+import collections.abc
 import datetime
 import json
 import sys
+import typing
 
 import homes
 from logic import door, memory, running
+
+if typing.TYPE_CHECKING:
+    import ledger
+
 
 RULE = memory.Rule("command-check", converges=False)
 
@@ -44,7 +50,7 @@ INFRASTRUCTURE = "infrastructure"
 ONE_WAY = {"drape"}   # RTS radio: no state read exists, commanded-only is the ceiling
 
 
-def plan_for(t, value):
+def plan_for(t: str | None, value: float | None) -> tuple[str, str, str, float, float] | None:
     """The visible nudge for one device: (verb, field, param, current, nudged) or None."""
     if t not in VALUE_VERB:
         return None
@@ -61,13 +67,14 @@ def plan_for(t, value):
 
 
 class Walk:
-    def __init__(self, book=None, act=None, out=print, ask=input):
+    def __init__(self, book: typing.Any = None, act: collections.abc.Callable[..., typing.Any] | None = None,
+                 out: collections.abc.Callable[..., typing.Any] = print, ask: collections.abc.Callable[..., typing.Any] = input) -> None:
         self.book = book or memory.Book(RULE)
         self.act = act or door.act
         self.out = out
         self.ask = ask
 
-    def run(self, house, yes=False, listing=False):
+    def run(self, house: str, yes: bool = False, listing: bool = False) -> int:
         try:
             rows = door.composition()
         except (door.Unreachable, door.Refused) as e:
@@ -173,8 +180,10 @@ class Walk:
                         "watched": not yes}, seen, ledger_ref=r2.get("ledger_ref"))
         return PASSED if ok else FAILED
 
-    def _row(self, key, decision, seen=(), ledger_ref=None, non_act=None, reason=None,
-             complete=True):
+    def _row(self, key: str, decision: dict[str, typing.Any],
+             seen: list[dict[str, typing.Any]] | tuple[typing.Any, ...] = (), ledger_ref: str | None = None,
+             non_act: str | None = None, reason: str | None = None,
+             complete: bool = True) -> dict[str, typing.Any]:
         return self.book.write(self.book.row(key, memory.on("request"), list(seen), decision,
                                              ledger_ref=ledger_ref, non_act=non_act,
                                              reason=reason, complete=complete))
@@ -208,7 +217,9 @@ def _folded(rows: list[dict] | None = None) -> tuple[dict, dict, str | None]:
     return proven, commanded, unread
 
 
-def report(house, stale_days, list_never=False, out=print, rows=None, partial=None):
+def report(house: str | None, stale_days: int, list_never: bool = False,
+           out: collections.abc.Callable[..., typing.Any] = print, rows: list[dict[str, typing.Any]] | None = None,
+           partial: tuple[list[dict[str, typing.Any]], list[typing.Any]] | None = None) -> int:
     """The command ledger, folded per device: what is tested, when, and by what.
 
     PROVEN: a command accepted AND read back true. COMMANDED-ONLY: the wire took it and no read-back
@@ -224,7 +235,7 @@ def report(house, stale_days, list_never=False, out=print, rows=None, partial=No
     known = {d.get("name") for d in devs}
     now = datetime.datetime.now(datetime.UTC)
 
-    def age_days(when):
+    def age_days(when: str) -> int | None:
         t = memory.parse_at(when)
         return None if t is None else (now - t).days
 
@@ -272,13 +283,13 @@ def report(house, stale_days, list_never=False, out=print, rows=None, partial=No
     return 1 if unread else 0
 
 
-def _partial():
+def _partial() -> tuple[list[typing.Any], list[typing.Any]]:
     return door.partial()
 
 
 # ── a row a rule left in the journal ─────────────────────────────────────────────────────────────
 
-def rows_in(lines):
+def rows_in(lines: typing.Any) -> tuple[list[dict[str, typing.Any]], list[str]]:
     """(rows, wrong): each whole decision row a `ledger-unwritten` or `ledger-lost` line carries, once,
     and what is wrong with every other such line. A line that only counts rows carries none."""
     rows, wrong, seen = [], [], set()
@@ -303,7 +314,7 @@ def rows_in(lines):
     return rows, wrong
 
 
-def _saved(store, r):
+def _saved(store: typing.Any, r: dict[str, typing.Any]) -> dict[str, typing.Any] | None:
     """The stored row of this row's rule, subject, time and number, or None."""
     from urllib.parse import urlencode
     got = store.get(urlencode({"rule": r["rule"], "subject": r["subject"], "at": r["at"],
@@ -311,17 +322,17 @@ def _saved(store, r):
     return memory.ledger._decoded(dict(got[0])) if got else None
 
 
-def _differ(a, b):
+def _differ(a: dict[str, typing.Any], b: dict[str, typing.Any]) -> list[str]:
     """The columns in which two rows differ; one instant in two forms is one instant."""
     return [c for c in memory.ledger.DECISION_COLUMNS
             if (memory.parse_at(a[c]) != memory.parse_at(b.get(c)) if c == "at" else a[c] != b.get(c))]
 
 
-def save_rows(lines, out=print, store=None):
+def save_rows(lines: typing.Any, out: collections.abc.Callable[..., typing.Any] = print, store: 'ledger.Store | None' = None) -> int:
     """Save the rows the lines carry, oldest first, and read each back. A row that is there is left
     as it is. rc 1 when a line is wrong, a row there differs, or a row could not be saved."""
     ledger = memory.ledger
-    store = store or ledger.LOGIC
+    into = store or ledger.LOGIC
     rows, wrong = rows_in(lines)
     bad, saved = len(wrong), 0
     for w in wrong:
@@ -329,11 +340,11 @@ def save_rows(lines, out=print, store=None):
     for r in sorted(rows, key=memory._key_of):
         name = f"{r['rule']} {r['subject']} at {r['at']} number {r['seq']}"
         try:
-            there = _saved(store, r)
+            there = _saved(into, r)
             if there is None:
-                store.put(r)
+                into.put(r)
                 saved += 1
-                there, word = _saved(store, r), "saved, and read back equal"
+                there, word = _saved(into, r), "saved, and read back equal"
             else:
                 word = "is there already; not saved again"
         except (ledger.StoreUnavailable, ledger.RowsRefused) as e:
@@ -351,7 +362,7 @@ def save_rows(lines, out=print, store=None):
     return 1 if bad else 0
 
 
-def run(argv, out=print):
+def run(argv: list[str], out: collections.abc.Callable[..., typing.Any] = print) -> int:
     import argparse
     ap = argparse.ArgumentParser(prog="rakhwala.py command-check", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)

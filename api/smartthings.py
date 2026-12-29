@@ -36,11 +36,17 @@ differently on purpose.
 """
 
 
+import typing
+
 import refusals
 import seam
 import token_cache
 import web_address
 import wire
+
+if typing.TYPE_CHECKING:
+    import wire_http
+
 
 BASE = "https://api.smartthings.com/v1"
 OAUTH = "https://api.smartthings.com/oauth/token"
@@ -85,7 +91,7 @@ def _cache_read(path: str) -> dict:
     return token_cache.read(path, "SmartThings", WireError)
 
 
-def _cache_write(path, value):
+def _cache_write(path: str, value: dict[str, typing.Any]) -> None:
     try:
         token_cache.write(path, value)
     except OSError as e:
@@ -96,7 +102,8 @@ def _cache_write(path, value):
             f"window closes.") from e
 
 
-def access_token(w, seed_refresh, cache_path, client_id, client_secret, cause=None):
+def access_token(w: 'wire_http.HttpWire', seed_refresh: str, cache_path: str, client_id: str, client_secret: str,
+                 cause: str | None = None) -> str:
     """A usable access token, under the bound every token kind keeps, persisting the
     rotation whenever one is issued.
 
@@ -119,7 +126,7 @@ def access_token(w, seed_refresh, cache_path, client_id, client_secret, cause=No
     return token
 
 
-def _refresh(w, refresh_token, client_id, client_secret):
+def _refresh(w: 'wire_http.HttpWire', refresh_token: str, client_id: str, client_secret: str) -> dict[str, typing.Any]:
     """One refresh POST. Raises NotAuthorised on an HTTP refusal, WireError on a wire fault. The
     wire builds the `Basic` header from the raw pair."""
     w.secrets.add(refresh_token, "{refresh_token}")
@@ -138,7 +145,7 @@ def _refresh(w, refresh_token, client_id, client_secret):
     return got
 
 
-def _call(w, path, token, method="GET", body=None):
+def _call(w: 'wire_http.HttpWire', path: str, token: str, method: str = "GET", body: typing.Any = None) -> dict[str, typing.Any]:
     w.secrets.add(token, "{access_token}")
     try:
         a = w.send("read" if method == "GET" else "write", method, BASE + path, bearer=token,
@@ -160,14 +167,14 @@ def _call(w, path, token, method="GET", body=None):
     return a.json(path)
 
 
-def devices(w, token):
+def devices(w: 'wire_http.HttpWire', token: str) -> list[tuple[str | None, str | None, str]]:
     """Every device this token can see, as (deviceId, label, type)."""
     d = _call(w, "/devices", token)
     return [(x.get("deviceId"), x.get("label") or x.get("name"), x.get("deviceTypeName") or "")
             for x in (d.get("items") or [])]
 
 
-def read(w, device_id, token):
+def read(w: 'wire_http.HttpWire', device_id: str, token: str) -> dict[str, typing.Any]:
     """One device's state, flattened to the fields the register's type declares.
 
     The cloud returns a capability map with a value AND a timestamp per attribute. The timestamps
@@ -178,13 +185,13 @@ def read(w, device_id, token):
     d = _call(w, web_address.path("/devices/{id}/status", id=device_id), token)
     main = (d.get("components") or {}).get("main") or {}
 
-    def val(cap, attr):
+    def val(cap: str, attr: str) -> typing.Any:
         return ((main.get(cap) or {}).get(attr) or {}).get("value")
 
-    def at(cap, attr):
+    def at(cap: str, attr: str) -> str | None:
         return ((main.get(cap) or {}).get(attr) or {}).get("timestamp")
 
-    inputs = val("samsungvd.mediaInputSource", "supportedInputSourcesMap") or []
+    inputs: list[dict[str, typing.Any]] = val("samsungvd.mediaInputSource", "supportedInputSourcesMap") or []
     return {
         "on": val("switch", "switch") == "on",
         "volume": val("audioVolume", "volume"),
@@ -213,7 +220,7 @@ def read(w, device_id, token):
 # and 409 ConflictError means the DEVICE declined.
 
 
-def arm(verb, address, values, **_):
+def arm(verb: str, address: str, values: dict[str, typing.Any], **_: object) -> tuple[int, dict[str, typing.Any]]:
     """Samsung's cloud — the door the phone app actually uses.
 
     READ ONLY FOR NOW, and the reason is a measurement rather than caution: the only command
@@ -254,7 +261,7 @@ def arm(verb, address, values, **_):
         raise seam._refuse(e) from e
 
 
-def sign_in(values):
+def sign_in(values: dict[str, typing.Any]) -> 'wire_http.HttpWire':
     w = seam.wire_for("https-smartthings")
     seed, cache, *client = values["smartthings"]
     bearer = access_token(w, seed, cache, client[0], client[1], cause=values.get("cause"))

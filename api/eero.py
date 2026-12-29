@@ -30,6 +30,7 @@ as one field, so the driver reads the client back and refuses when it does not h
 """
 
 import time
+import typing
 
 import refusals
 import seam
@@ -50,11 +51,12 @@ class SessionLost(WireError):
     """The cloud refused the session token: a person signs in again (design section 4)."""
 
 
-def _headers(token):
+def _headers(token: str) -> dict[str, str]:
     return {"Cookie": f"{SESSION_COOKIE}={token}"}
 
 
-def _call(w, cls, method, path, token, json=None, data=None, form=None):
+def _call(w: typing.Any, cls: str, method: str, path: str, token: str, json: dict[str, bool] | None = None,
+          data: bytes | None = None, form: dict[str, str] | None = None) -> typing.Any:
     """One exchange: the envelope's `data`, or WireError naming the cloud's own error code."""
     try:
         headers = _headers(token)
@@ -82,14 +84,14 @@ def _call(w, cls, method, path, token, json=None, data=None, form=None):
     return got.get("data")
 
 
-def _unit(w, cls, address, token):
+def _unit(w: typing.Any, cls: str, address: str, token: str) -> dict[str, typing.Any]:
     unit = _call(w, cls, "GET", web_address.given_path(address), token)
     if not isinstance(unit, dict) or not unit.get("url"):
         raise WireError(f"the eero cloud answered {address} with no unit")
     return unit
 
 
-def read(w, address, token):
+def read(w: typing.Any, address: str, token: str) -> dict[str, typing.Any]:
     """One unit's state, in the fields the register's `mesh-node` type declares."""
     u = _unit(w, "read", address, token)
     status = u.get("status")
@@ -107,7 +109,7 @@ def read(w, address, token):
     }
 
 
-def restart(w, address, token):
+def restart(w: typing.Any, address: str, token: str) -> dict[str, str]:
     """Restart one unit. The cloud's 201 carries no state; the door reads `online` back."""
     # THE WRITE GATE, AT THE WIRE: the owner writes only a reach it owns,
     # and any other process writes nothing. Reads are untouched.
@@ -121,21 +123,21 @@ def restart(w, address, token):
     return {"sent": "reboot"}
 
 
-def _client_mac(client):
+def _client_mac(client: str | None) -> str:
     mac = (client or "").strip().lower().replace("-", ":")
     if len(mac) != 17 or set(mac) - MAC_CHARS:
         raise WireError(f"{client!r} is not a MAC address (aa:bb:cc:dd:ee:ff)")
     return mac
 
 
-def _network(u, address):
+def _network(u: dict[str, typing.Any], address: str) -> str:
     path = ((u.get("network") or {}).get("url") or "")
     if not path.startswith("/2.2/networks/"):
         raise WireError(f"the eero cloud names no network for {address}")
     return path.split("/")[-1]
 
 
-def set_paused(w, address, token, client, paused):
+def set_paused(w: typing.Any, address: str, token: str, client: str | None, paused: bool) -> dict[str, typing.Any]:
     """Pause or resume one client's internet on the unit's network, then read it back."""
     import ownership
     mac = _client_mac(client)
@@ -156,13 +158,13 @@ def set_paused(w, address, token, client, paused):
     raise WireError(f"the cloud accepted paused={bool(paused)} for {mac} and reads back {got}")
 
 
-def _led_path(u, address):
+def _led_path(u: dict[str, typing.Any], address: str) -> str:
     """The unit's published `led_action` link, else its own path's `/led`."""
     link = ((u.get("resources") or {}).get("led_action") or "")
     return web_address.given_path(link if link.startswith("/2.") else address + "/led")
 
 
-def set_led(w, address, token, on):
+def set_led(w: typing.Any, address: str, token: str, on: bool) -> dict[str, typing.Any]:
     """Turn the unit's status light on or off. The door reads `led` back."""
     import ownership
     ownership.assert_may_write(f"eero: led_on={bool(on)} on {address}")
@@ -172,7 +174,7 @@ def set_led(w, address, token, on):
     return {"sent": "led", "led": bool(on)}
 
 
-def set_guest_network(w, address, token, on):
+def set_guest_network(w: typing.Any, address: str, token: str, on: bool) -> dict[str, typing.Any]:
     """Enable or disable the guest network of the unit's own network, then read it back.
 
     The write drops guest clients while it takes effect, so the guest network is read first and a
@@ -193,7 +195,7 @@ def set_guest_network(w, address, token, on):
     return {"sent": "guest_network", "network": network, "guest_network": got}
 
 
-def arm(verb, address, values, **_):
+def arm(verb: str, address: str, values: dict[str, typing.Any], **_: object) -> tuple[int, dict[str, typing.Any]]:
     """eero mesh units through the eero cloud. The session
     token travels in a cookie; the wire substitutes it in every refusal and recording. A restart's
     201 carries no state, so the door reads back; a pause reads its own client back."""

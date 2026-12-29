@@ -42,6 +42,7 @@ after the debt is paid and only for the window. A debt names its local `day`; to
 matched by `day`, never by instant, so a daylight-saving change within a day moves neither. This job
 reads no gateway and runs no other rule.
 """
+import collections.abc
 import datetime
 import typing
 
@@ -57,7 +58,7 @@ DEVICE = SAID["device"]                      # its register key, the one subject
 ZONE = homes.zone_of(SAID["home"])           # the home's zone
 
 
-def window(said):
+def window(said: dict[str, typing.Any]) -> tuple[datetime.time, datetime.time, datetime.time]:
     """(the on, the off, the end of the hour after the off), local. The off follows the on, and that
     hour ends, within one day: the rule's debt and its morning are each a day's."""
     on, off = (settings.hour("timed", n, said[n]) for n in ("on", "off"))
@@ -100,7 +101,7 @@ CONNECT_FAILED = "connect-failed"            # the tuya wire's failed connect (a
 NOT_CONNECTED = "owner-not-connected"        # the door client's failed connect
 NO_REASON_503 = "http-503"                   # a 503 naming no reason: the register composing
 
-def not_sent(outcome):
+def not_sent(outcome: dict[str, typing.Any]) -> bool:
     """Whether nothing reached the device: read from the reason of every `accepted: false`."""
     if outcome.get("accepted"):
         return False
@@ -109,7 +110,7 @@ def not_sent(outcome):
             or (reason == NO_REASON_503 and outcome.get("status") == 503))
 
 
-def debt_day(row):
+def debt_day(row: dict[str, typing.Any] | None) -> typing.Any:
     """The local day a row's debt names: the day it carries, or the day it paid."""
     if not row:
         return None
@@ -119,34 +120,36 @@ def debt_day(row):
     return (((row.get("decision") or {}).get("paid")) or {}).get("day")
 
 
-def _decision(row):
+def _decision(row: dict[str, typing.Any] | None) -> typing.Any:
     return ((row or {}).get("decision") or {}).get("decision")
 
 
-def _on_verified(row):
+def _on_verified(row: dict[str, typing.Any] | None) -> bool:
     return bool(((row or {}).get("decision") or {}).get("on_verified"))
 
 
-def _taken_once(row):
+def _taken_once(row: dict[str, typing.Any] | None) -> bool:
     """Whether the row's one `on` was accepted by the device, and none was sent after it."""
     d = (row or {}).get("decision") or {}
     acts = d.get("acts") or []
     return not d.get("again") and bool(acts) and acts[-1].get("accepted") is True
 
 
-def _said(row):
+def _said(row: dict[str, typing.Any] | None) -> list[str]:
     return list(((row or {}).get("decision") or {}).get("said") or [])
 
 
-def _morning(row):
+def _morning(row: dict[str, typing.Any] | None) -> typing.Any:
     return ((row or {}).get("decision") or {}).get("morning")
 
 
 class Timed:
     """One run of the rule. `now` is the UTC clock; `act` and `state` are the door's."""
 
-    def __init__(self, book=None, act=None, state=None, now=None, out=print,
-                 flush_budget=memory.BUDGET_SECONDS, zone=ZONE):
+    def __init__(self, book: 'memory.Book | None' = None, act: collections.abc.Callable[..., typing.Any] | None = None,
+                 state: collections.abc.Callable[..., typing.Any] | None = None,
+                 now: collections.abc.Callable[..., typing.Any] | None = None, out: collections.abc.Callable[..., typing.Any] = print,
+                 flush_budget: float = memory.BUDGET_SECONDS, zone: datetime.tzinfo | str = ZONE) -> None:
         self.book = book or memory.Book(RULE)
         self.act = act or door.act
         self.state = state or door.state
@@ -154,13 +157,13 @@ class Timed:
         self.zone = zone
         self.out = out
         self.flush_budget = flush_budget
-        self.red = []
+        self.red: list[typing.Any] = []
 
-    def fail(self, name, detail=""):
+    def fail(self, name: str, detail: typing.Any = "") -> None:
         self.red.append(name)
         self.out(f"FAIL  {name}" + (f"  {detail}" if detail else ""))
 
-    def _issue(self, verb):
+    def _issue(self, verb: str) -> typing.Any:
         got = self.act(DEVICE, verb, {}, by=NAME, timeout=TIMEOUT_SECONDS)
         self.out(f"    {DEVICE}: {verb} -> accepted={got.get('accepted')} "
                  f"verified={got.get('verified')}"
@@ -168,18 +171,18 @@ class Timed:
         return got
 
     @staticmethod
-    def _act_of(verb, got):
+    def _act_of(verb: str, got: dict[str, typing.Any]) -> dict[str, typing.Any]:
         return {"key": DEVICE, "verb": verb, "accepted": got.get("accepted"),
                 "verified": got.get("verified"), "reason": got.get("reason"),
                 "ledger_ref": got.get("ledger_ref")}
 
     # -- the house's clock --------------------------------------------------------------------
-    def local_now(self, now):
+    def local_now(self, now: datetime.datetime) -> tuple[datetime.datetime | None, str | None]:
         """(local datetime, None), or (None, why) where the house's zone does not load."""
         return clock.local(now, self.zone)
 
     # -- one run ------------------------------------------------------------------------------
-    def run(self):
+    def run(self) -> list[str]:
         """Read the memory, pay a due debt, decide the window. Returns the red names."""
         self.red = []
         now = self._now = self.now()
@@ -197,7 +200,7 @@ class Timed:
         self._say(now, base, local)
         return self.red
 
-    def _unreadable(self, now):
+    def _unreadable(self, now: datetime.datetime) -> None:
         """No row and no act — except the `off`, in the hour after the window."""
         local, why = self.local_now(now)
         if local is not None and UNREADABLE_OFF[0] <= local.time() < UNREADABLE_OFF[1]:
@@ -206,7 +209,7 @@ class Timed:
             self.out(f"    no off: {why}")
         self.fail("memory-unreadable", "no row written, no on issued")
 
-    def _pay(self, now):
+    def _pay(self, now: datetime.datetime) -> None:
         """Pay a due debt with no clock but UTC, by an `off` that verified."""
         newest = self.book.newest.get(DEVICE)
         if not memory.is_owed_unpaid(newest):
@@ -242,7 +245,7 @@ class Timed:
                 complete=False, retry=memory.retry_of(got) or memory.CLOCK, owed=owed))
         self.fail("off-unpaid", name)
 
-    def _window(self, now, local):
+    def _window(self, now: datetime.datetime, local: datetime.datetime) -> None:
         today = local.date()
         newest = self.book.newest.get(DEVICE)
         closed = today if local.time() >= WINDOW[1] else today - datetime.timedelta(days=1)
@@ -290,7 +293,7 @@ class Timed:
         elif not verified:
             self.fail("on-unverified", got.get("reason") or "accepted, not verified")
 
-    def _read_back(self, now, newest):
+    def _read_back(self, now: datetime.datetime, newest: typing.Any) -> None:
         """Today's `on` was sent and not verified: the held `on` cell proves it when it is
         `true`, fresh and read after the `on` was sent. Proven, a row says so; otherwise red."""
         sent = memory.parse_at((newest.get("decision") or {}).get("sent_at"))
@@ -326,12 +329,12 @@ class Timed:
             return
         self.fail("on-unverified", f"today's on was sent and not verified — not sent again; {why}")
 
-    def _again(self, now, newest, c):
+    def _again(self, now: datetime.datetime, newest: typing.Any, c: typing.Any) -> None:
         """The day's one more `on`: a row saying it is sent lands first, so no restart sends a third."""
         self.out(f"    today's on was taken and {DEVICE}.on reads False at {c.get('as_of')} — "
                  f"sent once more")
 
-        def row(**k):
+        def row(**k: typing.Any) -> dict[str, typing.Any]:
             return self._write(self.book.row(
                 DEVICE, memory.on("retry"), readings=[memory.reading(DEVICE, "on", c)],
                 complete=False, retry=memory.CLOCK, owed=newest.get("owed"), **k))
@@ -353,7 +356,7 @@ class Timed:
 
     # -- what the home is told ---------------------------------------------------------
     @staticmethod
-    def _settled(newest, owed):
+    def _settled(newest: dict[str, typing.Any], owed: dict[str, typing.Any]) -> dict[str, typing.Any]:
         """The morning a settling row carries: the newest row's where it names this debt's day
         (a second settling row), else computed from the debt row."""
         kept = _morning(newest)
@@ -363,11 +366,11 @@ class Timed:
         return {"day": owed.get("day"), "proven": _on_verified(newest),
                 "how": how if how in HOW else "unrecorded"}
 
-    def _horizon(self):
+    def _horizon(self) -> str:
         return ((getattr(self, "_now", None) or self.now()).date()
                 - datetime.timedelta(days=SAID_DAYS)).isoformat()
 
-    def _write(self, r):
+    def _write(self, r: dict[str, typing.Any]) -> dict[str, typing.Any]:
         """Write a row with `said` copied forward and `morning` carried until a later debt's day,
         `said` trimmed to the horizon, the row's unpaid owed day and its morning day."""
         prev = self.book.newest.get(DEVICE)
@@ -386,7 +389,8 @@ class Timed:
                      or e.rpartition(":")[2] in (owed_day, morning_day)]
         return self.book.write(r)
 
-    def _conditions(self, now, base, local):
+    def _conditions(self, now: datetime.datetime, base: dict[str, typing.Any] | None,
+                    local: datetime.datetime | None) -> list[tuple[str, str]] | list[tuple[str, typing.Any | None]]:
         """(name, day) for each thing the home is to be told, read against `base`."""
         if base is None:
             return []
@@ -413,7 +417,7 @@ class Timed:
                     d += datetime.timedelta(days=1)
         return got
 
-    def _say(self, now, base, local):
+    def _say(self, now: datetime.datetime, base: dict[str, typing.Any] | None, local: datetime.datetime | None) -> None:
         """Post each condition not yet said, behind a flush; a copy row records what landed."""
         left = self.book.writer.flush(self.flush_budget)
         if left:
@@ -442,7 +446,7 @@ class Timed:
             pays=newest.get("pays")))
 
     @staticmethod
-    def _owed(today, local):
+    def _owed(today: datetime.date, local: datetime.datetime) -> dict[str, typing.Any]:
         """Today's debt: `off` at the window's local end today, its `day` and its UTC `due`."""
         due = datetime.datetime.combine(today, WINDOW[1], tzinfo=local.tzinfo)
         return {"device": DEVICE, "verb": "off", "params": {}, "day": today.isoformat(),
@@ -451,7 +455,7 @@ class Timed:
 
 # ── the entry ───────────────────────────────────────────────────────────────────────────────────
 
-def check(out=print):
+def check(out: collections.abc.Callable[..., typing.Any] = print) -> int:
     """The rule's constants, the device's cell at the door by name, and the socket row; rc 1 on the
     ground's faults."""
     out(RULE.line())
@@ -465,17 +469,17 @@ def check(out=print):
     return 1 if running.cells(readings, [(DEVICE, ("on",))], out) or not green else 0
 
 
-def cycle(rule, out=print):
+def cycle(rule: typing.Any, out: collections.abc.Callable[..., typing.Any] = print) -> int:
     """One run inside the process, under the lock a run of the plain command takes; its rows are
     handed over before the lock is let go, so the next run of either sees them."""
-    def once():
+    def once() -> int:
         rc = 1 if rule.run() else 0
         rule.book.writer.flush(rule.flush_budget)
         return rc
     return run_lock.alone(NAME, once, out)
 
 
-def run(argv, out=print, rule=None):
+def run(argv: list[str], out: collections.abc.Callable[..., typing.Any] = print, rule: typing.Any = None) -> int:
     """The subcommand: lock, one run, and in its own `finally` flush the rows."""
     import argparse
     ap = argparse.ArgumentParser(prog=f"rakhwala.py {NAME}", description=__doc__,
@@ -489,7 +493,7 @@ def run(argv, out=print, rule=None):
         rule = rule or Timed(out=out)
         return process.forever(RULE, lambda: cycle(rule, out), rule.book, out=out)
 
-    def once():
+    def once() -> typing.Any:
         memory.install_sigterm()
         mine = rule or Timed(out=out)
         return running.ended(mine.book, lambda: 1 if mine.run() else 0, out)

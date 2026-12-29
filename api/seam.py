@@ -1,13 +1,19 @@
 """What a driver's arm leans on: the wire of its kind, the session its reach holds, and a wire's verdict as the door names it."""
+import collections.abc
 import contextlib
 import importlib
 import threading
+import types
 import typing
 
 import refusals
 import wire
 
 import fault_log
+
+if typing.TYPE_CHECKING:
+    import wire_http
+
 
 logger = fault_log.logger
 
@@ -88,34 +94,34 @@ READ_VERBS = wire.READ_VERBS
 _DOOR_READING = "reading"
 
 
-def _wire_module(kind):
+def _wire_module(kind: str) -> types.ModuleType:
     return importlib.import_module(WIRE_MODULES[kind])
 
 
-def _driver_module(name):
+def _driver_module(name: str) -> types.ModuleType:
     """A driver's module, by the table alone: a name the table does not hold imports nothing."""
     if name not in DRIVER_MODULES:
         raise refusals.Refused("no-such-driver", f"no driver of this program is named {name!r}")
     return importlib.import_module(DRIVER_MODULES[name])
 
 
-def wire_for(kind):
+def wire_for(kind: str) -> typing.Any:
     """A wire of `kind` for one exchange, carrying the reach's recorder where the owner set one."""
     return _wire_module(kind).new(getattr(_SESSION, "recorder", None))
 
 
-def wire_kind(kind):
+def wire_kind(kind: str) -> types.ModuleType:
     """A wire kind's module: its timeouts, exchange counts and declarations."""
     return _wire_module(kind)
 
 
-def _held_or_new(kind, values):
+def _held_or_new(kind: str, values: dict[str, typing.Any]) -> typing.Any:
     """The reach's held wire where one is handed, else a wire made for this exchange."""
     held = values.get("session")
     return held if held is not None else wire_for(kind)
 
 
-def _refuse(e):
+def _refuse(e: typing.Any) -> 'refusals.Refused':
     """A wire's verdict as the door names it — the wire's own cost carried on the refusal, so the
     owner can tell a lost session from an unanswered read."""
     cost = getattr(e, "cost", None)
@@ -141,7 +147,9 @@ def named(reasons: dict[type[Exception], str | None]) -> typing.Iterator[None]:
         raise _refuse(e) from e
 
 
-def _bearer_session(w, token, cache_path, cache_read, cache_write):
+def _bearer_session(w: 'wire_http.HttpWire', token: typing.Any, cache_path: str,
+                    cache_read: collections.abc.Callable[..., typing.Any],
+                    cache_write: collections.abc.Callable[..., typing.Any]) -> 'wire_http.HttpWire':
     """An HTTP kind's wire as a held token session: its bearer, its clock from the cache, and —
     where a bypass minted the token — the mark cleared at the first read answered with it."""
     w.bearer = token
@@ -152,7 +160,7 @@ def _bearer_session(w, token, cache_path, cache_read, cache_write):
         state = {}
     w.expires_at = state.get("expires_at") or None
     if state.get("bypass"):
-        def clear():
+        def clear() -> None:
             cur = cache_read(cache_path) or {}
             if cur.get("bypass") and cur.get("access_token") == token:
                 cache_write(cache_path, dict(cur, bypass=False))

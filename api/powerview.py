@@ -5,7 +5,13 @@ This module is the parsing — the members read, a shade's
 state and the write's acceptance — and imports no network client: it is handed the wire.
 """
 
+import typing
+
 import web_address
+
+if typing.TYPE_CHECKING:
+    import wire_http
+
 
 
 class Unreachable(Exception):
@@ -17,7 +23,7 @@ class CannotTilt(Exception):
     refusal name: `driver-cannot` for a shade with no vanes, `precondition-unmet` for one whose
     vanes tilt only while it is closed and that is not closed."""
 
-    def __init__(self, reason, message):
+    def __init__(self, reason: str, message: str) -> None:
         super().__init__(message)
         self.reason = reason
 
@@ -28,14 +34,14 @@ class CannotTilt(Exception):
 # closed, so a tilt is admitted on it only while `positions.primary` reads 0. Every other
 # capability is refused by name: the ones the reference gives other tilt rules (2, 4, 5, 9, 10)
 # wait until a shade that reports one is in a house to be read.
-CAPABILITY_NAMES = {0: "Bottom Up", 1: "Bottom Up TiltOnClosed", 2: "Bottom Up TiltAnywhere",
+CAPABILITY_NAMES: dict[int | None, str] = {0: "Bottom Up", 1: "Bottom Up TiltOnClosed", 2: "Bottom Up TiltAnywhere",
                     3: "Vertical", 4: "Vertical TiltAnywhere", 5: "Tilt Only", 6: "Top Down",
                     7: "Top Down Bottom Up", 8: "Dual Shade Overlapped",
                     9: "Dual Shade Overlapped Tilt 90", 10: "Dual Shade Overlapped Tilt 180"}
 TILT_ON_CLOSED = {1}
 
 
-def tilt_of(payload):
+def tilt_of(payload: dict[str, typing.Any]) -> float | None:
     """The vanes' tilt 0..1, or None for a shade whose capability has no tilt — the gateway
     reports `tilt: 0` for a shade with no vanes, and that 0 is not a reading."""
     if payload.get("capabilities") not in TILT_ON_CLOSED:
@@ -43,7 +49,7 @@ def tilt_of(payload):
     return (payload.get("positions") or {}).get("tilt")
 
 
-def admit_tilt(payload):
+def admit_tilt(payload: dict[str, typing.Any]) -> None:
     """Raise CannotTilt unless this shade's own read admits a tilt now."""
     name = payload.get("ptName") or f"shade {payload.get('id')}"
     cap = payload.get("capabilities")
@@ -60,7 +66,7 @@ def admit_tilt(payload):
             f"{primary!r} — close it first")
 
 
-def check_tilt(w, address, shade_id):
+def check_tilt(w: 'wire_http.HttpWire', address: str, shade_id: int) -> dict[str, typing.Any]:
     """The tilt's first exchange: one read of the shade, at the read class, and admit_tilt on it.
     Read rather than taken from the register, because the closed-ness it grades moves."""
     payload = w.send("read", "GET", web_address.url("http", address, "/home/shades/{id}", id=shade_id)).json(
@@ -72,7 +78,7 @@ def check_tilt(w, address, shade_id):
     return payload
 
 
-def members(w, address):
+def members(w: 'wire_http.HttpWire', address: str) -> dict[str, typing.Any]:
     """THE GATEWAY'S MEMBERS READ — its shades and rooms, two requests on the wire. It owns every
     fact about a shade, including the ones about shades it can no longer reach — a no-contact
     shade still returns its identity."""
@@ -86,7 +92,7 @@ def members(w, address):
     return {"shades": shades, "rooms": {str(x["id"]): x.get("ptName") for x in rooms}}
 
 
-def state_of(status, payload):
+def state_of(status: int, payload: dict[str, typing.Any]) -> dict[str, typing.Any] | None:
     """One shade's state from the gateway's answer to `read`, or None when it did not answer."""
     if status != 200 or not isinstance(payload, dict):
         return None
@@ -99,7 +105,7 @@ def state_of(status, payload):
     }
 
 
-def accepted(status, payload):
+def accepted(status: int, payload: dict[str, typing.Any]) -> tuple[bool, str | None]:
     """200 with a non-zero err is a FAILURE wearing a success code. Reading only the HTTP status
     here is how "shade unknown" would be reported as done."""
     if isinstance(payload, dict) and payload.get("err"):

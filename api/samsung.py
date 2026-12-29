@@ -41,11 +41,16 @@ and "this driver did not ask".
 """
 
 import re
+import typing
 
 import refusals
 import seam
 import web_address
 import wire
+
+if typing.TYPE_CHECKING:
+    import wire_http_samsung
+
 
 PORT = 8001
 
@@ -85,7 +90,7 @@ class WireError(Exception):
     """The set did not answer, or answered something that is not its JSON."""
 
 
-def _call(w, address, path="/api/v2/"):
+def _call(w: 'wire_http_samsung.SamsungWire', address: str, path: str = "/api/v2/") -> dict[str, dict[str, str]]:
     url = web_address.url("http", address, path, port=PORT)
     try:
         a = w.send("read", "GET", url)
@@ -102,7 +107,7 @@ def _call(w, address, path="/api/v2/"):
         raise WireError(f"{address}:{PORT} answered something that is not Tizen JSON") from e
 
 
-def read(w, address):
+def read(w: 'wire_http_samsung.SamsungWire', address: str) -> dict[str, typing.Any]:
     """One set's state, in the fields the register's type declares."""
     d = _call(w, address)
     dev = d.get("device") or {}
@@ -136,7 +141,7 @@ class Declined(WireError):
     off as done, and an awake set refusing its token is not off."""
 
 
-def _declined(w, address, why):
+def _declined(w: 'wire_http_samsung.SamsungWire', address: str, why: str) -> 'Declined | WireError':
     """`why` as Declined when 8001 says the set is on; as WireError (unreachable) otherwise."""
     try:
         power = (_call(w, address).get("device") or {}).get("PowerState")
@@ -147,7 +152,7 @@ def _declined(w, address, why):
     return WireError(why)
 
 
-def set_on(w, address, token, mac, on):
+def set_on(w: 'wire_http_samsung.SamsungWire', address: str, token: str | None, mac: str | None, on: bool) -> dict[str, str]:
     """Power. On is one Wake-on-LAN packet for the set's MAC: a set in standby has no network
     interface for anything else to reach. Off is the remote's power key over the paired websocket.
     Neither carries state, so the door reads back."""
@@ -177,7 +182,7 @@ def set_on(w, address, token, mac, on):
     return {"sent": POWER_KEY}
 
 
-def play(w, address, video):
+def play(w: 'wire_http_samsung.SamsungWire', address: str, video: str | None) -> dict[str, typing.Any]:
     """One YouTube video on the set, by its DIAL door: the YouTube app starts if it is not running.
     The set answers 201 when it takes the request; without the YouTube origin it refuses 403."""
     import ownership
@@ -199,7 +204,7 @@ def play(w, address, video):
 # ── the remote keys ─────────────────────────────────────────────────────────────────────
 
 
-def _press(w, address, token, key):
+def _press(w: 'wire_http_samsung.SamsungWire', address: str, token: str | None, key: str) -> dict[str, str]:
     """One key over the paired websocket; the set's first event must admit the token."""
     if not token:
         raise WireError(f"the set at {address} has no pairing token; a remote key needs one")
@@ -216,7 +221,7 @@ def _press(w, address, token, key):
     return {"sent": key}
 
 
-def remote(w, address, token, verb):
+def remote(w: 'wire_http_samsung.SamsungWire', address: str, token: str | None, verb: str) -> dict[str, str]:
     """One of the type's fixed-key verbs (VERB_KEYS): volume, mute, channel."""
     import ownership
     ownership.assert_may_write(f"samsung: {verb} at {address}")
@@ -225,7 +230,7 @@ def remote(w, address, token, verb):
     return _press(w, address, token, VERB_KEYS[verb])
 
 
-def key(w, address, token, name):
+def key(w: 'wire_http_samsung.SamsungWire', address: str, token: str | None, name: str | None) -> dict[str, str]:
     """Any one key of KEYS, by its name."""
     import ownership
     ownership.assert_may_write(f"samsung: key {name} at {address}")
@@ -234,7 +239,7 @@ def key(w, address, token, name):
     return _press(w, address, token, name)
 
 
-def arm(verb, address, values, **_):
+def arm(verb: str, address: str, values: dict[str, typing.Any], **_: object) -> tuple[int, dict[str, typing.Any]]:
     """Samsung Tizen sets. No credential exists for
     the READ — the vendor serves 8001 to the LAN. Power off needs the pairing token the set issued
     on its on-screen prompt; the wire substitutes it in every refusal. An act is the write and the

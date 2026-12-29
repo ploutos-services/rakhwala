@@ -91,7 +91,7 @@ logger = fault_log.logger
 # ------------------------------------------------------------------------- the door
 
 
-def verify_entries(action):
+def verify_entries(action: dict[str, typing.Any]) -> list[dict[str, typing.Any]]:
     """An action's verify block as a list — one object is the one-entry list."""
     v = action.get("verify")
     if not v:
@@ -99,12 +99,13 @@ def verify_entries(action):
     return list(v) if isinstance(v, list) else [v]
 
 
-def _own_world():
+def _own_world() -> str:
     return (os.environ.get("RAKHWALA_ENVIRONMENT") or "").strip()
 
 
-def act(device_name, verb, params=None, route_kind=None, confirm=False, wait=True, by="act-door",
-        identity=None, device=None):
+def act(device_name: str, verb: str, params: dict[str, typing.Any] | None = None, route_kind: str | None = None,
+        confirm: bool = False, wait: bool = True, by: str = "act-door",
+        identity: str | None = None, device: dict[str, typing.Any] | None = None) -> dict[str, typing.Any]:
     """Resolve, refuse or fire, then verify — and record the act where the selector says.
 
     `by` is the caller's own word for what it is (`arrive`, `presence`, `command-check`): a body
@@ -135,13 +136,14 @@ def act(device_name, verb, params=None, route_kind=None, confirm=False, wait=Tru
     return result
 
 
-def _journal_refusal(reason, device_name, verb, why):
+def _journal_refusal(reason: str, device_name: typing.Any, verb: str, why: str) -> None:
     print(request_trace.prefixed(
         f"{ledger.now()} act refused {reason}: {verb} on {device_name!r} — {why}"),
           file=sys.stderr, flush=True)
 
 
-def _resolve_required_device(spec, device, route):
+def _resolve_required_device(spec: dict[str, typing.Any], device: dict[str, typing.Any],
+                             route: dict[str, typing.Any]) -> dict[str, typing.Any]:
     """The device a `requires` entry names: `self`, or the one device of that type on the reach
     of the route the act uses. None or two is `unknown-precondition`."""
     target = spec.get("device")
@@ -159,7 +161,7 @@ def _resolve_required_device(spec, device, route):
     return found[0]
 
 
-def _carries(device):
+def _carries(device: dict[str, typing.Any]) -> typing.Any:
     """The fields the preferred route's driver composes for this device's type, or None
     when the driver row declares no `carries` for it."""
     route = lookup.pick_route(device)
@@ -223,7 +225,8 @@ def _met(spec: dict, device: dict, action: dict, target: dict, reading: typing.A
             "read": value, "verdict": "met"}
 
 
-def _requires(device, action, route):
+def _requires(device: dict[str, typing.Any], action: dict[str, typing.Any],
+              route: dict[str, typing.Any]) -> tuple[list[dict[str, typing.Any]], None]:
     """The `requires` read: each entry read LIVE before the write, whatever `wait` is.
 
     Returns (graded entries, the reading of `self` when one was read). Refuses, by name:
@@ -249,8 +252,9 @@ def _requires(device, action, route):
     return graded, self_reading
 
 
-def _act_core(device_name, verb, params=None, route_kind=None, confirm=False, wait=True,
-              device=None):
+def _act_core(device_name: str, verb: str, params: dict[str, typing.Any] | None = None, route_kind: str | None = None,
+              confirm: bool = False, wait: bool = True,
+              device: dict[str, typing.Any] | None = None) -> dict[str, typing.Any]:
     """Resolve, refuse or fire, then verify — the in-process path, which the suite drives; no
     entry acts in its own process. The owner's door runs the same stages on its queue entry
     (owner.act_entry), with the settle awaited outside the reach's lock."""
@@ -268,7 +272,8 @@ def _act_core(device_name, verb, params=None, route_kind=None, confirm=False, wa
     return verify(plan, result, _verify_read(plan))
 
 
-def prepare(device_name, verb, params=None, route_kind=None, confirm=False, device=None):
+def prepare(device_name: str | None, verb: str, params: dict[str, typing.Any] | None = None, route_kind: str | None = None,
+            confirm: bool = False, device: dict[str, typing.Any] | None = None) -> dict[str, typing.Any]:
     """Every refusal before the wire, and what the stages after it need. No exchange."""
     params = params or {}
     if device is None:
@@ -307,7 +312,7 @@ def prepare(device_name, verb, params=None, route_kind=None, confirm=False, devi
             "verify_list": verify_entries(action)}
 
 
-def _wire_call(plan, self_reading):
+def _wire_call(plan: dict[str, typing.Any], self_reading: dict[str, typing.Any] | None) -> tuple[str, dict[str, typing.Any]]:
     """(wire verb, wire values) for the write — derived once, from the plan."""
     device, driver, action, verb = plan["device"], plan["driver"], plan["action"], plan["verb"]
     route, values, verify_list = plan["route"], plan["values"], plan["verify_list"]
@@ -354,7 +359,8 @@ def _wire_call(plan, self_reading):
     return wire_verb, wire_values
 
 
-def write(plan, graded, self_reading):
+def write(plan: dict[str, typing.Any], graded: list[dict[str, typing.Any]],
+          self_reading: dict[str, typing.Any] | None) -> dict[str, typing.Any]:
     """The write — one exchange — and the outcome as it stands before any verify."""
     device, driver, route, action = plan["device"], plan["driver"], plan["route"], plan["action"]
     wire_verb, wire_values = _wire_call(plan, self_reading)
@@ -398,7 +404,7 @@ def write(plan, graded, self_reading):
     return result
 
 
-def _verify_read(plan):
+def _verify_read(plan: dict[str, typing.Any]) -> 'tuple[dict[str, typing.Any] | None, refusals.Refused | None]':
     """The verify read — one exchange through the act's own route. A failure is returned as
     the read's refusal, never raised: the write has landed."""
     device, driver, route = plan["device"], plan["driver"], plan["route"]
@@ -408,7 +414,7 @@ def _verify_read(plan):
         return None, e
 
 
-def verify(plan, result, read):
+def verify(plan: dict[str, typing.Any], result: typing.Any, read: typing.Any) -> typing.Any:
     """Grade the verify read against the list. `read` is (live state, refusal)."""
     live, refused = read
     device, values = plan["device"], plan["values"]
@@ -424,7 +430,7 @@ def verify(plan, result, read):
     if live is None:
         return result
 
-    def matches(got, expected):
+    def matches(got: typing.Any, expected: bool | float | str | None) -> bool:
         """NUMBERS within 0.02 (a device rounds, a wire quantises); STRINGS AND BOOLEANS by
         equality — float() on a mode string crashed the first successful set_mode."""
         if got is None or expected is None:
@@ -460,7 +466,7 @@ def verify(plan, result, read):
     return result
 
 
-def _values_of(live):
+def _values_of(live: typing.Any) -> dict[str, typing.Any]:
     """A reading's values: a composed reading's `(value, as_of, source)` triples, or a driver's
     plain dict."""
     if not isinstance(live, dict):

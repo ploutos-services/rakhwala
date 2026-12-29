@@ -22,16 +22,16 @@ class BadAddress(wire.Unanswered):
     """What was to be joined is no host, no path or no part of one."""
 
 
-def host(address):
+def host(address: int | str | None) -> str:
     """The address as it is, when it is a host name or an IPv4 address, with or without a port of its own."""
     if not isinstance(address, str) or not _HOST.fullmatch(address) or len(address) > 253:
         raise BadAddress(f"{address!r} is no host, so nothing was sent")
     return address
 
 
-def path(template, /, **parts):
+def path(template: str, /, **parts: bool | float | str | None) -> str:
     """The template with each {name} filled by the part of that name, percent-encoded. A ':' stays: a MAC is sent as it is."""
-    def fill(m):
+    def fill(m: re.Match[str]) -> str:
         value = parts.get(m.group(1))
         text = "" if value is None else str(value)
         if text in ("", ".", ".."):
@@ -40,7 +40,7 @@ def path(template, /, **parts):
     return _PLACE.sub(fill, template)
 
 
-def url(scheme, address, template, /, *, port=None, **parts):
+def url(scheme: str | None, address: str, template: str, /, *, port: int | None = None, **parts: int | str) -> str:
     """The whole address of one request to `address`."""
     if scheme not in ("http", "https"):
         raise BadAddress(f"{scheme!r} is no scheme of the web, so nothing was sent")
@@ -49,14 +49,14 @@ def url(scheme, address, template, /, *, port=None, **parts):
     return f"{scheme}://{host(address)}{'' if port is None else f':{int(port)}'}{path(template, **parts)}"
 
 
-def given_path(text):
+def given_path(text: str | None) -> str:
     """A path the vendor gave for one of its devices, as it is, when it is plain words between slashes."""
     if not isinstance(text, str) or not _WORDS.fullmatch(text) or {".", ".."} & set(text.split("/")):
         raise BadAddress(f"{text!r} is no path to a device, so nothing was sent")
     return text
 
 
-def follow(base, location):
+def follow(base: str, location: str | None) -> str:
     """Where the vendor's own page sends us next on `base`: a path of that host, never another host."""
     if not isinstance(location, str) or not _LOCATION.fullmatch(location):
         raise BadAddress("the vendor's redirect is no path of its own host, so it was not followed")

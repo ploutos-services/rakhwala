@@ -35,6 +35,10 @@ import wire
 
 import fault_log
 
+if typing.TYPE_CHECKING:
+    import wire_http
+
+
 logger = fault_log.logger
 
 LOGIN = "https://accounts.brillion.geappliances.com"
@@ -96,7 +100,7 @@ class RemoteDisabled(Exception):
     appliance, so it is refused here by name."""
 
 
-def cook_value(mode, temperature_f=None):
+def cook_value(mode: str | None, temperature_f: int | None = None) -> str:
     """The ERD 0x5100 hex string for a cook mode, or WITHOUT A MODE the oven off (all zeros:
     ErdOvenCookMode.NOMODE and no set point)."""
     if mode is None:
@@ -161,7 +165,7 @@ def _exchange(w: typing.Any, code: str) -> None:
     w.bearer = tok["access_token"]
 
 
-def session(w, user, password):
+def session(w: 'wire_http.HttpWire', user: str, password: str) -> typing.Any:
     """auth -> skip the MFA enrolment -> authorization code -> bearer.
 
     Three points, each of which breaks the sign-in silently if missed, producing the
@@ -225,14 +229,14 @@ def session(w, user, password):
         raise WireError(f"GE's sign-in did not complete: {type(e).__name__}: {e}") from e
 
 
-def _text(raw):
+def _text(raw: str | None) -> str | None:
     """A length-prefixed hex string, as GE encodes model and serial."""
     if not raw:
         return None
     return bytes.fromhex(raw)[1:1 + int(raw[:2], 16)].decode(errors="replace")
 
 
-def _get(w, url, what):
+def _get(w: 'wire_http.HttpWire', url: str, what: str) -> dict[str, typing.Any]:
     try:
         a = w.send("read", "GET", url)
     except wire.Unanswered as e:
@@ -244,7 +248,7 @@ def _get(w, url, what):
     return a.json(what) or {}
 
 
-def _appliance(w, appliance_id):
+def _appliance(w: 'wire_http.HttpWire', appliance_id: str) -> typing.Any:
     """(the appliance's listing item, the account's userId) — one GET of the listing."""
     listing = _get(w, API + "/v1/appliance", "the appliance list")
     items = listing.get("items", [])
@@ -258,7 +262,7 @@ def _appliance(w, appliance_id):
     return found, listing.get("userId")
 
 
-def _erds(w, found):
+def _erds(w: 'wire_http.HttpWire', found: dict[str, typing.Any]) -> dict[str, dict[str, str]]:
     """{ERD code upper-cased: {erd, value, time}} — one GET of the appliance's ERDs."""
     got = _get(w, API + web_address.path("/v1/appliance/{id}/erd", id=found["applianceId"]), "the ERD read")
     try:
@@ -267,7 +271,7 @@ def _erds(w, found):
         raise WireError("the ERD read answered without its items") from e
 
 
-def read(w, appliance_id):
+def read(w: 'wire_http.HttpWire', appliance_id: str) -> dict[str, typing.Any]:
     """One appliance's state, in the fields the register's type declares, on the reach's held
     session (the wire, signed in by `session`): one listing and one ERD read.
 
@@ -276,13 +280,13 @@ def read(w, appliance_id):
     found, _ = _appliance(w, appliance_id)
     erds = _erds(w, found)
 
-    def v(code):
+    def v(code: str) -> str | None:
         return (erds.get(code) or {}).get("value")
 
-    def when(code):
+    def when(code: str) -> str | None:
         return (erds.get(code) or {}).get("time") or None
 
-    def minutes(code):
+    def minutes(code: str) -> int | None:
         """A duration, or None when the appliance means NOT APPLICABLE.
 
         0xFFFF is GE's sentinel for "no value", and an oven that is off returns it
@@ -297,14 +301,14 @@ def read(w, appliance_id):
         return None if n == 0xFFFF else n
 
     state_raw = v("0X5101")
-    mode_raw = v("0X5100") or ""
+    mode_raw, cavity = v("0X5100") or "", v("0X510D")
     return {
         "on": (state_raw is not None and int(state_raw, 16) != 0),
         "state": (OVEN_STATE.get(int(state_raw, 16), f"unknown ({state_raw})")
                   if state_raw else None),
         "state_as_of": when("0X5101"),
         "set_point_f": int(mode_raw[2:6], 16) if len(mode_raw) >= 6 else None,
-        "cavity_temp_f": int(v("0X510D"), 16) if v("0X510D") else None,
+        "cavity_temp_f": int(cavity, 16) if cavity else None,
         "cavity_as_of": when("0X510D"),
         "elapsed_min": minutes("0X5108"),
         "cook_time_remaining_min": minutes("0X5104"),
@@ -324,7 +328,8 @@ def read(w, appliance_id):
 # ------------------------------------------------------------------------------ the writes
 
 
-def _erd_write(w, found, user_id, erd, value):
+def _erd_write(w: 'wire_http.HttpWire', found: dict[str, str], user_id: typing.Any, erd: str, value: str) -> tuple[int,
+               dict[str, typing.Any]]:
     """One ERD write: gehomesdk's `async_set_erd_value` (clients/websocket_client.py) as the REST
     call its websocket frame tunnels — `POST /v1/appliance/<id>/erd/<code>` with the
     `appliance#erdListEntry` body. The answer carries no state; the door reads back."""
@@ -346,7 +351,7 @@ def _erd_write(w, found, user_id, erd, value):
     return a.status, {"erd": erd, "value": value, "answer": answer}
 
 
-def set_cook(w, appliance_id, mode, temperature_f=None):
+def set_cook(w: 'wire_http.HttpWire', appliance_id: str, mode: str, temperature_f: int | None = None) -> tuple[int, dict[str, typing.Any]]:
     """Start a cook: ERD 0x5100 in gehomesdk's cook-mode encoding. Refused by name, before the
     write, while the oven reads remote control disabled (ERD 0x510A) or for a set point outside
     the oven's own range (ERD 0x5008)."""
@@ -361,7 +366,7 @@ def set_cook(w, appliance_id, mode, temperature_f=None):
             f"the oven reads remote control disabled (ERD 0x510A = {enabled!r}); the appliance "
             f"refuses a cook until Remote Enable is pressed on its panel")
     span = (erds.get(RANGE_ERD) or {}).get("value") or ""
-    if mode in COOK_WITH_SET_POINT and len(span) == 8:
+    if mode in COOK_WITH_SET_POINT and temperature_f is not None and len(span) == 8:
         upper, lower = int(span[:4], 16), int(span[4:], 16)
         if not lower <= int(temperature_f) <= upper:
             raise OutOfRange(f"temperature_f {temperature_f} is outside the oven's own range "
@@ -369,7 +374,7 @@ def set_cook(w, appliance_id, mode, temperature_f=None):
     return _erd_write(w, found, user_id, COOK_MODE_ERD, value)
 
 
-def oven_off(w, appliance_id):
+def oven_off(w: 'wire_http.HttpWire', appliance_id: str) -> tuple[int, dict[str, typing.Any]]:
     """Turn the oven off: ERD 0x5100 set to NOMODE, every word zero."""
     import ownership
     ownership.assert_may_write(f"smarthq: oven_off on {appliance_id}")
@@ -377,7 +382,7 @@ def oven_off(w, appliance_id):
     return _erd_write(w, found, user_id, COOK_MODE_ERD, cook_value(None))
 
 
-def set_light(w, appliance_id, on):
+def set_light(w: 'wire_http.HttpWire', appliance_id: str, on: bool) -> tuple[int, dict[str, typing.Any]]:
     """The cavity light: ERD 0x5111, 01 (gehomesdk ErdOvenLightLevel.HIGH) or 00 (OFF)."""
     import ownership
     ownership.assert_may_write(f"smarthq: set_light {bool(on)} on {appliance_id}")
@@ -385,7 +390,7 @@ def set_light(w, appliance_id, on):
     return _erd_write(w, found, user_id, LIGHT_ERD, "01" if on else "00")
 
 
-def arm(verb, address, values, **_):
+def arm(verb: str, address: str | None, values: dict[str, typing.Any], **_: object) -> tuple[int, dict[str, typing.Any]]:
     """GE SmartHQ — the Monogram oven; see api/smarthq.py. Each write is one ERD POST whose
     answer carries no state; the door reads back.
 
@@ -411,5 +416,5 @@ def arm(verb, address, values, **_):
         return set_light(w, gid, bool(values["on"]))
 
 
-def sign_in(values):
+def sign_in(values: dict[str, typing.Any]) -> typing.Any:
     return session(seam.wire_for("https-smarthq"), *values["smarthq"])

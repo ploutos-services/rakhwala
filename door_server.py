@@ -25,11 +25,11 @@ class Refused(typing.NamedTuple):
     announce: bool = False
 
 
-def any_path(_path):
+def any_path(_path: str) -> bool:
     return True
 
 
-def anyone(_handler, _body):
+def anyone(_handler: object, _body: bytes) -> None:
     """Every caller: said by the row, never by leaving the policy out."""
 
 
@@ -40,7 +40,7 @@ OWN = ("_serve", "handle", "handle_one_request")
 class Handler(http.server.BaseHTTPRequestHandler):
     doors: tuple = ()
 
-    def __init_subclass__(cls, **k):
+    def __init_subclass__(cls, **k: dict[str, typing.Any]) -> None:
         super().__init_subclass__(**k)
         for name in dir(cls):
             if (name.startswith("do_") or name in OWN) and getattr(cls, name) is not getattr(Handler, name, None):
@@ -49,13 +49,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if not isinstance(d, Door) or d.method not in ("GET", "POST") or not callable(d.policy):
                 raise TypeError(f"{cls.__name__}: {d!r} is no door that says who may use it")
 
-    def refused(self, no, size):
+    def refused(self, no: 'Refused', size: int | None) -> None:
         """Answers a refusal. `size` is the body's stated length, or None. A door that announces or counts does it here."""
         self.send_response(no.code)
         self.end_headers()
         self.wfile.write(no.words.encode())
 
-    def _serve(self):
+    def _serve(self) -> None:
         for d in self.doors:
             if d.method != self.command or not d.fits(self.path):
                 continue
@@ -75,8 +75,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_response(405)
         self.end_headers()
 
-    def do_GET(self):
+    def do_GET(self) -> None:
         self._serve()
 
-    def do_POST(self):
+    def do_POST(self) -> None:
         self._serve()

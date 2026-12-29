@@ -42,6 +42,10 @@ import token_cache
 import web_address
 import wire
 
+if typing.TYPE_CHECKING:
+    import wire_http
+
+
 BASE = "https://api.mcs3.miele.com"
 
 # Miele's own numbering, from the state the appliance reports. Named here because a bare
@@ -82,7 +86,7 @@ def _cache_read(path: str) -> dict:
     return token_cache.read(path, "Miele", WireError)
 
 
-def _cache_write(path, value):
+def _cache_write(path: str, value: dict[str, typing.Any]) -> None:
     """Write the rotation, or raise TokenLost. Never a warning."""
     try:
         token_cache.write(path, value)
@@ -97,12 +101,12 @@ def _cache_write(path, value):
 class RefreshRefused(WireError):
     """Miele answered the refresh with an HTTP error — the token itself was refused."""
 
-    def __init__(self, status, message):
+    def __init__(self, status: int, message: str) -> None:
         super().__init__(message)
         self.status = status
 
 
-def _refresh(w, client_id, client_secret, refresh_token):
+def _refresh(w: 'wire_http.HttpWire', client_id: str, client_secret: str, refresh_token: str) -> dict[str, typing.Any]:
     w.secrets.add(client_secret, "{client_secret}")
     w.secrets.add(refresh_token, "{refresh_token}")
     a = w.send("sign-in", "POST", BASE + "/thirdparty/token",
@@ -123,7 +127,8 @@ def _refresh(w, client_id, client_secret, refresh_token):
     return got
 
 
-def access_token(w, client_id, client_secret, seed_refresh, cache_path, cause=None):
+def access_token(w: 'wire_http.HttpWire', client_id: str, client_secret: str, seed_refresh: str, cache_path: str,
+                 cause: str | None = None) -> str:
     """A usable access token, under the bound every token kind keeps: the cache's
     while it holds one; past it after a lost session (the cached one is the one refused); a
     vendor-refused refresh red for an hour. The rotation is persisted before it is returned, its
@@ -149,7 +154,7 @@ def access_token(w, client_id, client_secret, seed_refresh, cache_path, cause=No
 # ------------------------------------------------------------------------- the appliance
 
 
-def _get(w, token, path, cls="read"):
+def _get(w: 'wire_http.HttpWire', token: str, path: str, cls: str = "read") -> typing.Any:
     w.secrets.add(token, "{access_token}")
     try:
         a = w.send(cls, "GET", BASE + path, bearer=token, headers={"Accept": "application/json"})
@@ -163,18 +168,18 @@ def _get(w, token, path, cls="read"):
     return a.json(path) if a.body else {}
 
 
-def devices(w, token):
+def devices(w: 'wire_http.HttpWire', token: str) -> dict[str, typing.Any]:
     """Every appliance on the account, keyed by the vendor's device id."""
     return _get(w, token, "/v1/devices")
 
 
-def actions_of(w, token, device_id):
+def actions_of(w: 'wire_http.HttpWire', token: str, device_id: str) -> dict[str, typing.Any]:
     """What this appliance says it will accept RIGHT NOW. Read, never assumed — the write's own
     first exchange, at the read class's timeout."""
     return _get(w, token, web_address.path("/v1/devices/{id}/actions", id=device_id))
 
 
-def state_of(device):
+def state_of(device: dict[str, typing.Any]) -> dict[str, typing.Any]:
     """The fields the register's type declares, named. Nothing here is computed.
 
     `power` is derived from the status because the appliance has no separate power field:
@@ -197,7 +202,7 @@ def state_of(device):
     }
 
 
-def programs_of(w, token, device_id):
+def programs_of(w: 'wire_http.HttpWire', token: str, device_id: str) -> dict[int, str | None]:
     """The programmes this appliance lists RIGHT NOW, as {programId: name}. Read, never assumed —
     a start's own first exchange, at the read class's timeout, as `actions_of` is for power."""
     got = _get(w, token, web_address.path("/v1/devices/{id}/programs", id=device_id))
@@ -208,7 +213,7 @@ def programs_of(w, token, device_id):
     return out
 
 
-def _put_action(w, token, device_id, body, leaf="actions"):
+def _put_action(w: 'wire_http.HttpWire', token: str, device_id: str, body: dict[str, typing.Any], leaf: str = "actions") -> tuple[int, str]:
     """Send one action and return (status, body text). The appliance answers a write with an
     EMPTY BODY, and Miele answers 5xx for a command it has forwarded, so neither is raised here:
     the miele acceptance arm accepts a 5xx and refuses a 4xx by its body, and the door's verify
@@ -224,7 +229,7 @@ def _put_action(w, token, device_id, body, leaf="actions"):
     return a.status, w.secrets(a.text())[:400]
 
 
-def set_power(w, token, device_id, on):
+def set_power(w: 'wire_http.HttpWire', token: str, device_id: str, on: bool) -> tuple[int, str]:
     """Power the appliance on or off, if it is currently offering that.
 
     The offered list is read first and a verb it does not carry is refused HERE rather than
@@ -252,7 +257,7 @@ def set_power(w, token, device_id, on):
     return _put_action(w, token, device_id, {key: True})
 
 
-def set_light(w, token, device_id, on):
+def set_light(w: 'wire_http.HttpWire', token: str, device_id: str, on: bool) -> typing.Any:
     """Enable or disable the appliance light, if it is currently offering that.
 
     The offered list carries only the transition the light is NOT already in — [2] while
@@ -285,7 +290,7 @@ def set_light(w, token, device_id, on):
     return _put_action(w, token, device_id, {"light": want})
 
 
-def start_program(w, token, device_id, program):
+def start_program(w: 'wire_http.HttpWire', token: str, device_id: str, program: int) -> tuple[int, str]:
     """Start one programme: PUT /v1/devices/<id>/programs {"programId": n}. It brews at once.
 
     THE RANGE IS THE APPLIANCE'S OWN LIST. The programmes are read first and an id the appliance
@@ -307,12 +312,12 @@ def start_program(w, token, device_id, program):
     return _put_action(w, token, device_id, {"programId": program}, leaf="programs")
 
 
-def _miele_token(w, values, cause=None):
+def _miele_token(w: 'wire_http.HttpWire', values: dict[str, typing.Any], cause: str | None = None) -> str:
     client_id, client_secret, seed, cache = values["miele"]
     return access_token(w, client_id, client_secret, seed, cache, cause)
 
 
-def arm(verb, address, values, **_):
+def arm(verb: str, address: str | None, values: dict[str, typing.Any], **_: object) -> tuple[int, dict[str, typing.Any]]:
     """Miele's third-party cloud — see api/miele.py. HELD: the session is the wire with its
     bearer. A write answers its status and body, 4xx and 5xx included: the miele
     acceptance arm reads them, and the door's verify decides."""
@@ -362,7 +367,7 @@ def arm(verb, address, values, **_):
 
 # THE TOKEN KINDS' SIGN-IN AFTER A LOST SESSION REFRESHES PAST THE CACHE: the owner's drop
 # carries its cause to the reach, which hands it here as `cause`; a first sign-in serves the cache.
-def sign_in(values):
+def sign_in(values: dict[str, typing.Any]) -> 'wire_http.HttpWire':
     w = seam.wire_for("https-miele")
     return seam._bearer_session(w, _miele_token(w, values, values.get("cause")), values["miele"][3],
                            _cache_read, _cache_write)

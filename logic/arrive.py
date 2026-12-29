@@ -35,9 +35,11 @@ THE TOKEN PROVES NOTHING ABOUT WHO IS DRIVING. It is a bearer secret in a Shortc
 What keeps that small is that the endpoint expresses ONE instruction — no device, no verb, no
 level — and that EVERY fire is announced, a refused one included.
 """
+import collections.abc
 import datetime
 import os
 import time
+import typing
 
 import fault_log
 from logic import alert, door, memory, once, process, running, settings
@@ -64,17 +66,17 @@ if ANSWER_MINUTES is not None and not (type(ANSWER_MINUTES) in (int, float) and 
 USE = f"{GARAGE}#once"                  # the ledger's subject for whether the door is enabled
 
 
-def _hms(s):
+def _hms(s: str) -> int:
     h, m, sec = (int(x) for x in str(s).split(":"))
     return h * 3600 + m * 60 + sec
 
 
-def _fmt(n):
+def _fmt(n: int) -> str:
     n %= 86400
     return f"{n // 3600:02d}:{n % 3600 // 60:02d}:{n % 60:02d}"
 
 
-def darkness(readings, now=None):
+def darkness(readings: dict[str, typing.Any], now: typing.Any = None) -> tuple[bool | None, typing.Any, dict[str, typing.Any]]:
     """(dark, detail, cells) from the processor row — or (None, (non_act, reason), cells)."""
     cells = {f: door.cell(readings, PROCESSOR, f) for f in ("clock", "sunset", "sunrise")}
     for f, c in cells.items():
@@ -103,8 +105,10 @@ NOTICES = (ARRIVAL, "arrival-coalesced", "lights-off", "garage-answered")
 class Arrive:
     """The rule, its debt and its alert."""
 
-    def __init__(self, book=None, act=None, post=None, notify=None, out=print, clock=time.time,
-                 alarm=None, answer_minutes=ANSWER_MINUTES):
+    def __init__(self, book: 'memory.Book | None' = None, act: collections.abc.Callable[..., typing.Any] | None = None,
+                 post: collections.abc.Callable[..., typing.Any] | None = None, notify: typing.Any = None,
+                 out: collections.abc.Callable[..., typing.Any] = print, clock: collections.abc.Callable[..., typing.Any] = time.time,
+                 alarm: collections.abc.Callable[..., typing.Any] | None = None, answer_minutes: int | None = ANSWER_MINUTES) -> None:
         self.book = book or memory.Book(RULE)
         self.act = act or door.act
         # AN EVENT IS ONE ALERT THAT ENDS: post(check, summary, description). A notice is
@@ -117,17 +121,17 @@ class Arrive:
         self.once = (once.Once(self.book, USE, self.subjects, answer_minutes, self._unanswered, clock)
                      if answer_minutes else None)
 
-    def event(self, check, summary):
+    def event(self, check: str, summary: str) -> tuple[bool, str]:
         """One event or notice, `memory unreadable` in its description while that holds."""
         send = self.notify if check in NOTICES else self.post
         return send(check, f"{check} {summary}",
                          memory.UNREADABLE if self.book.blind else "")
 
-    def subjects(self):
+    def subjects(self) -> list[str]:
         return [LIGHTS, GARAGE] + ([USE] if self.once else [])
 
     # -- the fire ---------------------------------------------------------------------------
-    def fire(self, source="unknown", on=None):
+    def fire(self, source: str = "unknown", on: typing.Any = None) -> str:
         """The whole rule: the lights first (night only), then the garage (unarmed only)."""
         on = on or memory.on("request")
         stamp = time.strftime("%Y-%m-%dT%H:%M:%S%z")
@@ -152,7 +156,7 @@ class Arrive:
             self.book.write(r)
         return msg
 
-    def _lights(self, readings, door_error, on, source):
+    def _lights(self, readings: typing.Any, door_error: str, on: dict[str, str], source: str) -> tuple[str, dict[str, typing.Any]]:
         if readings is None:
             r = self.book.row(LIGHTS, on, decision={"dark": None}, non_act=memory.NO_READING,
                               reason=f"owner-unreachable: {door_error}", complete=False,
@@ -188,7 +192,7 @@ class Arrive:
                 + ("" if out.get("accepted") else f", refused {out.get('reason')}")
                 + (f"). Off due {owed['due']}. " if owed else "). ") + detail), r
 
-    def _garage(self, readings, door_error, on):
+    def _garage(self, readings: typing.Any, door_error: str, on: dict[str, str]) -> tuple[str, dict[str, typing.Any]]:
         if readings is None:
             r = self.book.row(GARAGE, on, decision={"open": None}, non_act=memory.NO_READING,
                               reason=f"owner-unreachable: {door_error}", complete=False,
@@ -235,14 +239,14 @@ class Arrive:
         return f"garage NOT opened — refused {out.get('reason')}: {out.get('detail')}", r
 
     # -- the answer ---------------------------------------------------------------------------
-    def _unanswered(self, use):
+    def _unanswered(self, use: dict[str, typing.Any]) -> tuple[bool, str]:
         """The alarm: nobody said within the time that the opening was theirs."""
         return self.alarm("garage-unanswered",
                           f"garage-unanswered {GARAGE} was opened by an arrival at {HOME} at {use['at']} and "
                           f"nobody answered in time. If it was not you, close "
                           f"the door and change the Shortcut's token.")
 
-    def command(self, text):
+    def command(self, text: str) -> str:
         """`on` or `ok`, from the one person admitted: the words to send back."""
         word = text.strip().lower()
         if word not in ("on", "ok"):
@@ -255,7 +259,7 @@ class Arrive:
         return said
 
     # -- the debt ---------------------------------------------------------------------------
-    def _owed_now(self):
+    def _owed_now(self) -> bool:
         """Whether the lights' newest row owes a switch-off that is due."""
         newest = self.book.newest.get(LIGHTS)
         if not memory.is_owed_unpaid(newest):
@@ -263,7 +267,7 @@ class Arrive:
         due = memory.parse_at(newest["owed"].get("due"))
         return due is None or due.timestamp() <= self.clock()
 
-    def tick(self, at_start=False):
+    def tick(self, at_start: bool = False) -> dict[str, typing.Any] | None:
         """Pay the lights' owed switch-off when it is due. A refused attempt is retried by
         its refusal's `retry` — `clock` every `retry_seconds`, `never` and `on-change` at start
         alone — whatever `converges` says; a retry refused under the name the debt's newest row
@@ -309,7 +313,7 @@ class Arrive:
 # ── the endpoint ────────────────────────────────────────────────────────────────────────────────
 
 
-def check(out=print):
+def check(out: collections.abc.Callable[..., typing.Any] = print) -> int:
     """Read the devices by keyless `state()` at the door and nothing else; rc 1 on the ground's
     faults, rc 0 holding every cell the door serves."""
     out(RULE.line())
@@ -343,7 +347,7 @@ def check(out=print):
     return 1 if bad or not green else 0
 
 
-def run(argv, out=print):
+def run(argv: list[str], out: collections.abc.Callable[..., typing.Any] = print) -> int:
     """The subcommand: parse, run, and in its own `finally` flush the rows."""
     import argparse
     ap = argparse.ArgumentParser(prog="rakhwala.py arrive", description=__doc__,
@@ -360,7 +364,7 @@ def run(argv, out=print):
     memory.install_sigterm()
     rule = Arrive(out=out)
 
-    def work():
+    def work() -> int:
         if a.serve:
             from logic import arrive_door
             try:

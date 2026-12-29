@@ -25,6 +25,7 @@ against it — these constants are a handshake every ScreenLogic client sends, n
 import json
 import socket
 import struct
+import typing
 
 import wire
 
@@ -61,12 +62,12 @@ class Refused(Exception):
     """The adapter answered its bad-parameter code to a message — an absence, not a fault."""
 
 
-def string(text):
+def string(text: str) -> bytes:
     raw = text.encode()
     return struct.pack("<I", len(raw)) + raw + b"\x00" * ((-len(raw)) % 4)
 
 
-def text(buf, off):
+def text(buf: bytes, off: int) -> tuple[str, int]:
     if off + 4 > len(buf):
         raise wire.Unanswered(f"the message ended at {len(buf)} bytes with a string wanted at "
                               f"{off}")
@@ -84,10 +85,11 @@ class Session:
 
     Refused = Refused
 
-    def __init__(self, address, recorder=None, secrets=None):
+    def __init__(self, address: str, recorder: 'wire.Recorder | None' = None, secrets: typing.Any = None) -> None:
         self.address, self.sock, self.recorder = address, None, recorder
         self.secrets = secrets or wire.Secrets()
         self.mac = None
+        self._pentair_version: dict[str, str | None] | None = None   # the adapter's, asked once
         self.messages = 0
         try:
             self.sock = socket.create_connection((address, PORT), timeout=TIMEOUTS["sign-in"])
@@ -107,14 +109,14 @@ class Session:
                 f"one.") from e
         self.sock.settimeout(TIMEOUTS["read"])
 
-    def close(self):
+    def close(self) -> None:
         if self.sock is not None:
             try:
                 self.sock.close()
             finally:
                 self.sock = None
 
-    def ask(self, code, payload, expect):
+    def ask(self, code: int, payload: bytes, expect: int) -> bytes:
         """One message and its reply on the held connection. A socket error or a timeout is the
         session lost: the adapter answers in order and a late reply would answer the next ask.
 
@@ -133,7 +135,7 @@ class Session:
             raise wire.SessionLost(f"message {code} to {self.address} is out of step: {e} — "
                                    f"the held connection is dropped") from e
 
-    def _ask(self, code, payload, expect, login=False):
+    def _ask(self, code: int, payload: bytes, expect: int, login: bool = False) -> bytes:
         if self.sock is None:
             raise OSError("this side closed the connection")
         self.sock.sendall(struct.pack("<HHI", 0, code, len(payload)) + payload)
@@ -162,7 +164,7 @@ class Session:
         raise wire.Unanswered(f"asked {code} for a {expect} and the controller answered "
                               f"{strays + [got]} — {len(strays) + 1} messages of other codes")
 
-    def _recv_exact(self, n):
+    def _recv_exact(self, n: int) -> bytes:
         sock, out = self.sock, b""
         while len(out) < n:
             chunk = sock.recv(n - len(out)) if sock is not None else b""
@@ -172,6 +174,6 @@ class Session:
         return out
 
 
-def connect(address, recorder=None):
+def connect(address: str, recorder: 'wire.Recorder | None' = None) -> 'Session':
     """THE ADAPTER'S ONE LocalLogin CONNECTION, created and held by the reach."""
     return Session(address, recorder)

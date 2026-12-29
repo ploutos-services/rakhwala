@@ -71,13 +71,13 @@ class NotConfigured(Exception):
     """A need the identity listener reads at start is unset, unknown or contradictory. Named."""
 
 
-def own_uid():
+def own_uid() -> int:
     """The door's own uid. One function, so the suite — the door and the logic peer under one
     uid — replaces it under every proof at the identity socket."""
     return os.getuid()
 
 
-def _need(name, value, why):
+def _need(name: str, value: str | None, why: str) -> str:
     v = (value or "").strip()
     if not v:
         raise NotConfigured(f"{name} is not set — {why}. There is no default: the "
@@ -85,7 +85,7 @@ def _need(name, value, why):
     return v
 
 
-def _uid_of(name, user):
+def _uid_of(name: str, user: str) -> int:
     try:
         return pwd.getpwnam(user).pw_uid
     except KeyError:
@@ -93,13 +93,13 @@ def _uid_of(name, user):
                             f"does not start") from None
 
 
-def socket_path():
+def socket_path() -> str:
     """The identity socket's path, or NotConfigured naming the need."""
     return _need(SOCKET_NEED, os.environ.get("RAKHWALA_API_SOCKET"),
                  "the identity socket's path")
 
 
-def socket_group():
+def socket_group() -> int:
     """The socket's group number: a group this process is in, or NotConfigured naming the need.
     A non-root process gives a socket only a group it belongs to."""
     name = _need(GROUP_NEED, os.environ.get("RAKHWALA_SOCKET_GROUP"),
@@ -118,19 +118,19 @@ def socket_group():
 class Admission:
     """Who the identity socket admits: the logic's uid, or nobody."""
 
-    def __init__(self, path, gid, logic):
+    def __init__(self, path: str, gid: int, logic: int | None) -> None:
         self.path = path
         self.gid = gid
         self.logic = logic
 
-    def verdict(self, uid):
+    def verdict(self, uid: int) -> tuple[str, int] | None:
         """`("logic", uid)`, or None for a peer the socket refuses."""
         if self.logic is not None and uid == self.logic:
             return (LOGIC, uid)
         return None
 
 
-def admission():
+def admission() -> 'Admission':
     """Every need the identity socket reads, resolved — or NotConfigured naming the one that
     refuses. Called before the server starts."""
     path = socket_path()
@@ -150,18 +150,18 @@ class Entry:
     """Who the entry listener admits: a peer presenting `identity` as its certificate's CN, chained
     to the CA the context trusts. `context` serves with the door's own pair."""
 
-    def __init__(self, host, port, identity, context):
+    def __init__(self, host: str, port: int, identity: str, context: ssl.SSLContext) -> None:
         self.host = host
         self.port = port
         self.identity = identity
         self.context = context
 
-    def verdict(self, peercert):
+    def verdict(self, peercert: dict[str, typing.Any]) -> tuple[str, int] | None:
         """`("entry", 0)` for the entry's certificate, or None."""
         return (ENTRY, 0) if cn_of(peercert) == self.identity else None
 
 
-def cn_of(peercert):
+def cn_of(peercert: dict[str, typing.Any]) -> str | None:
     """The subject CN of a certificate as `getpeercert()` returns it, or None."""
     for rdn in (peercert or {}).get("subject") or ():
         for k, v in rdn:
@@ -170,7 +170,7 @@ def cn_of(peercert):
     return None
 
 
-def entry_bind():
+def entry_bind() -> tuple[str, int]:
     """(host, port) of the entry listener, or NotConfigured naming the need."""
     v = _need(ENTRY_BIND_NEED, os.environ.get("RAKHWALA_ENTRY_BIND"),
               "the entry listener's loopback `host:port`")
@@ -181,7 +181,7 @@ def entry_bind():
     return hp
 
 
-def host_port(v):
+def host_port(v: str) -> tuple[str, int] | None:
     """(host, port) from `host:port` (a bracketed IPv6 host allowed), or None."""
     host, sep, port = v.rpartition(":")
     host = host.strip("[]")
@@ -191,7 +191,7 @@ def host_port(v):
 
 
 # Its TLS context: the door's own pair, and the one CA the entry chains to.
-def entry_context():
+def entry_context() -> ssl.SSLContext:
     """The entry listener's TLS context: served with the door's own pair, a client certificate
     required and chained to the CA in RAKHWALA_ENTRY_CA alone — never the system store, which
     trusts public CAs. NotConfigured naming the need that refuses."""
@@ -219,7 +219,7 @@ def entry_context():
     return ctx
 
 
-def entry():
+def entry() -> 'Entry':
     """The entry listener's needs, resolved before the server starts — or NotConfigured naming
     the first one missing or unusable."""
     host, port = entry_bind()
@@ -229,7 +229,7 @@ def entry():
     return Entry(host, port, identity, entry_context())
 
 
-def make_entry_socket(ent, backlog=2048):
+def make_entry_socket(ent: 'Entry', backlog: int = 2048) -> socket.socket:
     """The entry listener's socket, bound and listening; TLS is the server's, from the context."""
     family = socket.AF_INET6 if ":" in ent.host else socket.AF_INET
     try:
@@ -239,7 +239,7 @@ def make_entry_socket(ent, backlog=2048):
                             f"the process does not start") from e
 
 
-def make_socket(adm, backlog=2048):
+def make_socket(adm: 'Admission', backlog: int = 2048) -> socket.socket:
     """The identity socket: bound at the path, mode 0660 and the group set AFTER bind, listening.
     A stale socket file at the path is replaced; anything else there refuses start by name."""
     path = adm.path
@@ -265,7 +265,7 @@ def make_socket(adm, backlog=2048):
     return s
 
 
-def peer_uid(sock):
+def peer_uid(sock: typing.Any) -> int:
     """The uid at the other end of a unix connection."""
     raw = sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
     _pid, uid, _gid = struct.unpack("3i", raw)
@@ -273,7 +273,7 @@ def peer_uid(sock):
 
 
 # Refusal and the verdict, on every listener.
-def refusal_bytes(uid=None, cn=None):
+def refusal_bytes(uid: int | None = None, cn: str | None = None) -> bytes:
     if cn is not None or uid is None:
         why = (f"the certificate {cn!r} is not the entry's — the entry listener admits the edge's "
                f"own identity alone, and refuses every other before its header is read")
@@ -295,7 +295,7 @@ class IdentityProtocol(H11Protocol):
     entry: typing.Any = None
     _refused = False
 
-    def connection_made(self, transport):
+    def connection_made(self, transport: typing.Any) -> None:
         super().connection_made(transport)
         tls = transport.get_extra_info("ssl_object")
         if tls is not None:
@@ -322,7 +322,7 @@ class IdentityProtocol(H11Protocol):
             return
         self.client = verdict
 
-    def _refuse(self, transport, client, answer):
+    def _refuse(self, transport: typing.Any, client: tuple[str, int], answer: bytes) -> None:
         self._refused = True
         self.client = client
         transport.write(answer)
@@ -330,18 +330,18 @@ class IdentityProtocol(H11Protocol):
             transport.write_eof()
         transport.close()
 
-    def data_received(self, data):
+    def data_received(self, data: bytes) -> None:
         if self._refused:
             return
         super().data_received(data)
 
 
-def bound(adm=None, ent=None):
+def bound(adm: 'Admission | None' = None, ent: 'Entry | None' = None) -> type:
     """The protocol class for one listener's admission — the subclass a server is built with."""
     return type("IdentityProtocol", (IdentityProtocol,), {"admission": adm, "entry": ent})
 
 
-def identity_of(client, header, world):
+def identity_of(client: typing.Any, header: str, world: str) -> str | None:
     """The admitted identity a request carries, from its scope's `client` verdict: the entry's
     forwarded header, the logic's own name in its own world, or None — no verdict is the entry's
     on the anonymous listener, so every header typed there is ignored."""

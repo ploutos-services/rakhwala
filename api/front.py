@@ -9,6 +9,7 @@ pair and `state()` there, anonymously. They open no gateway.
 The URL is handed in, never known (an application must not know its environment): unset
 is a refusal by the need's name.
 """
+import collections.abc
 import json
 import os
 import ssl
@@ -18,6 +19,10 @@ import urllib.parse
 import urllib.request
 
 import request_trace
+
+if typing.TYPE_CHECKING:
+    import store_cache
+
 
 
 class NotConfigured(Exception):
@@ -31,14 +36,14 @@ class Unreachable(Exception):
 class Refused(Exception):
     """The front answered and refused; `status` and `detail` are its own."""
 
-    def __init__(self, status, detail):
+    def __init__(self, status: int, detail: dict[str, typing.Any] | str) -> None:
         super().__init__(f"{status}: {detail}")
         self.status = status
         self.detail = detail
 
 
 # One literal read, so the manifest's emitter sees the need (an indirect read is invisible).
-def url():
+def url() -> str:
     v = (os.environ.get("RAKHWALA_FRONT_URL") or "").strip().rstrip("/")
     if not v:
         raise NotConfigured(
@@ -69,29 +74,29 @@ def _ask(path: str, timeout: float, context: ssl.SSLContext, headers: dict[str, 
         raise Unreachable(f"the front at {url()} did not answer {path}: {e}") from e
 
 
-def get(path, timeout=60):
+def get(path: str, timeout: float = 60) -> dict[str, typing.Any]:
     """GET one read at the front's anonymous listener; the parsed body, or a named failure."""
     return _ask(path, timeout, ssl.create_default_context(), {})
 
 
-def health(timeout=30):
+def health(timeout: int = 30) -> dict[str, typing.Any]:
     return get("/actuator/health", timeout=timeout)
 
 
-def devices(timeout=120, fresh=False):
+def devices(timeout: float = 120, fresh: bool = False) -> list[dict[str, typing.Any]]:
     """The complete composition — `/v1/register/devices` — or Refused (503 while not held).
     `fresh`: composed over the front's store rows read now, not its hold's copy."""
     return get("/v1/register/devices" + ("?fresh=true" if fresh else ""),
                timeout=timeout)["devices"]
 
 
-def partial(timeout=120):
+def partial(timeout: int = 120) -> tuple[list[dict[str, typing.Any]], list[typing.Any]]:
     """The partial pair: (rows that composed, [{family, reason, types}] per lost family)."""
     body = get("/v1/register/partial", timeout=timeout)
     return body.get("devices") or [], body.get("lost") or []
 
 
-def state(key, timeout=60):
+def state(key: str, timeout: int = 60) -> dict[str, typing.Any]:
     return get("/v1/state/by-key/" + urllib.parse.quote(key, safe=""), timeout=timeout)
 
 
@@ -129,11 +134,11 @@ READINGS_REQUEST_TIMEOUT_SECONDS = 30
 READINGS_CEILING_REQUESTS_A_DAY = 2000
 
 
-def _read_composition(budget, on_table):
+def _read_composition(budget: float, on_table: collections.abc.Callable[..., typing.Any]) -> list[dict[str, typing.Any]]:
     return devices(timeout=min(COMPOSITION_REQUEST_TIMEOUT_SECONDS, budget))
 
 
-def _read_readings(budget, on_table):
+def _read_readings(budget: float, on_table: collections.abc.Callable[..., typing.Any]) -> dict[str, typing.Any]:
     return get("/v1/state", timeout=min(READINGS_REQUEST_TIMEOUT_SECONDS, budget))
 
 
@@ -152,11 +157,11 @@ READINGS = _store_cache.Held(
     request_timeout=READINGS_REQUEST_TIMEOUT_SECONDS, requests_per_attempt=1, reraise=False)
 
 
-def holds():
+def holds() -> 'tuple[store_cache.Held, store_cache.Held]':
     return (COMPOSITION, READINGS)
 
 
-def front_field():
+def front_field() -> str:
     """`front: held | warming | unreachable | not-composed` — read by no gate, printed by
     `api --check`."""
     st = COMPOSITION.state()
@@ -170,12 +175,12 @@ def front_field():
     return "warming"
 
 
-def held_composition():
+def held_composition() -> list[dict[str, typing.Any]]:
     """The front's composition, as held — raises NotHeld naming the hold."""
     return COMPOSITION.get()
 
 
-def held_keyless():
+def held_keyless() -> dict[str, typing.Any]:
     """The front's keyless state, as held, with this instance's `front` verdict beside it."""
     got = dict(READINGS.get())
     got["front"] = front_field()
@@ -185,7 +190,7 @@ def held_keyless():
 NO_OWNER_READING = "no-owner-reading"
 
 
-def held_state_of(key):
+def held_state_of(key: str) -> dict[str, typing.Any]:
     """One key's readings from the front's held state; a key the front does not know is
     `(null, null, "no-owner-reading")` — not an error."""
     got = READINGS.get()
@@ -203,7 +208,7 @@ FORWARD = {"in_use": 0}
 _POOL = None
 
 
-def _identity_context():
+def _identity_context() -> ssl.SSLContext:
     """This instance's own identity pair, presented at the front's edge."""
     ident = (os.environ.get("ESTATE_IDENTITY_DIR") or "").strip()
     ctx = ssl.create_default_context()
@@ -212,13 +217,13 @@ def _identity_context():
     return ctx
 
 
-def _forward_sync(key):
+def _forward_sync(key: str) -> typing.Any:
     # THE FRONT'S FRESH READ IS ITS IDENTITY FAMILY.
     return _ask("/v1/act/by-key/" + urllib.parse.quote(key, safe=""),
                 READINGS_REQUEST_TIMEOUT_SECONDS, _identity_context(), request_trace.headers())
 
 
-async def forward_fresh(key):
+async def forward_fresh(key: str) -> typing.Any:
     """One forwarded fresh read on a front hold's pool token — `busy` when every one is in
     flight, never queued."""
     import asyncio

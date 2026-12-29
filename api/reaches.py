@@ -25,11 +25,13 @@ Drivers stay synchronous; the thread per reach makes that safe. A held read is s
 memory on the event loop and never touches a reach lock.
 """
 import asyncio
+import collections.abc
 import concurrent.futures
 import datetime
 import logging
 import threading
 import time
+import typing
 
 import wire
 
@@ -54,7 +56,7 @@ NOT_YET_RETRY_SECONDS = 2
 POOL_THREADS_CEILING = 256
 
 
-def now_iso(t=None):
+def now_iso(t: float | None = None) -> str:
     return datetime.datetime.fromtimestamp(time.time() if t is None else t,
                                            datetime.UTC).isoformat(timespec="seconds")
 
@@ -73,13 +75,13 @@ class FairLock:
     """The reach's lock, taken in arrival order: N waiters take it in the order they came, so a
     take waits behind at most the entries ahead of it — the bound the ceiling is computed on."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._cond = threading.Condition()
         self._next = 0
         self._serving = 0
-        self.order = []                  # the tickets in the order they took the lock
+        self.order: list[typing.Any] = []                  # the tickets in the order they took the lock
 
-    def acquire(self):
+    def acquire(self) -> bool:
         with self._cond:
             ticket = self._next
             self._next += 1
@@ -88,19 +90,19 @@ class FairLock:
             self.order.append(ticket)
             return True
 
-    def release(self):
+    def release(self) -> None:
         with self._cond:
             self._serving += 1
             self._cond.notify_all()
 
-    def locked(self):
+    def locked(self) -> bool:
         with self._cond:
             return self._serving != self._next
 
-    def __enter__(self):
+    def __enter__(self) -> bool:
         return self.acquire()
 
-    def __exit__(self, *a):
+    def __exit__(self, *a: object) -> None:
         self.release()
 
 
@@ -110,7 +112,7 @@ class Pool:
     """The handler pool: tokens set from the derived depths, taken on the event loop before a
     wire exchange is handed to a thread. Never the loop's default executor."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.tokens = 0
         self.in_use = 0
         self.executor = concurrent.futures.ThreadPoolExecutor(
@@ -118,21 +120,21 @@ class Pool:
         self._cond: asyncio.Condition | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
 
-    def set_tokens(self, n):
+    def set_tokens(self, n: int) -> None:
         """Called from any thread; waiters on the loop are woken to see the new number."""
         self.tokens = n
         if self._loop is not None and not self._loop.is_closed():
             self._loop.call_soon_threadsafe(self._schedule_wake)
 
-    def _schedule_wake(self):
+    def _schedule_wake(self) -> None:
         asyncio.ensure_future(self._wake())
 
-    async def _wake(self):
+    async def _wake(self) -> None:
         cond = self._condition()
         async with cond:
             cond.notify_all()
 
-    def _condition(self):
+    def _condition(self) -> asyncio.Condition:
         """The condition of the loop that is running: one process serves one loop, and a
         condition is bound to the loop that made it."""
         loop = asyncio.get_running_loop()
@@ -141,7 +143,7 @@ class Pool:
             self._loop = loop
         return self._cond
 
-    async def run(self, fn, *args):
+    async def run(self, fn: collections.abc.Callable[..., typing.Any], *args: typing.Any) -> typing.Any:
         """Take a token, run `fn` on a pool thread, give the token back."""
         cond = self._condition()
         async with cond:
@@ -161,13 +163,13 @@ class Pool:
 class Told:
     """An error's text on a reach. Health serves it to anybody, so it is kept without a credential."""
 
-    def __set_name__(self, owner, name):
+    def __set_name__(self, owner: type, name: str) -> None:
         self.name = "_" + name
 
-    def __get__(self, reach, owner=None):
+    def __get__(self, reach: 'Reach', owner: type | None = None) -> str | None:
         return self if reach is None else getattr(reach, self.name)
 
-    def __set__(self, reach, text):
+    def __set__(self, reach: 'Reach', text: str | None) -> None:
         setattr(reach, self.name, redact.redact_secrets(text) if isinstance(text, str) else text)
 
 
@@ -175,56 +177,58 @@ class Reach:
     last_error = Told()
     members_error = Told()
 
-    def __init__(self, key, runtime):
+    def __init__(self, key: str, runtime: typing.Any) -> None:
         self.key = key
         self.runtime = runtime
         self.lock = FairLock()
-        self.depth = None
+        self.depth: int | None = None
         self.admitted = 0
-        self.tokens = {}                 # device key -> asyncio.Lock, write to verify
-        self.readings = {}               # (device key, driver) -> {"at", "state", "error"}
-        self.members = None              # {"value", "as_of", "source"} on a routed gateway reach
+        self.tokens: dict[str, asyncio.Lock] = {}                 # device key -> asyncio.Lock, write to verify
+        self.readings: dict[typing.Any, dict[str, typing.Any]] = {}               # (device key, driver) -> {"at", "state", "error"}
+        self.members: dict[str, typing.Any] | None = None              # {"value", "as_of", "source"} on a routed gateway reach
         self.members_error = None
-        self.session = None
-        self.drop_cause = None           # why the held session was dropped; a sign-in clears it
-        self.wait_until = None           # the end of the hour after a refused token
-        self.floor_until = None          # the end of a sign-in floor a read met
+        self.session: typing.Any = None
+        self.drop_cause: str | None = None           # why the held session was dropped; a sign-in clears it
+        self.wait_until: float | None = None           # the end of the hour after a refused token
+        self.floor_until: float | None = None          # the end of a sign-in floor a read met
         self.sign_ins = 0
-        self.meta = {}                   # device key -> {"answered", "fields", "as_of", "error"}
-        self.last_answered = {}          # device key -> time of the last answered read
-        self.last_write = {}             # device key -> time the door last wrote it
+        self.meta: dict[str, dict[str, typing.Any]] = {}                   # device key -> {"answered", "fields", "as_of", "error"}
+        self.last_answered: dict[str, float] = {}          # device key -> time of the last answered read
+        self.last_write: dict[str, float] = {}             # device key -> time the door last wrote it
         self.cycles = 0
         self.answered_cycles = 0
-        self.cycle_seconds = None
-        self.period = None
+        self.cycle_seconds: float | None = None
+        self.period: float | None = None
         self.state = "warming"
         self.last_error = None
         self.started_at: float | None = None
-        self._prev_answered = None
+        self._prev_answered: bool | None = None
         self._stop = False
-        self._thread = None
+        self._thread: threading.Thread | None = None
         self.max_depth_seen = 0
-        self.stream = None               # a pushed reach's stream counts, for health
-        self.mirror = None               # the reach's credential mirror, behind its loop
-        self.asleep = set()              # device keys whose sleeping route went unanswered
-        self.undeclared = {}             # type -> keys a driver served that the type declares not
+        self.stream: dict[str, typing.Any] | None = None               # a pushed reach's stream counts, for health
+        self.mirror: typing.Any = None               # the reach's credential mirror, behind its loop
+        self.asleep: set[str] = set()              # device keys whose sleeping route went unanswered
+        self.undeclared: dict[typing.Any, typing.Any] = {}             # type -> keys a driver served that the type declares not
         self.recorder = wire.Recorder()  # the latest raw answer per recording key
-        self.cycle_started = None        # the start of the cycle in flight (the health stamps)
-        self.event_sink = None           # a pushed reach's (output id, value, at) -> stamp
+        self.cycle_started: float | None = None        # the start of the cycle in flight (the health stamps)
+        self.event_sink: collections.abc.Callable[..., typing.Any] | None = None           # a pushed reach's (output id, value, at) -> stamp
         self.held_acts = 0               # acts that rode the held connection
-        self.listing_houses = None       # the houses the reach's last listing spanned
-        self.ceilings = {}               # per type and verb: the action's ceilings
-        self.gateway_attempts = {}       # device key -> the last gateway read's attempt
-        self.history = None              # the reach's history writer, where a type declares one
+        self.listing_houses: int | None = None       # the houses the reach's last listing spanned
+        self.ceilings: dict[str, typing.Any] = {}               # per type and verb: the action's ceilings
+        self.gateway_attempts: dict[str, float] = {}       # device key -> the last gateway read's attempt
+        self.event_keys: dict[typing.Any, typing.Any] = {}   # a pushed reach's output id -> key
+        self.history: typing.Any = None              # the reach's history writer, where a type declares one
 
     # ── wire, under the lock ───────────────────────────────────────────────────────────────
-    def exchange(self, fn, *args):
+    def exchange(self, fn: collections.abc.Callable[..., typing.Any], *args: tuple[typing.Any, ...]) -> dict[str,
+                 typing.Any] | tuple[typing.Any, dict[str, typing.Any] | None] | None:
         """One wire exchange on this reach: the lock for the exchange alone."""
         with self.lock:
             return fn(*args)
 
     # ── the session ────────────────────────────────────────────────────────────────────────
-    def held_session(self, sign_in, values):
+    def held_session(self, sign_in: collections.abc.Callable[..., typing.Any], values: dict[str, typing.Any]) -> typing.Any:
         """The held session object, signing in when there is none or it has expired. The drop's
         cause is handed to the sign-in arm, which bypasses a token cache on that cause alone; a
         sign-in that lands clears it, and ends any wait."""
@@ -243,7 +247,7 @@ class Reach:
                 self.session.on_event = self.event_sink
         return self.session
 
-    def note_until(self, e):
+    def note_until(self, e: typing.Any) -> None:
         """A refusal's clock, kept by kind: the token's hour, or the sign-in floor's end."""
         until = getattr(e, "until", None)
         if not until:
@@ -253,11 +257,11 @@ class Reach:
         elif getattr(e, "cost", None) == "sign-in-floor":
             self.floor_until = until
 
-    def waiting(self, now=None):
+    def waiting(self, now: float | None = None) -> bool:
         """The hour after a refused token runs: nothing is sent on the reach."""
         return self.wait_until is not None and (now or time.time()) < self.wait_until
 
-    def drop_session(self, cause=None):
+    def drop_session(self, cause: str | None = None) -> None:
         """A re-login replaces the held object at the next exchange; `cause` goes with it."""
         if cause is not None:
             self.drop_cause = cause
@@ -270,17 +274,17 @@ class Reach:
                 logger.exception("reaches: drop_session")
 
     # ── the loop ───────────────────────────────────────────────────────────────────────────
-    def start(self):
+    def start(self) -> None:
         if self._thread is None:
             self.started_at = time.time()
             self._thread = threading.Thread(target=self._run, daemon=True,
                                             name=f"reach-{self.key}")
             self._thread.start()
 
-    def stop(self):
+    def stop(self) -> None:
         self._stop = True
 
-    def _run(self):
+    def _run(self) -> None:
         # A MIRRORED CACHE ABSENT AT START IS RESTORED FIRST, under the restore's own
         # deadline; the reach's first cycle clock starts after it returns.
         if self.mirror is not None:
@@ -330,7 +334,7 @@ class Reach:
                 time.sleep(min(1.0, max(0.0, wake - time.time())))
 
     # ── the queue ──────────────────────────────────────────────────────────────────────────
-    def admit(self):
+    def admit(self) -> None:
         """On the event loop: take a slot or refuse, before any thread is taken."""
         if self.depth is None:
             raise Warming(f"{self.key} is warming: its own inputs have not held, so its depth "
@@ -341,24 +345,24 @@ class Reach:
         self.admitted += 1
         self.max_depth_seen = max(self.max_depth_seen, self.admitted)
 
-    def release(self):
+    def release(self) -> None:
         self.admitted -= 1
 
-    def token(self, device_key):
+    def token(self, device_key: str) -> asyncio.Lock:
         lk = self.tokens.get(device_key)
         if lk is None:
             lk = self.tokens[device_key] = asyncio.Lock()
         return lk
 
     # ── what is held ──────────────────────────────────────────────────────────────────────
-    def verdict(self):
+    def verdict(self) -> str:
         """warming | held | failed — a first cycle past its timeout is failed, never warming."""
         if (self.state == "warming" and self.started_at is not None
                 and time.time() - self.started_at >= FIRST_CYCLE_TIMEOUT_SECONDS):
             return "failed"
         return self.state
 
-    def health(self):
+    def health(self) -> dict[str, typing.Any]:
         return {"reach": self.key, "state": self.verdict(), "period": self.period,
                 "cycle_seconds": None if self.cycle_seconds is None
                 else round(self.cycle_seconds, 3),
@@ -389,44 +393,44 @@ class Reach:
 class Runtime:
     """Every owned reach of this instance, the pool, and the composition's view of them."""
 
-    def __init__(self, owned, cycle):
+    def __init__(self, owned: frozenset[str] | list[str], cycle: collections.abc.Callable[..., typing.Any]) -> None:
         self.reaches = {k: Reach(k, self) for k in sorted(owned)}
         self.pool = Pool()
         self._cycle = cycle
         self.store_holds = 0
         self.front_holds = 0
 
-    def cycle(self, reach):
+    def cycle(self, reach: 'Reach') -> bool | None:
         return self._cycle(reach)
 
-    def start(self):
+    def start(self) -> None:
         for r in self.reaches.values():
             r.start()
 
-    def stop(self):
+    def stop(self) -> None:
         for r in self.reaches.values():
             r.stop()
 
-    def get(self, key):
+    def get(self, key: typing.Any) -> 'Reach | None':
         return self.reaches.get(key)
 
-    def set_depth(self, reach, depth):
+    def set_depth(self, reach: 'Reach', depth: typing.Any) -> None:
         """A reach's depth, first derived or re-derived: the pool is re-set from the sum."""
         if reach.depth != depth:
             reach.depth = depth
             self.reset_pool()
 
-    def pool_tokens(self):
+    def pool_tokens(self) -> int:
         return (sum(r.depth for r in self.reaches.values() if r.depth is not None)
                 + self.store_holds + self.front_holds)
 
-    def reset_pool(self):
+    def reset_pool(self) -> None:
         self.pool.set_tokens(self.pool_tokens())
 
-    def health(self):
+    def health(self) -> list[dict[str, typing.Any]]:
         return [r.health() for r in self.reaches.values()]
 
-    def stamp(self):
+    def stamp(self) -> tuple[typing.Any, ...]:
         """What the composition's memo keys on: every members reading's identity, and whether it
         has aged past the gateway type's max_age — so an aging reading recomposes."""
         import held_readings

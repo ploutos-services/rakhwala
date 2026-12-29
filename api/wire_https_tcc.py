@@ -30,6 +30,7 @@ import os
 import sys
 import tempfile
 import time
+import typing
 import urllib.parse
 
 import wire
@@ -71,21 +72,21 @@ class SignInFloor(wire.Unanswered):
 
     cost = "sign-in-floor"
 
-    def __init__(self, message, until):
+    def __init__(self, message: str, until: float) -> None:
         super().__init__(message)
         self.until = until
 
 
-def _account(user):
+def _account(user: str | None) -> str:
     return hashlib.sha256((user or "").encode()).hexdigest()[:12]
 
 
-def stamp_path(user):
+def stamp_path(user: str | None) -> str:
     """The floor's stamp, per account — the owner's file."""
     return os.path.join(tempfile.gettempdir(), f"rakhwala-tcc-login.{_account(user)}.stamp")
 
 
-def last_login(user):
+def last_login(user: str | None) -> float | None:
     try:
         with open(stamp_path(user)) as fh:
             return float(fh.read().strip() or 0)
@@ -93,7 +94,7 @@ def last_login(user):
         return None
 
 
-def floor_until(user):
+def floor_until(user: str | None) -> float | None:
     """The end of the floor on this account, or None when a sign-in may go now."""
     last = last_login(user)
     if last is None:
@@ -102,17 +103,17 @@ def floor_until(user):
     return end if time.time() < end else None
 
 
-def is_sign_in_page(url):
+def is_sign_in_page(url: str) -> bool:
     return urllib.parse.urlparse(url or "").path.rstrip("/") == SIGN_IN_PATH
 
 
-def asks_sign_in(a):
+def asks_sign_in(a: 'wire.Answer') -> bool:
     """The portal's re-login signal: a landing on the sign-in page, or a 401 — its answer to an
     XHR it will not serve unsigned."""
     return a.status == 401 or is_sign_in_page(a.url)
 
 
-def is_json(a):
+def is_json(a: 'wire.Answer') -> bool:
     ctype = (a.headers.get("content-type") or "").split(";")[0].strip()
     return ctype == "application/json"
 
@@ -120,21 +121,22 @@ def is_json(a):
 class TccWire(wire_http.HttpWire):
     """The portal's session: its cookie jar, its re-login arm, and the kept landing."""
 
-    def __init__(self, recorder=None):
+    def __init__(self, recorder: 'wire.Recorder | None' = None) -> None:
         super().__init__(sys.modules[__name__], recorder)
         self.headers = dict(HEADERS)
-        self.user = None
-        self.password = None
+        self.user: str | None = None
+        self.password: str | None = None
         self.logins = 0
 
-    def credentials(self, user, password):
+    def credentials(self, user: str, password: str) -> None:
         self.user = user
         self.password = password   # an argument, not a value — pragma: allowlist secret
         self.secrets.add(user, "{user}")
         self.secrets.add(password, "{password}")
 
     # ── one exchange, with the arm ─────────────────────────────────────────────────────────────
-    def exchange(self, cls, method, url, json_body=None, data=None, ctype="application/json"):
+    def exchange(self, cls: str, method: str, url: str, json_body: dict[str, typing.Any] | None = None,
+                 data: bytes | None = None, ctype: str = "application/json") -> typing.Any:
         """One request at `cls`'s timeout. A read that lands on the sign-in page signs in once
         (outside the floor) and is sent once more; a write is never sent again. Returns the
         parsed JSON, or None for an empty JSON answer.
@@ -169,18 +171,19 @@ class TccWire(wire_http.HttpWire):
                                    f"sign-in — the session is lost")
         raise wire.Unanswered(f"{self.safe(url)} answered no data: it landed on {a.path}")
 
-    def _send(self, cls, method, url, json_body, data, ctype):
+    def _send(self, cls: str, method: str, url: str, json_body: dict[str, typing.Any] | None, data: typing.Any,
+              ctype: str) -> 'wire.Answer':
         headers = {"Content-Type": ctype} if ctype else None
         return self.send(cls, method, url, json=json_body, data=data, headers=headers)
 
-    def _keep(self, a):
+    def _keep(self, a: 'wire.Answer') -> None:
         """THE KEPT LANDING: the last non-JSON landing of a request other than the login POST."""
         got = {"path": a.path, "status": a.status,
                "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
         LANDINGS[_account(self.user)] = got
 
     # ── the sign-in, under the floor ───────────────────────────────────────────────────────────
-    def login(self):
+    def login(self) -> None:
         """One login POST, the credentials in the body, under the floor. Its clock starts at
         every POST, whatever it answered."""
         until = floor_until(self.user)
@@ -208,7 +211,7 @@ class TccWire(wire_http.HttpWire):
                                   "and did not sign us in (it answers 200 either way)")
 
 
-def landing(user):
+def landing(user: str) -> dict[str, typing.Any] | None:
     """The kept landing for `user`'s account, named: the constant, an error page, or unknown."""
     got = LANDINGS.get(_account(user))
     if not got:
@@ -219,7 +222,7 @@ def landing(user):
     return dict(got, kind=kind)
 
 
-def last_landing():
+def last_landing() -> dict[str, typing.Any] | None:
     """The latest kept landing on any account this process holds, named; None when none."""
     if not LANDINGS:
         return None
@@ -230,5 +233,5 @@ def last_landing():
     return dict(got, kind=kind)
 
 
-def new(recorder=None):
+def new(recorder: 'wire.Recorder | None' = None) -> 'TccWire':
     return TccWire(recorder)

@@ -1,11 +1,16 @@
 """The alarm portal's part of a cycle: its one confirmation read, its stream's bound, its subscriptions, and the events it pushes."""
 import time
+import typing
 
 import exchanges
 import reaches as _reaches
 
+if typing.TYPE_CHECKING:
+    import reaches
 
-def _alarm_cycle(reach, devs, drivers):
+
+
+def _alarm_cycle(reach: 'reaches.Reach', devs: list[dict[str, typing.Any]], drivers: dict[str, dict[str, typing.Any]]) -> None:
     """cloud:alarm.com: the held controller's one `async_update()`, the stream past its bound
     closed and reopened, the partition, the watched sensor and the doors subscribed."""
     import calls
@@ -40,7 +45,7 @@ def _alarm_cycle(reach, devs, drivers):
                     "subscribed": list(handle.owner.subscribed)}
 
 
-def _alarm_event(reach, handle, device, by_name):
+def _alarm_event(reach: 'reaches.Reach', handle: typing.Any, device: typing.Any, by_name: typing.Any) -> None:
     """A pushed event stamps the key it changes."""
     devs = handle.owner.controller.devices
     if device in devs.partitions.values():

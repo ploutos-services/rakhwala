@@ -27,7 +27,7 @@ ANOTHER_SERVERS = "another server's"
 # sign-in term where the kind holds a session — the loops' term of the gate-window floor,
 # since the composition waits on the loops' first members readings. Nothing types a copy of
 # the numbers.
-def members_bounds():
+def members_bounds() -> dict[str, int]:
     """{wire kind: its members read's bound} for every kind that declares a `members` class: the
     exchanges at the class's timeout, plus the kind's sign-in term where it signs in."""
     import calls
@@ -48,7 +48,7 @@ def members_bounds():
 MEMBERS_FAMILIES = tuple(g["template"] for g in homes.GATEWAYS)
 
 
-def members_routes(overlay=None):
+def members_routes(overlay: dict[str, dict[str, dict[str, typing.Any]]] | None = None) -> typing.Any:
     """{defaults key: its template route} for every gateway family the overlay declares."""
     overlay = overlay if overlay is not None else register._overlay()
     out = {}
@@ -60,13 +60,13 @@ def members_routes(overlay=None):
     return out
 
 
-def members_templates(overlay=None):
+def members_templates(overlay: dict[str, dict[str, dict[str, typing.Any]]] | None = None) -> dict[str, str]:
     """{reach: defaults key} — the routed gateway reaches whose loop holds a members reading,
     read off each family template's route."""
     return {r.get("reach"): k for k, r in members_routes(overlay).items() if r.get("reach")}
 
 
-def read_members(defaults_key, overlay=None):
+def read_members(defaults_key: str, overlay: dict[str, dict[str, dict[str, typing.Any]]] | None = None) -> dict[str, typing.Any]:
     """The members read itself — the gateway's `members` verb on its wire. Only a reach's loop,
     or a one-shot process reading for itself, calls it. A gateway that does not answer is that
     family's loss, named."""
@@ -84,7 +84,7 @@ def read_members(defaults_key, overlay=None):
         raise u from e
 
 
-def _members(defaults_key, overlay):
+def _members(defaults_key: str, overlay: dict[str, dict[str, dict[str, typing.Any]]]) -> dict[str, typing.Any]:
     route = overlay["defaults"][defaults_key]["routes"][0]
     held = MEMBERS_SOURCE["held"]
     if held is not None:
@@ -95,7 +95,7 @@ def _members(defaults_key, overlay):
         return _ONE_SHOT_MEMBERS[defaults_key]
 
 
-def another_servers():
+def another_servers() -> list[dict[str, typing.Any]]:
     """[{reach, state, types}] — the gateway reaches another server owns; [] where this process
     owns nothing itself."""
     import owner

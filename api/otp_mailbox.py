@@ -13,6 +13,7 @@ non-driver clients (api/clients.json).
                                        considers, by subject and age — never its code
 """
 import time
+import typing
 
 import web_address
 
@@ -28,7 +29,7 @@ OTP_QUERY = ('newer_than:1h (from:alarm.com OR subject:"verification" OR subject
              'OR subject:"one-time")')
 
 
-def _gmail_blob():
+def _gmail_blob() -> dict[str, str]:
     import json
     import os
     raw = os.environ.get("ADC_OTP_GMAIL_JSON") or ""
@@ -43,7 +44,7 @@ def _gmail_blob():
         return json.load(open(raw))
 
 
-def _gmail_token():
+def _gmail_token() -> typing.Any:
     import json
     import urllib.parse
     import urllib.request
@@ -57,14 +58,14 @@ def _gmail_token():
     return r["access_token"]
 
 
-def _gmail_get(url, token):
+def _gmail_get(url: str, token: str) -> typing.Any:
     import json
     import urllib.request
     return json.load(urllib.request.urlopen(
         urllib.request.Request(url, headers={"Authorization": "Bearer " + token}), timeout=20))
 
 
-def mailbox_messages(after_epoch=0, limit=10):
+def mailbox_messages(after_epoch: int = 0, limit: int = 10) -> typing.Any:
     """[(epoch, subject, from, text)] — the messages the matcher would consider, newest first."""
     token = _gmail_token()
     base = "https://gmail.googleapis.com/gmail/v1/users/me/messages"
@@ -82,7 +83,7 @@ def mailbox_messages(after_epoch=0, limit=10):
     return out
 
 
-def read_code(after_epoch, deadline):
+def read_code(after_epoch: typing.Any, deadline: typing.Any) -> typing.Any:
     """THE MAILBOX SEAM: the first six-digit run in a message newer than `after_epoch`, polled
     until `deadline` (an epoch). Blocking; the mint awaits it on a thread of its own."""
     import re
@@ -96,7 +97,7 @@ def read_code(after_epoch, deadline):
     return None
 
 
-def mailbox_row():
+def mailbox_row() -> str:
     """`api --check`'s mailbox row: the newest message the matcher considers, by subject and
     age — never its code."""
     msgs = sorted(mailbox_messages(), reverse=True)

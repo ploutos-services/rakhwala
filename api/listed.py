@@ -1,6 +1,7 @@
 """The devices a gateway lists, as rows of the register: one composer for each family, and the cells a person wrote laid over them."""
 import functools
 import json
+import typing
 
 import gateway_members
 import lutron
@@ -23,7 +24,8 @@ NO_ROUTE_IDENTITY = (
     "only come from the unit itself, its packaging or its invoice.")
 
 
-def _merge_routes(template, own):
+def _merge_routes(template: list[dict[str, typing.Any]] | tuple[typing.Any, ...],
+                  own: dict[str, typing.Any]) -> list[dict[str, typing.Any]]:
     """The routes a composed row carries: the template's, each overlaid by the listed cells of
     the store's route with the same kind and driver, then every listed route the template does
     not carry, composed whole from its listed cells."""
@@ -39,7 +41,8 @@ def _merge_routes(template, own):
     return out
 
 
-def _apply_listed(row, own, template=()):
+def _apply_listed(row: dict[str, typing.Any], own: dict[str, typing.Any],
+                  template: list[dict[str, typing.Any]] | tuple[typing.Any, ...] = ()) -> dict[str, typing.Any]:
     """`row` with every listed cell of `own` over it, and its routes merged."""
     for c in _TOP_CELLS:
         if c in own:
@@ -52,7 +55,7 @@ def _apply_listed(row, own, template=()):
     return row
 
 
-def _blank(key):
+def _blank(key: str) -> dict[str, typing.Any]:
     return {"key": key, "name": None, "house": None, "room": None, "type": None,
             "vendor": None, "model": None, "firmware": None,
             "ids": {c: None for c in _ID_CELLS},
@@ -61,7 +64,8 @@ def _blank(key):
             "via": None, "controllable": False, "gateway": False, "routes": [], "notes": None}
 
 
-def _listed_devices(overlay, swept):
+def _listed_devices(overlay: dict[str, dict[str, dict[str, typing.Any]]],
+                    swept: dict[str, dict[str, typing.Any]]) -> list[dict[str, typing.Any]]:
     """THE WALK OF PERSON-INSERTED ROWS. Every listed row whose key no other
     composer claims, composed whole from its listed cells; a `mac:` row composes whole until a
     sweep row carries its MAC, and overlays the sweep's row from then on. An unlisted row is
@@ -84,7 +88,7 @@ def _listed_devices(overlay, swept):
     return out
 
 
-def _preferred_address(routes):
+def _preferred_address(routes: list[dict[str, typing.Any]]) -> str | None:
     """A device's network name: its preferred route's `address`."""
     for r in routes or []:
         if r.get("preferred") and r.get("address"):
@@ -92,7 +96,7 @@ def _preferred_address(routes):
     return None
 
 
-def _somfy_devices(overlay, gateway):
+def _somfy_devices(overlay: dict[str, dict[str, dict[str, typing.Any]]], gateway: dict[str, str]) -> list[dict[str, typing.Any]]:
     """One device row per RTS drape the TaHoma gateway reports, from its held members reading.
 
     The gateway ITSELF, its wifi interface and an empty ZigBee controller come back in the
@@ -135,7 +139,7 @@ def _somfy_devices(overlay, gateway):
     return out
 
 
-def _lutron_devices(overlay, gateway):
+def _lutron_devices(overlay: dict[str, dict[str, dict[str, typing.Any]]], gateway: dict[str, str]) -> list[dict[str, typing.Any]]:
     """One device row per Lutron OUTPUT the processor's program declares, from its held members
     reading. Keypads are inputs and are not rows."""
     defaults = overlay["defaults"].get(gateway["template"])
@@ -176,7 +180,7 @@ def _lutron_devices(overlay, gateway):
     return out
 
 
-def _shade_devices(overlay, gateway):
+def _shade_devices(overlay: dict[str, dict[str, dict[str, typing.Any]]], gateway: dict[str, str]) -> list[dict[str, typing.Any]]:
     """One device row per shade the gateway knows, from its held members reading.
 
     positions/battery/signal are STATE, not register fields, so they are not written here.
@@ -226,7 +230,7 @@ def _shade_devices(overlay, gateway):
     return out
 
 
-def _hue_devices(overlay, gateway):
+def _hue_devices(overlay: dict[str, dict[str, dict[str, typing.Any]]], gateway: dict[str, str]) -> list[dict[str, typing.Any]]:
     """One device row per light this bridge knows, from its held members reading.
     on/brightness/reachable are STATE and are not written here."""
     defaults = overlay["defaults"].get(gateway["template"])
@@ -269,7 +273,7 @@ def _hue_devices(overlay, gateway):
     return out
 
 
-def identity_note(device, stored=None):
+def identity_note(device: dict[str, typing.Any], stored: str | None = None) -> str | None:
     """Why this device has no model or no serial -- on EVERY row that lacks one.
 
     Ask 4's Done is that a device either carries these two fields or carries a recorded
@@ -302,7 +306,7 @@ def identity_note(device, stored=None):
             f"an identity probe of it can tell you; that is a gap in the driver table.")
 
 
-def _enphase_devices(overlay, gateway):
+def _enphase_devices(overlay: dict[str, dict[str, dict[str, typing.Any]]], gateway: dict[str, str]) -> list[dict[str, typing.Any]]:
     """One `solar-ct` device row per live CT the Enphase gateway reports, from its held
     members reading, keyed `enphase:<eid>:<channel>`."""
     defaults = overlay["defaults"].get(gateway["template"])
@@ -343,7 +347,7 @@ COMPOSERS = {"shades": _shade_devices, "hue": _hue_devices, "lutron": _lutron_de
              "somfy": _somfy_devices, "enphase": _enphase_devices}
 
 
-def _gateway_families(gateways=homes.GATEWAYS):
+def _gateway_families(gateways: list[dict[str, str]] | tuple[typing.Any, ...] = homes.GATEWAYS) -> tuple[typing.Any, ...]:
     """(family, its composer, its templates) for each gateway of `homes.json`, in the file's order."""
     unknown = sorted({g["family"] for g in gateways} - set(COMPOSERS))
     if unknown:

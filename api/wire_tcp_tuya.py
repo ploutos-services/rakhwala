@@ -36,6 +36,7 @@ import json
 import os
 import socket
 import struct
+import typing
 
 import wire
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
@@ -69,33 +70,33 @@ SESSION_LOST = None
 VOLATILES = ("t",)
 
 
-def _pad(b):
+def _pad(b: bytes) -> bytes:
     n = 16 - len(b) % 16
     return b + bytes([n]) * n
 
 
-def _unpad(b):
+def _unpad(b: bytes) -> bytes:
     return b[:-b[-1]] if b and 0 < b[-1] <= 16 else b
 
 
-def encrypt(key, data):
+def encrypt(key: typing.Any, data: bytes) -> bytes:
     c = Cipher(algorithms.AES(key), modes.ECB()).encryptor()
     return c.update(_pad(data)) + c.finalize()
 
 
-def decrypt(key, data):
+def decrypt(key: typing.Any, data: bytes) -> bytes:
     c = Cipher(algorithms.AES(key), modes.ECB()).decryptor()
     return _unpad(c.update(data) + c.finalize())
 
 
-def frame(cmd, payload, seq=1):
+def frame(cmd: int, payload: bytes, seq: int = 1) -> bytes:
     body = payload + struct.pack(">I", binascii.crc32(
         struct.pack(">IIII", PREFIX, seq, cmd, len(payload) + 8) + payload))
     return (struct.pack(">IIII", PREFIX, seq, cmd, len(payload) + 8)
             + body + struct.pack(">I", SUFFIX))
 
 
-def unframe(raw):
+def unframe(raw: bytes) -> tuple[int, bytes] | tuple[typing.Any | None, bytes]:
     """Return (return_code, payload) of the first complete message.
 
     THE RETURN CODE IS THE ACK AND THE PAYLOAD IS OPTIONAL. A CONTROL is answered with a code and
@@ -114,7 +115,7 @@ def unframe(raw):
     return code, payload
 
 
-def _gcm(key, iv, aad, data, tag=None):
+def _gcm(key: typing.Any, iv: bytes, aad: bytes, data: bytes, tag: bytes | None = None) -> typing.Any:
     """AES-GCM: with no tag, encrypt and return (ciphertext, tag); with one, decrypt and verify."""
     if tag is None:
         c = Cipher(algorithms.AES(key), modes.GCM(iv)).encryptor()
@@ -126,7 +127,7 @@ def _gcm(key, iv, aad, data, tag=None):
     return d.update(data) + d.finalize()
 
 
-def frame35(key, cmd, payload, seq=1, iv=None):
+def frame35(key: typing.Any, cmd: int, payload: bytes, seq: int = 1, iv: typing.Any = None) -> bytes:
     """One 3.5 message under `key`: a random 12-byte IV unless one is given (the suite's)."""
     iv = iv or os.urandom(12)
     head = struct.pack(">IHIII", PREFIX_35, 0, seq, cmd, 12 + len(payload) + 16)
@@ -134,7 +135,7 @@ def frame35(key, cmd, payload, seq=1, iv=None):
     return head + iv + enc + tag + struct.pack(">I", SUFFIX_35)
 
 
-def unframe35(key, raw):
+def unframe35(key: bytes | str, raw: bytes) -> list[tuple[int, int, bytes]]:
     """Every complete 3.5 message a device sent in `raw`, as (cmd, return_code, payload). Every
     one opens with a four-byte return code, the handshake's RESP included."""
     out: list = []
@@ -163,7 +164,7 @@ def unframe35(key, raw):
         i = end + 4
 
 
-def session_key(key, local_nonce, remote_nonce):
+def session_key(key: bytes | str, local_nonce: typing.Any, remote_nonce: bytes) -> bytes:
     """AES-GCM under the local key, IV the local nonce's first 12 bytes, of the two nonces
     XORed; the 16 bytes after the IV."""
     x = bytes(a ^ b for a, b in zip(local_nonce, remote_nonce))
@@ -179,13 +180,13 @@ class ConnectFailed(wire.Unanswered):
 
 
 class TuyaWire:
-    def __init__(self, recorder=None):
+    def __init__(self, recorder: 'wire.Recorder | None' = None) -> None:
         self.recorder = recorder
         self.secrets = wire.Secrets()
-        self.sent = []
+        self.sent: list[typing.Any] = []
         self.connections = 0
 
-    def close(self):
+    def close(self) -> None:
         pass
 
     def _connect(self, address: str, timeout: float) -> socket.socket:
@@ -199,7 +200,8 @@ class TuyaWire:
         self.connections += 1
         return opened
 
-    def talk(self, cls, address, key, cmd, obj, version="3.3"):
+    def talk(self, cls: str, address: str, key: bytes | str, cmd: int, obj: dict[str, typing.Any],
+             version: str = "3.3") -> dict[str, dict[str, typing.Any]]:
         """One connection: `obj` enciphered and framed as `cmd`, the reply opened. A CONTROL's ack
         carries no state and answers {}. `version` is the device's, carried with its key."""
         if version not in VERSIONS:
@@ -247,7 +249,7 @@ class TuyaWire:
         self._keep(cmd, obj, got, "3.3")
         return got
 
-    def _keep(self, cmd, obj, got, version):
+    def _keep(self, cmd: int, obj: dict[str, typing.Any], got: dict[str, dict[str, typing.Any]], version: str) -> None:
         """The recording, at the plaintext seam: a 3.3 exchange keeps its key; another version's
         key carries the version. Nonces, IVs and the session key are never kept."""
         if self.recorder is None:
@@ -259,7 +261,7 @@ class TuyaWire:
                            [{"sent": send,
                              "received": self.secrets(json.dumps(got, sort_keys=True))}])
 
-    def _talk35(self, cls, address, key, cmd, obj):
+    def _talk35(self, cls: str, address: str, key: typing.Any, cmd: int, obj: dict[str, typing.Any]) -> dict[str, dict[str, typing.Any]]:
         """The session handshake, then the 3.3 command mapped to its 3.5 form."""
         timeout = TIMEOUTS[cls]
         self.sent.append((cls, address, cmd, dict(obj), "3.5"))
@@ -313,7 +315,7 @@ class TuyaWire:
             got = {"dps": got["data"]["dps"]}
         return got
 
-    def _read35(self, s, key, address, want):
+    def _read35(self, s: socket.socket, key: bytes | str, address: str, want: int) -> bytes:
         """Frames until one of command `want`; its plaintext."""
         buf = b""
         while True:
@@ -325,7 +327,7 @@ class TuyaWire:
                 if cmd == want:
                     return plain
 
-    def _answer35(self, s, skey, address, ncmd):
+    def _answer35(self, s: socket.socket, skey: bytes, address: str, ncmd: int) -> tuple[int, bytes]:
         """The answer to a 3.5 command: a query's is the frame carrying its payload; a control's
         ack may come alone, before a STATUS push — the ack is the answer (the read-back
         verifies)."""
@@ -344,5 +346,5 @@ class TuyaWire:
                     return code, plain
 
 
-def new(recorder=None):
+def new(recorder: typing.Any = None) -> 'TuyaWire':
     return TuyaWire(recorder)

@@ -33,12 +33,18 @@ long-lived reader rather than sharing this one.
 """
 
 import re
+import typing
 import xml.etree.ElementTree as ET
 
 import refusals
 import seam
 import web_address
 import wire
+
+if typing.TYPE_CHECKING:
+    import wire_http
+    import wire_telnet_lutron
+
 
 PROMPT = b"GNET> "
 
@@ -77,7 +83,7 @@ class CannotExpress(Exception):
     network for a fault that is in their own request."""
 
 
-def _output_level(buf, output_id):
+def _output_level(buf: bytes, output_id: int) -> float | None:
     """The last ~OUTPUT,<id>,1,<level> in the buffer, as a float.
 
     The LAST one, not the first: a command echoes its own result and the processor may
@@ -88,7 +94,7 @@ def _output_level(buf, output_id):
     return float(hits[-1]) if hits else None
 
 
-def read_level(w, address, username, password, output_id):
+def read_level(w: 'wire_telnet_lutron.LutronWire', address: str, username: str, password: str, output_id: int) -> typing.Any:
     """One output's level, on a connection of its own."""
     with w.connect(address, username, password) as c:
         buf = c.send(b"?OUTPUT,%d,1" % output_id, PROMPT)
@@ -101,7 +107,7 @@ def read_level(w, address, username, password, output_id):
     return level
 
 
-def fade_text(fade):
+def fade_text(fade: float) -> str:
     """A fade in seconds as the protocol writes it: SS.ss below a minute, HH:MM:SS from a minute.
     The processor rounds SS.ss down to a quarter second; a fractional fade of a minute or more has
     no form on the wire and is refused rather than rounded."""
@@ -117,14 +123,15 @@ def fade_text(fade):
     return f"{int(fade // 3600):02}:{int(fade % 3600 // 60):02}:{int(fade % 60):02}"
 
 
-def _level_line(output_id, level, fade):
+def _level_line(output_id: int, level: float, fade: float | None) -> str:
     if not 0 <= level <= 100:
         raise CannotExpress(f"{level} is outside 0..100 — a Lutron level is a percentage.")
     line = "#OUTPUT,{},{},{}".format(int(output_id), int(SET_LEVEL), f"{level:g}")
     return line if fade is None else f"{line},{fade_text(fade)}"
 
 
-def set_level(w, address, username, password, output_id, level, fade=None):
+def set_level(w: 'wire_telnet_lutron.LutronWire', address: str, username: str, password: str, output_id: int, level: float,
+              fade: float | None = None) -> dict[str, bool]:
     """Write a level, over `fade` seconds when one is given (the processor's own default is one
     second). ACCEPTED WHEN SENT: the processor reports nothing for a write
     that changes nothing, so the wire cannot judge it; the door's verify decides. The driver keeps
@@ -145,7 +152,7 @@ def set_level(w, address, username, password, output_id, level, fade=None):
     return {"sent": True}
 
 
-def ramp(w, address, username, password, output_id, verb):
+def ramp(w: 'wire_telnet_lutron.LutronWire', address: str, username: str, password: str, output_id: int, verb: str) -> dict[str, bool]:
     """Start raising, start lowering, or stop either (`raise`, `lower`, `stop`). Accepted when
     sent; nothing reads back a ramp, so the type verifies none."""
     import ownership
@@ -157,14 +164,14 @@ def ramp(w, address, username, password, output_id, verb):
 
 # ── ON THE HELD CONNECTION ───────────────────────────────────────
 
-def read_held(conn, output_id):
+def read_held(conn: 'wire_telnet_lutron.HeldConnection', output_id: int) -> float:
     """One output's level on the reach's held connection: the first `~OUTPUT` for it after this
     send's mark — never an event that arrived before it."""
     m = conn.query(f"?OUTPUT,{output_id},1", rf"~OUTPUT,{output_id},1,([0-9.]+)")
     return float(m.group(1))
 
 
-def set_level_held(conn, output_id, level, fade=None):
+def set_level_held(conn: 'wire_telnet_lutron.HeldConnection', output_id: int, level: float, fade: int | None = None) -> dict[str, bool]:
     """A write on the held connection — the act's arm when its own connection's open is refused.
     Accepted when sent."""
     import ownership
@@ -174,7 +181,7 @@ def set_level_held(conn, output_id, level, fade=None):
     return {"sent": True}
 
 
-def ramp_held(conn, output_id, verb):
+def ramp_held(conn: typing.Any, output_id: int, verb: str) -> dict[str, bool]:
     """A raise, lower or stop on the held connection — the same arm as set_level_held."""
     import ownership
     ownership.assert_may_write(f"lutron: {verb} output_id={output_id} on the held connection")
@@ -182,7 +189,7 @@ def ramp_held(conn, output_id, verb):
     return {"sent": True}
 
 
-def gateway(conn):
+def gateway(conn: 'wire_telnet_lutron.HeldConnection') -> dict[str, str]:
     out = {}
     for name, code in GATEWAY_SYSTEM:
         m = conn.query(f"?SYSTEM,{code}", rf"~SYSTEM,{code},(\S+)", cls="gateway")
@@ -190,7 +197,7 @@ def gateway(conn):
     return out
 
 
-def system(w, address, username, password):
+def system(w: 'wire_telnet_lutron.LutronWire', address: str, username: str, password: str) -> typing.Any:
     """The processor's own clock, location and today's sun times.
 
     THIS IS WHY THE ESTATE NEEDS NO COORDINATES AND NO SUNSET LIBRARY. RadioRA 2 supports
@@ -214,7 +221,7 @@ def system(w, address, username, password):
     return out
 
 
-def members(w, address):
+def members(w: 'wire_http.HttpWire', address: str) -> dict[str, list[dict[str, typing.Any]]]:
     """THE PROCESSOR'S MEMBERS READ — its integration report, DbXmlInfo.xml, on the HTTP wire its
     row declares as `members_transport`. No credentials, by Lutron's design.
 
@@ -247,7 +254,8 @@ def members(w, address):
     return {"outputs": outputs}
 
 
-def arm(verb, address, values, driver=None, **_):
+def arm(verb: str, address: str, values: dict[str, typing.Any], driver: dict[str, typing.Any] | None = None,
+        **_: object) -> tuple[int, dict[str, typing.Any]]:
     """The Lutron kind. Its wire (`wire_telnet_lutron.py`) holds the socket and the login.
 
     A WRITE IS ACCEPTED WHEN SENT: the processor reports nothing for a write that
@@ -257,7 +265,7 @@ def arm(verb, address, values, driver=None, **_):
         # ITS MEMBERS READ RIDES ANOTHER KIND: the integration report is HTTP from the
         # repeater, the row's `members_transport`.
         try:
-            return 200, members(seam.wire_for(driver.get("members_transport") or "http"),
+            return 200, members(seam.wire_for((driver or {}).get("members_transport") or "http"),
                                        address)
         except wire.WireFailure as e:
             raise refusals.Refused("unreachable",
@@ -305,7 +313,7 @@ def arm(verb, address, values, driver=None, **_):
             "driver-cannot", f"the lutron-ra2 driver has no wire call for {verb!r}")
 
 
-def sign_in(values):
+def sign_in(values: dict[str, typing.Any]) -> 'wire_telnet_lutron.HeldConnection':
     """THE REACH'S HELD CONNECTION: logged in, monitoring enabled and graded, its reader
     thread started."""
     return seam.wire_for("telnet-lutron").hold(values["address"], values["user"], values["password"])

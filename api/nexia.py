@@ -18,9 +18,15 @@ paths, which is why it cannot construct a call the device is not currently offer
 
 """
 
+import typing
+
 import refusals
 import seam
 import wire
+
+if typing.TYPE_CHECKING:
+    import wire_http
+
 
 BASE = "https://www.mynexia.com"
 
@@ -45,12 +51,12 @@ class CannotExpress(Exception):
 class Refusal(Exception):
     """The act arm's refusal before the wire, carrying the door's reason — as TCC's does."""
 
-    def __init__(self, reason, message):
+    def __init__(self, reason: str, message: str) -> None:
         super().__init__(message)
         self.reason = reason
 
 
-def _headers(w, mobile_id, api_key):
+def _headers(w: 'wire_http.HttpWire', mobile_id: int | str, api_key: str) -> None:
     """The identity headers, set on the session — which is the wire the reach holds."""
     w.secrets.add(api_key, "{api_key}")
     w.headers.update({"User-Agent": "rakhwala", "X-MobileId": str(mobile_id),
@@ -58,7 +64,7 @@ def _headers(w, mobile_id, api_key):
                       "X-AppVersion": "5.9.1"})
 
 
-def _get(w, cls, url):
+def _get(w: 'wire_http.HttpWire', cls: str, url: str) -> dict[str, dict[str, typing.Any]]:
     try:
         a = w.send(cls, "GET", url)
     except wire.Unanswered as e:
@@ -70,7 +76,7 @@ def _get(w, cls, url):
     return a.json(w.safe(url))
 
 
-def session(w, user, password):
+def session(w: 'wire_http.HttpWire', user: str, password: str) -> 'wire_http.HttpWire':
     """Sign in, on the wire the reach holds: the identity headers are set on it.
 
     The api_key comes back from the sign-in and is per MOBILE ID, not per account: the
@@ -95,7 +101,7 @@ def session(w, user, password):
     return w
 
 
-def thermostats(w, cls="read"):
+def thermostats(w: 'wire_http.HttpWire', cls: str = "read") -> list[dict[str, typing.Any]]:
     """Every thermostat on the account, with the feature blocks that carry its actions: the
     session request and one per house, each at `cls`'s timeout."""
     s = _get(w, cls, BASE + "/mobile/session")["result"]
@@ -114,27 +120,27 @@ def thermostats(w, cls="read"):
     return out
 
 
-def houses_of(items):
+def houses_of(items: list[dict[str, typing.Any]]) -> int:
     """The houses a listing spanned — what each later listing costs, one request per house."""
     return len({(i.get("_house") or {}).get("id") for i in items}) or 1
 
 
-def _feature(item, name):
+def _feature(item: dict[str, typing.Any], name: str) -> typing.Any:
     for f in item.get("features", []):
         if f.get("name") == name:
             return f
     return None
 
 
-def to_register_mode(wire):
+def to_register_mode(wire: typing.Any) -> str | None:
     return wire.lower() if isinstance(wire, str) else wire
 
 
-def to_wire_mode(mode):
+def to_wire_mode(mode: str) -> str:
     return mode.upper() if isinstance(mode, str) else mode
 
 
-def state_of(item):
+def state_of(item: dict[str, typing.Any]) -> dict[str, typing.Any]:
     """The fields the register's type declares, named, in the register's words."""
     t = _feature(item, "thermostat") or {}
     mode = _feature(item, "thermostat_mode") or {}
@@ -162,27 +168,27 @@ def state_of(item):
                    "delta": t.get("setpoint_delta")},
         # The active mode's setpoint, null in auto and off — the number set_and_hold writes.
         "setpoint": {"cool": t.get("setpoint_cool"), "heat": t.get("setpoint_heat")}.get(
-            to_register_mode(mode.get("value"))),
+            to_register_mode(mode.get("value")) or ""),
         "permanent_hold": run.get("value") == "permanent_hold" if run else None,
         "fan_mode": (_feature(item, "thermostat_fan_mode") or {}).get("value"),
         "fan_modes": fan_modes_of(item),
     }
 
 
-def _offered(feature):
+def _offered(feature: typing.Any) -> list[str]:
     """A feature's option values, without the header the vendor lists as its first option."""
     return [o.get("value") for o in ((feature or {}).get("options") or [])
             if o.get("value") and not o.get("header") and not o.get("info")]
 
 
-def fan_modes_of(item):
+def fan_modes_of(item: dict[str, typing.Any]) -> list[str] | None:
     """The fan modes this thermostat offers RIGHT NOW — read, never assumed. Null when the
     thermostat carries no fan feature."""
     feature = _feature(item, "thermostat_fan_mode")
     return _offered(feature) if feature is not None else None
 
 
-def modes_of(item):
+def modes_of(item: dict[str, typing.Any]) -> list[str]:
     """What this thermostat says it will accept RIGHT NOW — read, never assumed."""
     mode = _feature(item, "thermostat_mode") or {}
     opts = [o.get("value") for o in (mode.get("options") or []) if o.get("value")]
@@ -190,7 +196,7 @@ def modes_of(item):
     return [o for o in opts if o != "thermostat_mode"]
 
 
-def set_mode(w, item, mode):
+def set_mode(w: 'wire_http.HttpWire', item: dict[str, typing.Any], mode: str) -> dict[str, dict[str, typing.Any]]:
     """Set AUTO / COOL / HEAT / OFF, by following the URL the device offers.
 
     The action url comes from the device's own feature block. If it is not there, this
@@ -229,7 +235,7 @@ def set_mode(w, item, mode):
     return a.json("the mode change") if a.body else {}
 
 
-def _post(w, feature, action_name, body, what):
+def _post(w: 'wire_http.HttpWire', feature: typing.Any, action_name: str, body: dict[str, typing.Any], what: str) -> dict[str, bool]:
     """POST `body` to the action url the feature offers. Refuses an absent action rather than
     building a url: a path this API is not offering is a path it will not honour."""
     import ownership
@@ -251,7 +257,7 @@ def _post(w, feature, action_name, body, what):
     return a.json(what) if a.body else {}
 
 
-def _run_mode(w, item, value):
+def _run_mode(w: 'wire_http.HttpWire', item: dict[str, typing.Any], value: str) -> dict[str, bool]:
     feature = _feature(item, "thermostat_run_mode")
     if value not in _offered(feature):
         raise CannotExpress(f"{value!r} is not a run mode this thermostat offers: "
@@ -260,7 +266,7 @@ def _run_mode(w, item, value):
                  f"the run mode {value}")
 
 
-def set_and_hold(w, item, temperature):
+def set_and_hold(w: 'wire_http.HttpWire', item: dict[str, typing.Any], temperature: int) -> dict[str, bool]:
     """The ACTIVE mode's setpoint and a permanent hold. Two requests, the hold first: a setpoint
     that then fails leaves the old number held, which the verify reads as not matched, rather
     than a new number under the schedule's temporary hold.
@@ -305,14 +311,14 @@ def set_and_hold(w, item, temperature):
                  {"heat": heat, "cool": cool}, f"the setpoints heat {heat} cool {cool}")
 
 
-def release(w, item):
+def release(w: 'wire_http.HttpWire', item: dict[str, typing.Any]) -> dict[str, bool]:
     """Give the schedule its thermostat back."""
     import ownership
     ownership.assert_may_write("nexia: release the hold")
     return _run_mode(w, item, "run_schedule")
 
 
-def set_fan(w, item, mode):
+def set_fan(w: 'wire_http.HttpWire', item: dict[str, typing.Any], mode: str) -> dict[str, bool]:
     """The fan mode, one of the values the thermostat offers now — never one it does not."""
     import ownership
     ownership.assert_may_write(f"nexia: set_fan {mode}")
@@ -325,7 +331,7 @@ def set_fan(w, item, mode):
                  f"the fan mode {mode}")
 
 
-def arm(verb, address, values, **_):
+def arm(verb: str, address: str | None, values: dict[str, typing.Any], **_: object) -> tuple[int, dict[str, typing.Any] | None]:
     """The only CLOUD transport for one home's heating and cooling. HELD: the reach's
     session is the wire carrying the sign-in's identity headers; a process that holds no reach
     signs in per call."""
@@ -362,5 +368,5 @@ def arm(verb, address, values, **_):
                                f"the nexia driver has no wire call for {verb!r}")
 
 
-def sign_in(values):
+def sign_in(values: dict[str, typing.Any]) -> 'wire_http.HttpWire':
     return session(seam.wire_for("https-nexia"), values["user"], values["password"])

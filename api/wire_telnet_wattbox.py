@@ -18,8 +18,10 @@ decides, and only then yields the `!OutletSet` line; a refusal of its own still 
 
 The wire owns the socket and every encoding of the credential; the driver (`wattbox.py`) parses.
 """
+import collections.abc
 import json
 import socket
+import typing
 
 import wire
 
@@ -41,23 +43,23 @@ class Busy(wire.Unanswered):
 
 
 class WattBoxWire:
-    def __init__(self, recorder=None):
+    def __init__(self, recorder: 'wire.Recorder | None' = None) -> None:
         self.recorder = recorder
         self.secrets = wire.Secrets()
-        self.sent = []
+        self.sent: list[typing.Any] = []
         self.connections = 0
         self.exits = 0
 
-    def close(self):
+    def close(self) -> None:
         pass
 
-    def query(self, cls, host, user, password, line):
+    def query(self, cls: str, host: str, user: str, password: str, line: str) -> str:
         """One connection: the login, one query line, the reply line; `!Exit` on every exit."""
-        def one():
+        def one() -> collections.abc.Iterator[str]:
             return (yield line)
         return self.converse(cls, host, user, password, one())
 
-    def converse(self, cls, host, user, password, talk):
+    def converse(self, cls: str, host: str, user: str, password: str, talk: typing.Any) -> typing.Any:
         """One connection: the login, then the driver's conversation — `talk` is a generator that
         yields each line to send, is sent each reply line, and returns the result — and `!Exit`
         on every exit, a driver's own refusal mid-conversation included. A command line is sent
@@ -73,7 +75,7 @@ class WattBoxWire:
         segments = []
         got = b""
 
-        def until(marker, limit=4096):
+        def until(marker: bytes, limit: int = 4096) -> bytes:
             nonlocal got
             while marker not in got and len(got) < limit:
                 b = s.recv(1024)
@@ -82,7 +84,7 @@ class WattBoxWire:
                 got += b
             return got
 
-        def send(text, wire_text=None):
+        def send(text: str, wire_text: str | None = None) -> None:
             segments.append([self.secrets(text), None])
             s.sendall((wire_text if wire_text is not None else text).encode() + b"\n")
 
@@ -135,5 +137,5 @@ class WattBoxWire:
                                     for a, b in segments] + [{"sent": "!Exit", "received": ""}])
 
 
-def new(recorder=None):
+def new(recorder: 'wire.Recorder | None' = None) -> 'WattBoxWire':
     return WattBoxWire(recorder)

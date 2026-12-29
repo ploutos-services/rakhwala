@@ -30,9 +30,15 @@ device this file found but the register does not hold is a device nobody can add
 by name. The register is the naming authority; this file only speaks to an
 address it is handed.
 """
+import typing
+
 import refusals
 import seam
 import wire
+
+if typing.TYPE_CHECKING:
+    import wire_udp_gree
+
 
 # What a status read asks for. Kept short on purpose: every column is a field this
 # file knows how to present, so an unread column cannot appear in an answer.
@@ -68,7 +74,7 @@ class CannotExpress(Exception):
 
 # ------------------------------------------------------------------ Fahrenheit
 
-def to_wire(f):
+def to_wire(f: typing.Any) -> tuple[typing.Any, typing.Any]:
     """Fahrenheit -> (SetTem, TemRec). The lookup, in the one direction that writes.
 
     F = 2C + 27 + rec, so C = (F - 27 - rec) // 2 and rec is the parity that makes it
@@ -84,7 +90,7 @@ def to_wire(f):
         f"plus a half-degree flag, which reaches {to_f(16, 0)}-{to_f(30, 1)}F.")
 
 
-def to_f(set_tem, tem_rec):
+def to_f(set_tem: int, tem_rec: int | None) -> int:
     """(SetTem, TemRec) -> Fahrenheit. The same lookup, reading."""
     return 2 * set_tem + 27 + (tem_rec or 0)
 
@@ -92,7 +98,7 @@ def to_f(set_tem, tem_rec):
 # ---------------------------------------------------------------------- the verbs
 
 
-def status(w, address, key, mac):
+def status(w: 'wire_udp_gree.GreeWire', address: str, key: bytes, mac: str) -> dict[str, typing.Any]:
     """Read one unit on its kind's wire (`wire_udp_gree.py`, which holds the cipher). Returns
     the fields the register's type declares, named."""
     got = w.talk("read", address, key, {"cols": COLUMNS, "mac": mac, "t": "status"})
@@ -124,7 +130,8 @@ def status(w, address, key, mac):
     }
 
 
-def command(w, address, key, mac, opts):
+def command(w: 'wire_udp_gree.GreeWire', address: str, key: bytes, mac: str, opts: dict[str, int]) -> tuple[int,
+            dict[str, typing.Any]] | tuple[list[typing.Any] | None, dict[str, list[typing.Any]]]:
     """Write named columns. Returns the unit's own verdict, never an assumption.
 
     `r` is the unit's result code and 200 is the only success. A UDP packet that was
@@ -140,57 +147,58 @@ def command(w, address, key, mac, opts):
     return got.get("r"), got
 
 
-def power(on):
+def power(on: typing.Any) -> dict[str, typing.Any]:
     return {"Pow": 1 if on else 0}
 
 
-def setpoint(f):
+def setpoint(f: typing.Any) -> dict[str, typing.Any]:
     c, rec = to_wire(f)
     # SetTem and TemRec travel together or the half-degree flag is left holding the
     # previous value, which is how a 72 becomes a 73 without anyone writing one.
     return {"SetTem": c, "TemRec": rec}
 
 
-def mode(name):
+def mode(name: str) -> dict[str, typing.Any]:
     if name not in MODES:
         raise CannotExpress(f"{name!r} is not a mode these units have: " + ", ".join(MODES))
     return {"Mod": MODES.index(name)}
 
 
-def _step(name, value, allowed, column):
+def _step(name: str, value: bool | int | str, allowed: range, column: str) -> dict[str, int]:
     if isinstance(value, bool) or not isinstance(value, int) or value not in allowed:
         raise CannotExpress(f"{name} {value!r} is not a value these units hold: "
                             f"{allowed.start}..{allowed.stop - 1}")
     return {column: value}
 
 
-def _flag(name, value, column):
+def _flag(name: str, value: bool | int | str | None, column: str) -> dict[str, int]:
     if not isinstance(value, bool):
         raise CannotExpress(f"{name} {value!r} is not true or false")
     return {column: 1 if value else 0}
 
 
-def fan(speed):
+def fan(speed: bool | int | str) -> dict[str, int]:
     return _step("fan speed", speed, FAN_SPEEDS, "WdSpd")
 
 
-def swing(vertical):
+def swing(vertical: int) -> dict[str, int]:
     return _step("vertical swing", vertical, SWING_POSITIONS, "SwUpDn")
 
 
-def light(on):
+def light(on: bool | int) -> dict[str, int]:
     return _flag("light", on, "Lig")
 
 
-def turbo(on):
+def turbo(on: bool | str) -> dict[str, int]:
     return _flag("turbo", on, "Tur")
 
 
-def quiet(on):
+def quiet(on: bool | None) -> dict[str, int]:
     return _flag("quiet", on, "Quiet")
 
 
-def arm(verb, address, values, **_):
+def arm(verb: str, address: str, values: dict[str, typing.Any], **_: object) -> tuple[int,
+        dict[str, typing.Any]] | tuple[int | list[typing.Any], dict[str, typing.Any] | dict[str, list[typing.Any]]]:
     """The GREE kind. Its wire (`wire_udp_gree.py`) holds the cipher; the verb table stays data.
 
     Returns the same (status, payload) pair the HTTP kind does. The unit's own `r` becomes the

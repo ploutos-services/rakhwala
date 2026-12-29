@@ -32,8 +32,10 @@ the one outcome this must not have.
 
 """
 
+import collections.abc
 import json
 import pathlib
+import typing
 
 import refusals
 import register_store
@@ -46,18 +48,18 @@ HERE = pathlib.Path(__file__).parent
 DATA = HERE / "data" / "register"
 
 
-def _load(name):
+def _load(name: str) -> typing.Any:
     return json.loads((DATA / name).read_text())
 
 
-def schema():
+def schema() -> typing.Any:
     return _load("schema.json")
 
 
 # THE SIX INFORMATION KINDS ARE SERVED FROM THE STORE. A row is edited in the development
 # store and carried to every other by a declared correction, and the snapshot is the suite's
 # stamped copy. A store that does not answer is a refusal by name, never a file read instead.
-def _info(reader):
+def _info(reader: collections.abc.Callable[..., typing.Any]) -> list[dict[str, typing.Any]]:
     import estate_store
     try:
         return reader()
@@ -65,32 +67,32 @@ def _info(reader):
         raise refusals.Unreachable(str(e)) from e
 
 
-def things():
+def things() -> list[dict[str, typing.Any]]:
     import estate_store
     return _info(estate_store.things)
 
 
-def networks():
+def networks() -> list[dict[str, typing.Any]]:
     import estate_store
     return _info(estate_store.networks)
 
 
-def credentials():
+def credentials() -> list[dict[str, typing.Any]]:
     import estate_store
     return _info(estate_store.credentials)
 
 
-def endpoints():
+def endpoints() -> list[dict[str, typing.Any]]:
     import estate_store
     return _info(estate_store.endpoints)
 
 
-def artefacts():
+def artefacts() -> list[dict[str, typing.Any]]:
     import estate_store
     return _info(estate_store.artefacts)
 
 
-def services():
+def services() -> list[dict[str, typing.Any]]:
     import estate_store
     return _info(estate_store.services)
 
@@ -99,23 +101,23 @@ def services():
 # there must not be one: a compose that silently finds nothing is worse than the refusal
 # register_store raises by name.
 
-def device_types():
+def device_types() -> list[dict[str, typing.Any]]:
     return register_store.device_types()
 
 
-def drivers():
+def drivers() -> list[dict[str, typing.Any]]:
     return register_store.drivers()
 
 
-def knowledge():
+def knowledge() -> list[dict[str, typing.Any]]:
     return register_store.knowledge()
 
 
-def _overlay():
+def _overlay() -> typing.Any:
     return register_store.overlay()
 
 
-def _classifier():
+def _classifier() -> dict[str, typing.Any]:
     """The classifier's rules, from the store's ha_item_type rows:
     `{"types": [...], "excluded": {"match": [...]}}`. item-types.json is gone; a store that
     does not answer is a composition that cannot classify, refused by name."""
@@ -128,7 +130,7 @@ def _classifier():
         raise refusals.Unreachable(f"the classifier's rules: {e}") from e
 
 
-def _sweep_rows():
+def _sweep_rows() -> dict[str, dict[str, typing.Any]]:
     """{MAC: row} — the sweep's MAC rows in this world's store, every one, including rows no
     sweep has seen. The MAC inventory is a store row; the names file is gone."""
     import estate_store
@@ -139,7 +141,7 @@ def _sweep_rows():
     return {(r.get("mac") or "").upper(): r for r in rows if r.get("mac")}
 
 
-def _identity_rows():
+def _identity_rows() -> dict[str, dict[str, typing.Any]]:
     """{MAC: row} — `ha_sweep_identity`, the identity job's table, joined to a MAC device by
     `mac`. A table that does not answer costs the model and the serial, never the
     register: identity is a fact about a device, not a condition of its existence."""
@@ -151,7 +153,7 @@ def _identity_rows():
     return {(r.get("mac") or "").upper(): r for r in rows if r.get("mac")}
 
 
-def _lease_rows():
+def _lease_rows() -> dict[str, list[dict[str, typing.Any]]]:
     """{MAC: [lease rows]} in the lease table's order (site, then address), from the lease hold.
 
     A LEASE READ THAT FAILS COSTS ADDRESSES, NEVER THE REGISTER. It is not silent: the lease
@@ -164,7 +166,7 @@ def _lease_rows():
         return {}
 
 
-def leases_state():
+def leases_state() -> dict[str, typing.Any]:
     """The lease note's input, read off the lease hold itself: what the
     hold holds and what its last attempt did, and how many addresses the held rows give. The
     module global that recorded the last composition's read is gone."""
@@ -179,7 +181,7 @@ def leases_state():
     return out
 
 
-def _claims(name, patterns):
+def _claims(name: str, patterns: list[str]) -> bool:
     low = (name or "").lower()
     return any(pat.lower() in low for pat in patterns)
 
@@ -192,7 +194,7 @@ INFRASTRUCTURE_REASON = ("Not home automation: the classifier excludes it as net
                          "reconciles against the wire.")
 
 
-def _classify(name):
+def _classify(name: str) -> str | None:
     """One classification, two renderings. The page's item-types file is the single
     owner of 'what kind of thing is this'; the register reads its register_type."""
     rules = _classifier()

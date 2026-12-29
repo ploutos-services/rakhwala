@@ -26,10 +26,12 @@ The thread is the writer's own, so a store that hangs costs the reach's loop not
 the timeout drops no cycle and ages no reading.
 """
 import collections
+import collections.abc
 import datetime
 import math
 import os
 import threading
+import typing
 
 import ledger
 
@@ -37,18 +39,18 @@ import ledger
 WRITE_TIMEOUT_SECONDS = ledger.WRITE_TIMEOUT_SECONDS
 
 
-def _iso(t):
+def _iso(t: float) -> str:
     return datetime.datetime.fromtimestamp(t, datetime.UTC).isoformat(timespec="seconds")
 
 
-def depth_for(period, timeout=WRITE_TIMEOUT_SECONDS):
+def depth_for(period: float | None, timeout: int = WRITE_TIMEOUT_SECONDS) -> int | None:
     """`ceil(write timeout ÷ period) + 1` — derived, never a number of the author's."""
     if not period:
         return None
     return math.ceil(timeout / period) + 1
 
 
-def queue_cycles(raw):
+def queue_cycles(raw: str | None) -> int | None:
     """The setting HISTORY_QUEUE_CYCLES as a number, or None when it is unset.
 
     Raises ValueError, by the setting's name, on anything but a whole number of at least 1."""
@@ -61,44 +63,45 @@ def queue_cycles(raw):
     return int(raw)
 
 
-def _put(rows):
+def _put(rows: typing.Any) -> typing.Any:
     return ledger.HISTORY.put(rows, timeout=WRITE_TIMEOUT_SECONDS)
 
 
 class Writer:
     """One reach's history writer."""
 
-    def __init__(self, reach_key, put=None, timeout=WRITE_TIMEOUT_SECONDS):
+    def __init__(self, reach_key: str, put: collections.abc.Callable[..., typing.Any] | None = None,
+                 timeout: int = WRITE_TIMEOUT_SECONDS) -> None:
         self.reach = reach_key
         self._put = put or _put
         self.timeout = timeout
-        self.depth = None                # what the queue may hold
-        self.derived = None              # the depth one hang to the timeout needs
-        self.period = None
+        self.depth: int | None = None                # what the queue may hold
+        self.derived: int | None = None              # the depth one hang to the timeout needs
+        self.period: float | None = None
         self._q: collections.deque = collections.deque()
         self._cv = threading.Condition()
-        self._thread = None
+        self._thread: typing.Any = None
         self._kick = False
         self.lost = 0
         self.landed = 0
-        self.last_error = None
-        self.last_queued = {}            # key -> (cycle start, as_of) of the cycle that queued it
-        self.tz_past_age_since = None    # when the held tz went past its age, while it is
-        self.tz_problem = None           # the sentence `--check` prints, while it holds
+        self.last_error: str | None = None
+        self.last_queued: dict[typing.Any, typing.Any] = {}            # key -> (cycle start, as_of) of the cycle that queued it
+        self.tz_past_age_since: float | None = None    # when the held tz went past its age, while it is
+        self.tz_problem: str | None = None           # the sentence `--check` prints, while it holds
 
-    def set_period(self, period):
+    def set_period(self, period: float | None) -> None:
         d = depth_for(period, self.timeout)
         if d is not None:
             self.period = period
             self.derived = d
             self.depth = max(d, queue_cycles(os.environ.get("HISTORY_QUEUE_CYCLES")) or 0)
 
-    def due(self, key, started, every):
+    def due(self, key: str, started: float, every: int) -> bool:
         """Is `key` due on the cycle that started at `started`? — the cycle-start clock."""
         last = self.last_queued.get(key)
         return last is None or started - last[0] >= every
 
-    def queue(self, rows, started):
+    def queue(self, rows: list[dict[str, typing.Any]], started: float) -> int:
         """Queue one cycle's rows as one call. Returns how many rows were queued."""
         fresh = []
         for r in rows:
@@ -121,25 +124,25 @@ class Writer:
         self._start()
         return len(fresh)
 
-    def tz_aged(self, since, why):
+    def tz_aged(self, since: float | None, why: str) -> None:
         self.tz_past_age_since = since
         self.tz_problem = why
 
-    def tz_ok(self):
+    def tz_ok(self) -> None:
         self.tz_past_age_since = None
         self.tz_problem = None
 
-    def behind(self):
+    def behind(self) -> int:
         with self._cv:
             return len(self._q)
 
-    def _start(self):
+    def _start(self) -> None:
         if self._thread is None or not self._thread.is_alive():
             self._thread = threading.Thread(target=self._run, name=f"history-{self.reach}",
                                             daemon=True)
             self._thread.start()
 
-    def flush_once(self):
+    def flush_once(self) -> int:
         """Send every queued cycle once, oldest first; stop at the first the store does not
         take, which stays queued for the next drain. Returns how many cycles landed."""
         n = 0
@@ -162,7 +165,7 @@ class Writer:
             self.last_error = None
             n += 1
 
-    def _run(self):
+    def _run(self) -> None:
         # THE NEXT DRAIN IS THE NEXT CYCLE'S QUEUE, or one period later while cycles wait: a
         # gateway that went silent queues nothing, and the backlog must still reach the store.
         while True:
@@ -174,7 +177,7 @@ class Writer:
                         break
                 self._kick = False
 
-    def health(self):
+    def health(self) -> dict[str, typing.Any]:
         return {"history-behind": self.behind(), "history-depth": self.depth,
                 "history-depth-derived": self.derived, "history-lost": self.lost,
                 "history-error": self.last_error,

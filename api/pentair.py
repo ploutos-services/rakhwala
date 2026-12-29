@@ -63,10 +63,15 @@ the number was taken.
 """
 
 import struct
+import typing
 
 import refusals
 import seam
 import wire
+
+if typing.TYPE_CHECKING:
+    import wire_tcp_screenlogic
+
 
 CONFIG, CONFIG_REPLY = 12532, 12533
 STATUS, STATUS_REPLY = 12526, 12527
@@ -106,7 +111,7 @@ class CannotExpress(Exception):
 # ----------------------------------------------------------------- the wire, byte by byte
 
 
-def _int(buf, off):
+def _int(buf: bytes, off: int) -> tuple[int, int]:
     """Signed on purpose: the pump's own state field returns -1 and unpacking it unsigned
     would report 4294967295, which reads like a plausible counter rather than a flag.
 
@@ -121,13 +126,13 @@ def _int(buf, off):
     return struct.unpack_from("<i", buf, off)[0], off + 4
 
 
-def _byte(buf, off):
+def _byte(buf: bytes, off: int) -> tuple[int, int]:
     if off >= len(buf):
         raise WireError(f"the message ended at {len(buf)} bytes with one more wanted at {off}")
     return buf[off], off + 1
 
 
-def _text(buf, off):
+def _text(buf: bytes, off: int) -> tuple[str, int]:
     n, off = _int(buf, off)
     if n < 0 or off + n > len(buf):
         raise WireError(f"a string at offset {off} claims {n} bytes and the message holds "
@@ -138,7 +143,7 @@ def _text(buf, off):
 # ------------------------------------------------------------------- the three structures
 
 
-def _circuits(buf):
+def _circuits(buf: bytes) -> dict[int, str]:
     """Controller config -> {circuit id: name}. Only the head of the message is read.
 
     The tail carries the colour table, the pump circuit map and the interface flags, and this
@@ -162,7 +167,7 @@ def _circuits(buf):
     return names
 
 
-def _status(buf):
+def _status(buf: bytes) -> dict[str, typing.Any]:
     """Pool status -> the numbers. Ends on the last byte of the message; see the docstring."""
     ok, off = _int(buf, 0)
     freeze, off = _byte(buf, off)
@@ -223,7 +228,7 @@ def _status(buf):
     }
 
 
-def _pump(buf):
+def _pump(buf: bytes) -> dict[str, typing.Any]:
     """Pump status -> watts, rpm, gpm and the flag that lies. Ends on the last byte."""
     kind, off = _int(buf, 0)
     state, off = _int(buf, off)
@@ -262,7 +267,7 @@ def _pump(buf):
 
 # ------------------------------------------------------------------------------ the door
 
-def read_on(s):
+def read_on(s: 'wire_tcp_screenlogic.Session') -> dict[str, typing.Any]:
     """The controller's state, in the fields the register's type declares, on the held ScreenLogic
     connection `s` its wire (`wire_tcp_screenlogic.py`) opened.
 
@@ -313,7 +318,7 @@ def read_on(s):
     }
 
 
-def _version_held(s):
+def _version_held(s: 'wire_tcp_screenlogic.Session') -> dict[str, typing.Any]:
     """THE DRIVER CARRIES `model` AND `firmware`, so the read serves them, as the identity verb
     does: the adapter's model IS its firmware text, the only identity its wire gives
     (`pentair.arm`). The version does not change while the connection is held, so it is asked
@@ -330,7 +335,7 @@ def _version_held(s):
     return held
 
 
-def version_on(s):
+def version_on(s: 'wire_tcp_screenlogic.Session') -> dict[str, str | None]:
     """Firmware, on connection `s` — the held one, in the owner."""
     text, _ = _text(s.ask(VERSION, struct.pack("<I", 0), VERSION_REPLY), 0)
     return {"firmware": text, "adapter_mac": s.mac}
@@ -339,7 +344,7 @@ def version_on(s):
 # ------------------------------------------------------------------------------ the writes
 
 
-def _ranges(buf):
+def _ranges(buf: bytes) -> dict[str, tuple[int, int]]:
     """Controller config -> {body: (min F, max F)}: the four bytes after controllerID, a min and
     a max per body (screenlogicpy requests/config.py). This controller says 40..104 for both."""
     if len(buf) < 8:
@@ -348,7 +353,7 @@ def _ranges(buf):
     return {"pool": (buf[4], buf[5]), "spa": (buf[6], buf[7])}
 
 
-def _send(s, code, payload, what):
+def _send(s: 'wire_tcp_screenlogic.Session', code: int, payload: bytes, what: str) -> None:
     """One write message; its reply is code + 1 with an empty body (screenlogicpy)."""
     got = s.ask(code, payload, code + 1)
     if got:
@@ -356,14 +361,14 @@ def _send(s, code, payload, what):
                         f"where it answers an empty body")
 
 
-def _body(body):
+def _body(body: str) -> int:
     if body not in BODY_ID:
         raise CannotExpress(f"body {body!r} is not one this controller has; it has "
                             + ", ".join(BODY_ID))
     return BODY_ID[body]
 
 
-def set_circuit(s, circuit, on):
+def set_circuit(s: 'wire_tcp_screenlogic.Session', circuit: str, on: bool) -> dict[str, typing.Any]:
     """Switch one circuit, named as the controller names it (its own config, 12532). Pool and
     Spa start the pump."""
     import ownership
@@ -380,7 +385,7 @@ def set_circuit(s, circuit, on):
             "reads": now}
 
 
-def set_heat_temp(s, body, temperature_f):
+def set_heat_temp(s: 'wire_tcp_screenlogic.Session', body: str, temperature_f: int) -> dict[str, typing.Any]:
     """A body's heat set point, within the range the controller's own config gives that body."""
     import ownership
     ownership.assert_may_write(f"pentair: set_heat_temp {body} {temperature_f}")
@@ -396,7 +401,7 @@ def set_heat_temp(s, body, temperature_f):
             "reads": (state["bodies"].get(body) or {}).get("setpoint_f")}
 
 
-def set_heat_mode(s, body, mode):
+def set_heat_mode(s: 'wire_tcp_screenlogic.Session', body: str, mode: str) -> dict[str, str | None]:
     """A body's heat mode: off, solar, solar preferred or heater."""
     import ownership
     ownership.assert_may_write(f"pentair: set_heat_mode {body} {mode}")
@@ -410,7 +415,7 @@ def set_heat_mode(s, body, mode):
             "reads": (state["bodies"].get(body) or {}).get("heat_mode")}
 
 
-def set_color_lights(s, mode):
+def set_color_lights(s: 'wire_tcp_screenlogic.Session', mode: str) -> dict[str, str]:
     """The colour-light command to every colour-capable light. Nothing reads it back: the
     controller pushes its progress (12504) to a connection that asked for it, and this driver
     does not subscribe."""
@@ -423,7 +428,7 @@ def set_color_lights(s, mode):
     return {"sent": "set_color_lights", "mode": mode}
 
 
-def arm(verb, address, values, **_):
+def arm(verb: str, address: str, values: dict[str, typing.Any], **_: object) -> tuple[int, dict[str, typing.Any]]:
     """The pool controller's ScreenLogic protocol — the first BINARY transport in this door.
 
     No credential is fetched and none exists: the sixteen-byte password field is not checked
@@ -473,6 +478,6 @@ def arm(verb, address, values, **_):
             s.close()
 
 
-def sign_in(values):
+def sign_in(values: dict[str, typing.Any]) -> 'wire_tcp_screenlogic.Session':
     return seam._wire_module("tcp-screenlogic").connect(values["address"],
                                                    getattr(seam._SESSION, "recorder", None))

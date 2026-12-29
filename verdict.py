@@ -5,7 +5,7 @@ from logic import alert
 UNARMED: list = []   # keys whose verdict could not be armed this run — see verdict
 
 
-def verdict(key, said, detail=""):
+def verdict(key: str, said: str, detail: str = "") -> None:
     """Report a SUBJECT's condition to Alertmanager on every run.
 
     THE FAILURE THIS EXISTS FOR, which is not the one the EXIT trap catches. A scheduler's trap
@@ -46,7 +46,7 @@ def verdict(key, said, detail=""):
         prev = pathlib.Path(path).read_text().strip()
     now = said if said == "OK" else f"BAD: {detail}"
 
-    def hashed(line):
+    def hashed(line: str) -> str:
         return hashlib.sha256(line.encode()).hexdigest()[:12]
 
     ok, why, _ended = alert.send_subject(key, said, hashed(now), f"{key} {now}",

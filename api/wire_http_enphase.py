@@ -7,8 +7,10 @@ serial. The gateway's certificate is issued by Enphase's own authority to its se
 store holds it and no LAN name matches it: its TLS is not verified, and which box answered is the
 serial grade. The cloud hosts' certificates are verified. A gateway 401 is the kind's re-login arm — a re-mint, never a dark gateway.
 """
+import collections.abc
 import sys
 import time
+import typing
 
 import wire
 import wire_http
@@ -39,15 +41,15 @@ class EnphaseWire(wire_http.HttpWire):
     the cache bypassed, then the read once more. `relogin` is installed by the owner's
     sign-in arm, which carries the mint's credentials."""
 
-    def __init__(self, recorder=None):
+    def __init__(self, recorder: 'wire.Recorder | None' = None) -> None:
         super().__init__(sys.modules[__name__], recorder)
-        self.relogin = None
-        self.minted_at = None            # the token's clock: its recorded mint time
+        self.relogin: collections.abc.Callable[..., typing.Any] | None = None
+        self.minted_at: float | None = None            # the token's clock: its recorded mint time
 
-    def expired(self):
+    def expired(self) -> bool:
         return self.minted_at is not None and time.time() - self.minted_at >= TOKEN_AGE_SECONDS
 
-    def get(self, cls, url):
+    def get(self, cls: str, url: str) -> 'wire.Answer':
         a = self.send(cls, "GET", url)
         if a.status == 401 and self.relogin is not None:
             self.relogin()
@@ -66,5 +68,5 @@ class EnphaseWire(wire_http.HttpWire):
 TOKEN_AGE_SECONDS = 86400 * 7   # a duration — pragma: allowlist secret
 
 
-def new(recorder=None):
+def new(recorder: 'wire.Recorder | None' = None) -> 'EnphaseWire':
     return EnphaseWire(recorder)

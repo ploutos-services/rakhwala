@@ -4,8 +4,13 @@ bearer. A write is two exchanges — the `/actions` read at the read class's tim
 the write class's — and the wire returns a write's status and body, 5xx and 4xx included, raising
 nothing on it; 401 and 403 are the kind's lost session."""
 import sys
+import typing
 
 import wire_http
+
+if typing.TYPE_CHECKING:
+    import wire
+
 
 KIND = "https-miele"
 SHAPE = "http"
@@ -19,5 +24,5 @@ SESSION_LOST = "the cloud's 401 or 403: the bearer was refused"
 VOLATILES = ()
 
 
-def new(recorder=None):
+def new(recorder: 'wire.Recorder | None' = None) -> 'wire_http.HttpWire':
     return wire_http.HttpWire(sys.modules[__name__], recorder)

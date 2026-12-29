@@ -11,20 +11,21 @@ import json
 import os
 import platform
 import time
+import typing
 
 
-def _path(key):
+def _path(key: str) -> str | None:
     d = os.environ.get("RAKHWALA_VERDICT_DIR")
     if not d or not os.path.isdir(d):
         return None
     return os.path.join(d, f"heartbeat-{key.replace('/', '_')}.json")
 
 
-def stamp(t=None):
+def stamp(t: float | None = None) -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
 
 
-def write(key, **row):
+def write(key: str, **row: int | str | None) -> bool:
     """Replace the task's file at once: a reader never sees half of one."""
     path = _path(key)
     if path is None:
@@ -39,7 +40,7 @@ def write(key, **row):
         return False
 
 
-def read(key):
+def read(key: str) -> dict[str, typing.Any] | None:
     """The task's file, or None where there is none that can be read."""
     path = _path(key)
     if path is None:

@@ -33,6 +33,7 @@ import os
 import socket
 import ssl
 import time
+import typing
 import urllib.error
 import urllib.request
 
@@ -58,21 +59,22 @@ WATCHED = "the program ran fine; this is the thing it watches"
 NOT_READ = "not read this run"
 
 
-def _host():
+def _host() -> str:
     return socket.gethostname().split(".")[0]
 
 
-def on_server(name):
+def on_server(name: str) -> str:
     """The check of a condition that each server has of its own (is its rule well, is its build right):
     one server's OK must not end another's BAD."""
     return f"{name}@{_host()}"
 
 
-def _stamp(t):
+def _stamp(t: datetime.datetime) -> str:
     return t.strftime("%Y-%m-%dT%H:%M:%S.") + f"{t.microsecond // 1000:03d}Z"
 
 
-def fire(kind, check, summary, description="", reason=None, ends=None, page=None):
+def fire(kind: str, check: str, summary: str, description: str = "", reason: str | None = None, ends: int | None = None,
+         page: typing.Any = None) -> tuple[bool, str]:
     """POST one alert; returns (delivered: bool, detail: str). NEVER RAISES.
 
     `kind` is SUBJECT, EVENT, NOTICE or DRILL; `check` the subject's posted name or the event's
@@ -133,7 +135,7 @@ def fire(kind, check, summary, description="", reason=None, ends=None, page=None
     return ok, detail
 
 
-def _post(url, body, ctx):
+def _post(url: str, body: list[dict[str, typing.Any]], ctx: ssl.SSLContext) -> str:
     try:
         req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
                                      headers={"Content-Type": "application/json"})
@@ -146,12 +148,13 @@ def _post(url, body, ctx):
         return f"FAILED({type(e).__name__})"
 
 
-def subject_key(word, classes=()):
+def subject_key(word: str, classes: list[str] | tuple[typing.Any, ...] = ()) -> str:
     """A subject's change key: its verdict word and its sorted reasons' classes."""
     return ":".join([word] + sorted(classes)) if classes else word
 
 
-def send_subject(check, word, key, summary, description="", standing=None):
+def send_subject(check: str, word: str, key: str, summary: str, description: str = "",
+                 standing: str | None = None) -> tuple[bool, str, str | None]:
     """One run's send for one subject: the standing key ended first where it differs from this
     run's, in this run's words, then this run's — BAD held, OK ended. Returns (landed, detail,
     ended): landed only when every send landed; `ended` the key it sent ended, or None."""
@@ -165,30 +168,30 @@ def send_subject(check, word, key, summary, description="", standing=None):
     return not bad, (bad[0] if bad else "delivered"), ended
 
 
-def end_again(check, key, summary, description=""):
+def end_again(check: str, key: str, summary: str, description: str = "") -> tuple[bool, str]:
     """A change row whose post did not land: its ended key, sent ended again."""
     return fire(SUBJECT, check, summary, description, reason=key, ends=0)
 
 
-def event(check, summary, description=""):
+def event(check: str, summary: str, description: str = "") -> tuple[bool, str]:
     return fire(EVENT, check, summary, description)
 
 
-def alarm(check, summary, description=""):
+def alarm(check: str, summary: str, description: str = "") -> tuple[bool, str]:
     """An event that must reach a person by a second route as well: it carries `page: offsite`."""
     return fire(EVENT, check, summary, description, page="offsite")
 
 
-def notice(check, summary, description=""):
+def notice(check: str, summary: str, description: str = "") -> tuple[bool, str]:
     return fire(NOTICE, check, summary, description)
 
 
-def drill(check, summary):
+def drill(check: str, summary: str) -> tuple[bool, str]:
     """A drill of the alert path; its summary begins `DRILL` whatever it was handed."""
     return fire(DRILL, check, summary if summary.startswith("DRILL") else f"DRILL {summary}")
 
 
-def _alert_log(result, text):
+def _alert_log(result: str, text: str) -> None:
     """One greppable line — timestamp, host, result, text flattened — on standard output, which the
     journal collects. rakhwala keeps no log file of its own (factor 11). Never raises."""
     line = "\t".join((time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), _host(), result,

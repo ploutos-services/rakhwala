@@ -20,12 +20,15 @@ names them in `curated_columns`. A program saves only the program's row, so no o
 make it write over a person.
 """
 
+import collections.abc
+import contextlib
 import functools
 import json
 import os
 import pathlib
 import re
 import time
+import typing
 
 import keep_said
 import keep_wire
@@ -46,13 +49,13 @@ TRIES = 3
 # ── the tables, and what khajana is told of them ───────────────────────────────────────────────
 
 @functools.cache
-def tables():
+def tables() -> dict[str, dict[str, typing.Any]]:
     """{table: its entry} as schema.json declares them."""
     return {t: v for t, v in json.loads(SCHEMA.read_text())["tables"].items()
             if not t.startswith("$")}
 
 
-def table_of(name):
+def table_of(name: str) -> str:
     """`haDevice`, `ha_device` or `device` -> `ha_device`; refused by name where there is none."""
     snake = re.sub(r"(?<!^)(?=[A-Z])", "_", name).lower()
     for t in (snake, "ha_" + snake):
@@ -61,35 +64,35 @@ def table_of(name):
     raise keep_wire.Malformed(f"{name} is no table of rakhwala's")
 
 
-def kind_of(name):
+def kind_of(name: str) -> str:
     return table_of(name).removeprefix("ha_")
 
 
 @functools.cache
-def columns(table):
+def columns(table: str) -> tuple[typing.Any, ...]:
     """The columns a row of the table carries and a writer may write, in order."""
     return tuple(c for c, v in tables()[table_of(table)]["columns"].items()
                  if v.get("class") != "store-assigned")
 
 
 @functools.cache
-def persons(table):
+def persons(table: str) -> frozenset[str]:
     """The columns that are a person's in every row."""
     return frozenset(c for c, v in tables()[table_of(table)]["columns"].items()
                      if v.get("class") == "curated")
 
 
-def key_of(table):
+def key_of(table: str) -> tuple[typing.Any, ...]:
     return tuple(tables()[table_of(table)]["key"])
 
 
-def identity_of(table):
+def identity_of(table: str) -> tuple[typing.Any, ...]:
     t = tables()[table_of(table)]
     return tuple(t.get("identity") or t["key"])
 
 
 @functools.cache
-def _types(table):
+def _types(table: str) -> dict[str, tuple[str, bool]]:
     """{column: (khajana's type, whether readers get it as text)}"""
     t = tables()[table_of(table)]
     out = {c: (("json", True) if v.get("holds") == "json" else
@@ -99,7 +102,7 @@ def _types(table):
     return out
 
 
-def description(table):
+def description(table: str) -> dict[str, typing.Any]:
     """What khajana is told of the kind."""
     t = tables()[table_of(table)]
     out = {"identity": list(identity_of(table)),
@@ -113,7 +116,7 @@ def description(table):
 # ── the call ───────────────────────────────────────────────────────────────────────────────────
 
 
-def describe(role="jobs", only=None):
+def describe(role: str = "jobs", only: typing.Any = None) -> list[str]:
     """Tell khajana every kind. Told again it changes nothing. Returns the kinds."""
     done = []
     for t in tables():
@@ -123,7 +126,7 @@ def describe(role="jobs", only=None):
     return done
 
 
-def undescribed(role="jobs", timeout=15):
+def undescribed(role: str = "jobs", timeout: int = 15) -> list[typing.Any]:
     """A sentence for each kind this role reaches that khajana holds otherwise than ours."""
     theirs = keep_wire.ask("GET", "/v1/kinds", role=role, timeout=timeout).get("kinds") or {}
     out = []
@@ -148,7 +151,7 @@ def undescribed(role="jobs", timeout=15):
 
 # ── one value, in khajana's form and in rakhwala's ─────────────────────────────────────────────
 
-def _sent(table, column, v):
+def _sent(table: str, column: str, v: typing.Any) -> typing.Any:
     ty, as_text = _types(table)[column]
     if v is None:
         return None
@@ -176,7 +179,7 @@ def _sent(table, column, v):
     return str(v)
 
 
-def _got(table, column, v):
+def _got(table: str, column: str, v: typing.Any) -> typing.Any:
     ty, as_text = _types(table)[column]
     if v is None:
         return None
@@ -189,7 +192,7 @@ def _got(table, column, v):
     return v
 
 
-def thing_of(table, row, whole=False):
+def thing_of(table: str, row: dict[str, typing.Any], whole: bool = False) -> dict[str, typing.Any]:
     """The row as khajana takes it. An unknown column is refused by name. With `whole`, every
     column not in the row is sent empty."""
     known = _types(table)
@@ -208,22 +211,22 @@ def thing_of(table, row, whole=False):
     return out
 
 
-def row_of(table, thing):
+def row_of(table: str, thing: dict[str, typing.Any]) -> dict[str, typing.Any]:
     own = _OWN.get(kind_of(table), ())
     return {c: _got(table, c, thing.get(c)) for c in _types(table) if c not in own}
 
 
-def _id(table, thing):
+def _id(table: str, thing: typing.Any) -> dict[str, str]:
     return {f: thing.get(f) for f in identity_of(table)}
 
 
-def _text(which):
+def _text(which: dict[str, str] | None) -> str:
     return json.dumps(which, sort_keys=True, ensure_ascii=False)
 
 
 # ── get ────────────────────────────────────────────────────────────────────────────────────────
 
-def _get(role, timeout, copy_ok, **q):
+def _get(role: str, timeout: float, copy_ok: bool, **q: list[list[str]] | str) -> dict[str, typing.Any]:
     """The newest. Only when khajana says its database is away, and the caller may take a copy's
     answer, is a copy asked, no older than KHAJANA_AGE_OK_SECONDS."""
     try:
@@ -235,7 +238,8 @@ def _get(role, timeout, copy_ok, **q):
         return keep_wire.ask("POST", "/v1/get", {**q, "age_ok": int(age)}, role=role, timeout=timeout)
 
 
-def whole(table, role="jobs", where=(), timeout=60, copy_ok=False):
+def whole(table: str, role: str = "jobs", where: list[list[str]] | tuple[typing.Any, ...] = (), timeout: float = 60,
+          copy_ok: bool = False) -> typing.Any:
     """Every thing of the kind, or of those `where` names, in one answer: ([{thing, mark}], the
     list's mark, its age in seconds). An answer that says there are more is refused: it carries
     no mark, and half a list saved back would remove the rest."""
@@ -246,14 +250,15 @@ def whole(table, role="jobs", where=(), timeout=60, copy_ok=False):
     return got["things"], got.get("mark"), got.get("age_seconds") or 0
 
 
-def one(table, which, role="jobs", timeout=30):
+def one(table: str, which: dict[str, str], role: str = "jobs", timeout: int = 30) -> typing.Any:
     """(thing, mark) or (None, None)."""
     got = keep_wire.ask("POST", "/v1/get", {"kind": kind_of(table), "which": which}, role=role,
               timeout=timeout)["things"]
     return (got[0]["thing"], got[0]["mark"]) if got else (None, None)
 
 
-def page(table, where=(), order=(), limit=1000, skip=0, role="jobs", timeout=30):
+def page(table: str, where: list[list[str]] | tuple[typing.Any, ...] = (), order: list[str] | tuple[typing.Any, ...] = (),
+         limit: int = 1000, skip: int = 0, role: str = "jobs", timeout: float = 30) -> tuple[list[dict[str, typing.Any]], bool]:
     """(rows, whether there are more) — for the kinds that grow without end."""
     q = {"kind": kind_of(table), "where": [list(w) for w in where],
          "order": list(order) or list(identity_of(table)), "limit": limit}
@@ -263,7 +268,7 @@ def page(table, where=(), order=(), limit=1000, skip=0, role="jobs", timeout=30)
     return [row_of(table, t["thing"]) for t in got["things"]], bool(got.get("more"))
 
 
-def one_list(things):
+def one_list(things: list[dict[str, typing.Any]]) -> list[dict[str, typing.Any]]:
     """The two houses' rows of each scanned MAC as one row. Where it is and when it
     was last seen are the house's that saw it last; what that row leaves empty of the MAC's own
     facts comes from the other; it was first seen when the first of them saw it."""
@@ -282,7 +287,9 @@ def one_list(things):
     return out
 
 
-def rows(asked, role="jobs", timeout=60, budget=None, on_table=None, copy_ok=False, ages=None):
+def rows(asked: dict[str, str], role: str = "jobs", timeout: float = 60, budget: float | None = None,
+         on_table: collections.abc.Callable[..., typing.Any] | None = None, copy_ok: bool = False,
+         ages: dict[str, typing.Any] | None = None) -> dict[str, list[dict[str, typing.Any]]]:
     """{name: every live row} for {name: table}, each table got once and whole.
 
     `budget` bounds the whole read. `ages`, a dict the caller hands, is filled with how old a
@@ -314,15 +321,16 @@ def rows(asked, role="jobs", timeout=60, budget=None, on_table=None, copy_ok=Fal
 
 # ── save ───────────────────────────────────────────────────────────────────────────────────────
 
-def save(things, alls=(), role="jobs", timeout=60):
+def save(things: list[dict[str, typing.Any]], alls: list[dict[str, typing.Any]] | tuple[typing.Any, ...] = (),
+         role: str = "jobs", timeout: int = 60) -> dict[str, typing.Any]:
     body = {"things": list(things)}
     if alls:
         body["all"] = list(alls)
     return keep_wire.ask("POST", "/v1/save", body, role=role, timeout=timeout)
 
 
-def _put(table, thing, mark=None, remove=False):
-    out = {"kind": kind_of(table), "thing": _id(table, thing) if remove else thing}
+def _put(table: str, thing: dict[str, typing.Any], mark: str | None = None, remove: bool = False) -> dict[str, typing.Any]:
+    out: dict[str, typing.Any] = {"kind": kind_of(table), "thing": _id(table, thing) if remove else thing}
     if mark:
         out["mark"] = mark
     if remove:
@@ -330,30 +338,28 @@ def _put(table, thing, mark=None, remove=False):
     return out
 
 
-def deciding(act):
+def deciding(act: collections.abc.Callable[..., typing.Any]) -> typing.Any:
     """Do `act`, which gets what is there, decides and saves. When somebody else saved in between
     it is done again from the newest, a few times."""
-    for n in range(TRIES):
-        try:
+    for _again in range(TRIES - 1):
+        with contextlib.suppress(keep_wire.Clash):
             return act()
-        except keep_wire.Clash:
-            if n == TRIES - 1:
-                raise
+    return act()
 
 
-def _whole_key(table, row):
+def _whole_key(table: str, row: dict[str, typing.Any]) -> None:
     empty = [c for c in key_of(table) if row.get(c) in (None, "")]
     if empty:
         raise keep_wire.Malformed(f"a row of {table_of(table)} is identified by {', '.join(key_of(table))}, "
                         f"and this one has no {', '.join(empty)}")
 
 
-def upsert(table, row, role="jobs", timeout=30):
+def upsert(table: str, row: dict[str, typing.Any], role: str = "jobs", timeout: int = 30) -> dict[str, typing.Any] | str:
     """The program's row by its key, whole: a column of the program's that the row leaves out
     becomes empty. The person's columns of a row that is there are left as they are."""
     _whole_key(table, row)
 
-    def act():
+    def act() -> dict[str, typing.Any]:
         new = thing_of(table, row, whole=True)
         there, mark = one(table, _id(table, new), role=role, timeout=timeout)
         if there is not None:
@@ -366,7 +372,7 @@ def upsert(table, row, role="jobs", timeout=30):
     return deciding(act)
 
 
-def _live(table, key, role, timeout):
+def _live(table: str, key: dict[str, typing.Any], role: str, timeout: int) -> list[tuple[dict[str, typing.Any], str]]:
     """[(thing, mark)] of the row `key` names; a scanned MAC has one for each house."""
     where = [[c, "=", _sent(table, c, key[c])] for c in key_of(table)]
     got = keep_wire.ask("POST", "/v1/get", {"kind": kind_of(table), "where": where}, role=role,
@@ -374,14 +380,14 @@ def _live(table, key, role, timeout):
     return [(t["thing"], t["mark"]) for t in got]
 
 
-def insert(table, row, role="jobs", timeout=30):
+def insert(table: str, row: dict[str, typing.Any], role: str = "jobs", timeout: int = 30) -> dict[str, typing.Any] | str:
     """A row a person puts in: every cell it carries is the person's word."""
     _whole_key(table, row)
     k = kind_of(table)
     if k not in keep_said.SAID_OF:
         raise keep_wire.Malformed(f"{table_of(table)} takes no row put in by a person")
 
-    def act():
+    def act() -> dict[str, typing.Any]:
         if _live(table, row, role, timeout):
             raise keep_wire.KeepError(f"{table_of(table)} {keep_said._name(table, row)} is there already")
         key = {c: row[c] for c in key_of(table)}
@@ -398,11 +404,11 @@ def insert(table, row, role="jobs", timeout=30):
     return deciding(act)
 
 
-def retire(table, key, role="jobs", timeout=30):
+def retire(table: str, key: dict[str, str], role: str = "jobs", timeout: int = 30) -> str | dict[str, typing.Any]:
     """Remove the row its whole key names, in every house, and what was said of it."""
     _whole_key(table, key)
 
-    def act():
+    def act() -> dict[str, str]:
         # A KEY MAY BE LONG PROSE (a fact), so the row is found by what identifies it.
         if kind_of(table) == "sweep_mac":
             there = _live(table, key, role, timeout)
@@ -424,13 +430,16 @@ def retire(table, key, role="jobs", timeout=30):
 
 # ── the register, whole ────────────────────────────────────────────────────────────────────────
 
-def lists(names, role="jobs", timeout=60):
+def lists(names: collections.abc.Iterable[typing.Any] | list[str], role: str = "jobs", timeout: int = 60) -> dict[str,
+          tuple[list[dict[str, typing.Any]], str]]:
     """{table: (things, the list's mark)}, got BEFORE a register is composed: a row saved after
     this makes the save of the whole be refused, and nothing it does not know of is removed."""
     return {table_of(n): whole(n, role=role, timeout=timeout)[:2] for n in names}
 
 
-def publish(sets, held, role="jobs", timeout=120, stays=lambda table, thing: False):
+def publish(sets: dict[str, list[dict[str, typing.Any]]], held: dict[str, tuple[list[dict[str, typing.Any]], str]],
+            role: str = "jobs", timeout: int = 120, stays: collections.abc.Callable[..., typing.Any] = lambda table,
+            thing: False) -> dict[str, dict[str, int]]:
     """`{table: rows}`, each table's rows being all there are, in one save. Returns {table:
     {written, retired}}. A Clash is the caller's: the register is composed again, not re-sent.
 
@@ -472,6 +481,6 @@ def publish(sets, held, role="jobs", timeout=120, stays=lambda table, thing: Fal
 # ── write-once rows ────────────────────────────────────────────────────────────────────────────
 
 
-def clashed(role, timeout=15):
+def clashed(role: str, timeout: int = 15) -> list[typing.Any]:
     """What khajana took while its database was away and could not keep afterwards."""
     return keep_wire.ask("GET", "/v1/clashed", role=role, timeout=timeout).get("clashed") or []

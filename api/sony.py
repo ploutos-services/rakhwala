@@ -44,6 +44,7 @@ be one recording.
 """
 
 import html
+import typing
 
 import web_address
 import wire
@@ -82,13 +83,14 @@ INPUTS = {**{f"hdmi{n}": f"extInput:hdmi?port={n}" for n in (1, 2, 3, 4)}, "comp
 NO_CONTENT = (7, 40005)       # Illegal State (an app, the home screen); Display Is Turned off
 
 
-def _unanswered(address, e):
+def _unanswered(address: str, e: 'wire.Unanswered') -> 'WireError':
     return WireError(
         f"no answer from {address}:{PORT} — the set is unplugged, off its Ethernet, or its Remote "
         f"start is not 'On (networked standby)'; this cannot be narrowed from here ({e})")
 
 
-def _rpc(w, cls, address, method, params=None, psk=None, service="system", version="1.0"):
+def _rpc(w: typing.Any, cls: str, address: str, method: str, params: list[typing.Any] | None = None, psk: str | None = None,
+         service: str = "system", version: str = "1.0") -> typing.Any:
     """One JSON-RPC call: the `result` list, or WireError naming the set's own error."""
     headers = {METHOD_HEADER: method}
     if psk is not None:
@@ -116,7 +118,7 @@ def _rpc(w, cls, address, method, params=None, psk=None, service="system", versi
     return got.get("result") or []
 
 
-def read(w, address, psk):
+def read(w: typing.Any, address: str, psk: str) -> dict[str, typing.Any]:
     """One set's state, in the fields the register's `television` type declares and this driver carries:
     power (no key), the set's own identity and its network interface (with the key), and on an awake set its
     mute and its input (with the key) — five exchanges at most."""
@@ -148,7 +150,7 @@ def read(w, address, psk):
     return out
 
 
-def _audio(w, address, psk):
+def _audio(w: typing.Any, address: str, psk: str) -> dict[str, typing.Any]:
     """The speaker output's volume (0..100) and mute, from getVolumeInformation; null when the set has no
     picture to serve."""
     try:
@@ -164,7 +166,7 @@ def _audio(w, address, psk):
             "muted": bool(mute) if mute is not None else None}
 
 
-def _input(w, address, psk):
+def _input(w: typing.Any, address: str, psk: str) -> str | None:
     """The selected input: `hdmi1`..`hdmi4` for an HDMI port, `composite`, the set's own source name or uri
     for any other (`tv:atsct`, a `cec` device), null when an app or the home screen is showing."""
     try:
@@ -183,20 +185,20 @@ def _input(w, address, psk):
     return playing.get("source") or uri or None
 
 
-def _medium(ifaces):
+def _medium(ifaces: list[str]) -> str | None:
     kinds = {"wired" if i.startswith("eth") else "wireless" if i.startswith("wlan") else i
              for i in ifaces}
     return ",".join(sorted(kinds)) or None
 
 
-def _codes(w, address):
+def _codes(w: typing.Any, address: str) -> dict[str, str]:
     """The set's own remote codes by name, from `getRemoteControllerInfo` (no key)."""
     result = _rpc(w, "write", address, "getRemoteControllerInfo")
     codes = result[1] if len(result) > 1 and isinstance(result[1], list) else []
     return {c["name"]: c["value"] for c in codes if isinstance(c, dict) and c.get("name") and c.get("value")}
 
 
-def wake_code(w, address):
+def wake_code(w: typing.Any, address: str) -> str:
     """The set's own WakeUp remote code."""
     codes = _codes(w, address)
     if "WakeUp" not in codes:
@@ -204,7 +206,7 @@ def wake_code(w, address):
     return codes["WakeUp"]
 
 
-def _press(w, address, psk, name, code):
+def _press(w: typing.Any, address: str, psk: str, name: str, code: str) -> dict[str, str]:
     """One remote code over IRCC. The answer carries no state."""
     url = web_address.url("http", address, "/sony/IRCC", port=PORT)
     headers = {PSK_HEADER: psk, METHOD_HEADER: "X_SendIRCC", "SOAPACTION": _IRCC_ACTION,
@@ -220,7 +222,7 @@ def _press(w, address, psk, name, code):
     return {"sent": name}
 
 
-def set_on(w, address, psk, on):
+def set_on(w: typing.Any, address: str, psk: str, on: bool) -> dict[str, str]:
     """Power: on is the WakeUp remote key, off is `setPowerStatus false`. The ack carries no state, so the
     door reads back."""
     # THE WRITE GATE, AT THE WIRE: the owner writes only a reach it owns,
@@ -233,7 +235,7 @@ def set_on(w, address, psk, on):
     return _press(w, address, psk, "WakeUp", wake_code(w, address))
 
 
-def set_volume(w, address, psk, volume):
+def set_volume(w: typing.Any, address: str, psk: str, volume: typing.Any) -> dict[str, typing.Any]:
     """The speaker volume, 0..100 as the television type declares it and as the wire takes it. Refused out
     of range, never clamped. The ack carries no state, so the door reads back."""
     import ownership
@@ -245,7 +247,7 @@ def set_volume(w, address, psk, volume):
     return {"sent": f"setAudioVolume {volume}", "volume": volume}
 
 
-def set_mute(w, address, psk, muted):
+def set_mute(w: typing.Any, address: str, psk: str, muted: bool | str | None) -> dict[str, str]:
     """Mute on or off. The ack carries no state, so the door reads back."""
     import ownership
     ownership.assert_may_write(f"sony: set_mute muted={muted} at {address}")
@@ -255,7 +257,7 @@ def set_mute(w, address, psk, muted):
     return {"sent": f"setAudioMute {str(muted).lower()}"}
 
 
-def set_input(w, address, psk, input):
+def set_input(w: typing.Any, address: str, psk: str, input: str | None) -> dict[str, str]:
     """One input, by setPlayContent on its uri. The ack carries no state, so the door reads back."""
     import ownership
     ownership.assert_may_write(f"sony: set_input input={input} at {address}")
@@ -291,7 +293,7 @@ KEYS = (
 )
 
 
-def key(w, address, psk, name):
+def key(w: typing.Any, address: str, psk: str, name: str | None) -> dict[str, str]:
     """One key of KEYS, by the set's own code for it."""
     import ownership
     ownership.assert_may_write(f"sony: key {name} at {address}")
@@ -304,7 +306,7 @@ def key(w, address, psk, name):
     return _press(w, address, psk, name, code)
 
 
-def remote(w, address, psk, verb):
+def remote(w: typing.Any, address: str, psk: str, verb: str) -> dict[str, str]:
     """One of the type's fixed-key verbs (VERB_KEYS)."""
     if verb not in VERB_KEYS:
         raise CannotExpress(f"{verb!r} is not one of {', '.join(VERB_KEYS)}")
@@ -313,7 +315,8 @@ def remote(w, address, psk, verb):
 
 # ── what the set runs and how it looks and sounds ───────────────────────────────────────
 
-def _ask(w, address, method, params, psk, service="system", version="1.0"):
+def _ask(w: typing.Any, address: str, method: str, params: list[typing.Any] | None, psk: str, service: str = "system",
+         version: str = "1.0") -> list[typing.Any]:
     """One write whose refusal by an awake set is `Declined`, with the set's own words. A wrong key and
     silence stay WireError."""
     try:
@@ -326,7 +329,7 @@ def _ask(w, address, method, params, psk, service="system", version="1.0"):
         raise no from e
 
 
-def _named(what, name, titles):
+def _named(what: str, name: typing.Any, titles: dict[str, str]) -> tuple[str, str]:
     """The one entry of `titles` ({title: uri}) a caller's name means, whatever its case; refused by name."""
     if isinstance(name, str):
         for title, uri in titles.items():
@@ -335,7 +338,7 @@ def _named(what, name, titles):
     raise CannotExpress(f"the set has no {what} {name!r}; it has {', '.join(titles) or 'none'}")
 
 
-def open_app(w, address, psk, app):
+def open_app(w: typing.Any, address: str, psk: str, app: str | None) -> dict[str, str]:
     """One app, by its title on the set. No call tells which app is open, so nothing is read back."""
     import ownership
     ownership.assert_may_write(f"sony: open_app {app} at {address}")
@@ -349,7 +352,7 @@ def open_app(w, address, psk, app):
     return {"sent": f"setActiveApp {title}"}
 
 
-def close_apps(w, address, psk):
+def close_apps(w: typing.Any, address: str, psk: str) -> dict[str, str]:
     """Every app the set lets a caller close."""
     import ownership
     ownership.assert_may_write(f"sony: close_apps at {address}")
@@ -357,7 +360,7 @@ def close_apps(w, address, psk):
     return {"sent": "terminateApps"}
 
 
-def enter_text(w, address, psk, text):
+def enter_text(w: typing.Any, address: str, psk: str, text: str | None) -> dict[str, str]:
     """Text into the field that is open on the set's screen; with none open the set declines."""
     import ownership
     ownership.assert_may_write(f"sony: enter_text ({len(text) if isinstance(text, str) else '?'} characters) at {address}")
@@ -367,7 +370,7 @@ def enter_text(w, address, psk, text):
     return {"sent": f"setTextForm, {len(text)} characters"}
 
 
-def select_device(w, address, psk, name):
+def select_device(w: typing.Any, address: str, psk: str, name: str | None) -> dict[str, str]:
     """A player behind an HDMI port, by the name it gives the set (HDMI-CEC), read back."""
     import ownership
     ownership.assert_may_write(f"sony: select_device {name} at {address}")
@@ -391,7 +394,8 @@ PICTURE = ("pictureMode", "autoPictureMode", "brightness", "contrast", "color", 
            "colorTemperature", "colorSpace", "lightSensor", "autoLocalDimming", "xtendedDynamicRange", "hdrMode")
 
 
-def _setting(w, address, psk, service, setter, getter, version, target, value):
+def _setting(w: typing.Any, address: str, psk: str, service: str, setter: str, getter: str, version: str, target: str,
+             value: typing.Any) -> dict[str, str]:
     """One setting written and read back by its own name: the set takes some values and keeps the old one."""
     if not isinstance(value, str) or not value:
         raise CannotExpress(f"the value of {target} is text, as the set spells it; got {value!r}")
@@ -404,7 +408,7 @@ def _setting(w, address, psk, service, setter, getter, version, target, value):
     return {"sent": f"{setter} {target}={value}", "setting": target, "value": held}
 
 
-def set_picture(w, address, psk, setting, value):
+def set_picture(w: typing.Any, address: str, psk: str, setting: str | None, value: int | str | None) -> dict[str, str]:
     """One picture setting, to a value the set offers for it, read back."""
     import ownership
     ownership.assert_may_write(f"sony: set_picture {setting}={value} at {address}")
@@ -414,7 +418,7 @@ def set_picture(w, address, psk, setting, value):
                     setting, value)
 
 
-def set_sound(w, address, psk, setting, value):
+def set_sound(w: typing.Any, address: str, psk: str, setting: str | None, value: str | None) -> dict[str, str]:
     """One sound setting — where the sound goes, and the speaker's own — read back."""
     import ownership
     ownership.assert_may_write(f"sony: set_sound {setting}={value} at {address}")
@@ -427,7 +431,7 @@ def set_sound(w, address, psk, setting, value):
 SAVING = ("off", "low", "high", "pictureOff")
 
 
-def set_power_saving(w, address, psk, mode):
+def set_power_saving(w: typing.Any, address: str, psk: str, mode: str | None) -> dict[str, str]:
     """The set's power saving; `pictureOff` darkens the panel and keeps the sound. Read back."""
     import ownership
     ownership.assert_may_write(f"sony: set_power_saving {mode} at {address}")
@@ -444,7 +448,7 @@ def set_power_saving(w, address, psk, mode):
 LIGHTS = {True: "SimpleResponse", False: "Off"}
 
 
-def set_led(w, address, psk, on):
+def set_led(w: typing.Any, address: str, psk: str, on: bool | str | None) -> dict[str, str]:
     """The light on the set's frame: on answers the remote, off stays dark. Read back."""
     import ownership
     ownership.assert_may_write(f"sony: set_led on={on} at {address}")
@@ -459,7 +463,7 @@ def set_led(w, address, psk, on):
     return {"sent": f"setLEDIndicatorStatus {want}"}
 
 
-def restart(w, address, psk):
+def restart(w: typing.Any, address: str, psk: str) -> dict[str, str]:
     """The set restarts: it is off the network for a while and says nothing of its return here."""
     import ownership
     ownership.assert_may_write(f"sony: restart at {address}")

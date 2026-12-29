@@ -3,8 +3,13 @@ for the read and its shadow door for a write (api/rinnai.py, after aiorinnai). H
 id token as the bearer, with its expiry; the reach signs in again an hour on. A 401 or 403 from either
 door is the kind's lost session."""
 import sys
+import typing
 
 import wire_http
+
+if typing.TYPE_CHECKING:
+    import wire
+
 
 KIND = "https-rinnai"
 SHAPE = "http"
@@ -18,5 +23,5 @@ SESSION_LOST = "a 401 or 403 from the GraphQL or shadow door: the held id token 
 VOLATILES = ()
 
 
-def new(recorder=None):
+def new(recorder: 'wire.Recorder | None' = None) -> typing.Any:
     return wire_http.HttpWire(sys.modules[__name__], recorder)

@@ -1,4 +1,6 @@
 """The state of a device: read through its own driver's call, or served from what the owner or the front holds."""
+import typing
+
 import calls
 import compose
 import hue
@@ -9,7 +11,7 @@ import register
 import seam
 
 
-def member_reading(driver_name, members_value, key):
+def member_reading(driver_name: str, members_value: dict[str, typing.Any] | None, key: str) -> tuple[dict[str, float] | None, bool]:
     """A member's reading served from its gateway's members answer, where the driver's module
     serves one (the Enphase CTs); None where it does not."""
     mod = seam._driver_module(driver_name)
@@ -17,7 +19,7 @@ def member_reading(driver_name, members_value, key):
     return (fn(members_value, key), True) if fn is not None else (None, False)
 
 
-def gateway_of_members(driver_name, members_value):
+def gateway_of_members(driver_name: str, members_value: dict[str, typing.Any]) -> dict[str, int] | None:
     """What the gateway's own row reads from its members answer, where its driver's module counts
     it (the Hue bridge's lamps); None where it does not."""
     mod = seam._driver_module(driver_name)
@@ -25,14 +27,14 @@ def gateway_of_members(driver_name, members_value):
     return fn(members_value) if fn is not None else None
 
 
-def gateway_reread(driver_name):
+def gateway_reread(driver_name: str) -> int | None:
     """The seconds after a gateway read's last attempt before the cycle sends it again (Enphase's
     `tz`), or None where the cycle sends it every time."""
     mod = seam._driver_module(driver_name)
     return getattr(mod, "TZ_REREAD_SECONDS", None)
 
 
-def _read(driver, address, device, route):
+def _read(driver: dict[str, typing.Any], address: str | None, device: dict[str, typing.Any], route: dict[str, typing.Any]) -> typing.Any:
     """The passthrough every driver shares: call `read`, return the payload on 200 else None.
     The register's types already speak each driver's field names, so nothing is reshaped
     here — a driver that needs to is a RESHAPER in the table below, not a branch in a wall
@@ -43,12 +45,13 @@ def _read(driver, address, device, route):
     return payload if status == 200 else None
 
 
-def _read_none(driver, address, device, route):
+def _read_none(driver: dict[str, typing.Any], address: str, device: dict[str, typing.Any], route: dict[str, typing.Any]) -> None:
     """Somfy RTS is one-way — it reports no state, ever."""
     return
 
 
-def _read_hue(driver, address, device, route):
+def _read_hue(driver: dict[str, typing.Any], address: str, device: dict[str, typing.Any],
+              route: dict[str, typing.Any]) -> dict[str, typing.Any] | None:
     if device.get("type") == "hue-bridge":
         _status, value = calls._call(driver, "members", address, calls._wire_values(driver, device, route),
                                reach=(route or {}).get("reach"))
@@ -59,7 +62,8 @@ def _read_hue(driver, address, device, route):
     return hue.state_of(status, payload)
 
 
-def _read_powerview(driver, address, device, route):
+def _read_powerview(driver: dict[str, typing.Any], address: str, device: dict[str, typing.Any],
+                    route: dict[str, typing.Any]) -> dict[str, typing.Any] | None:
     status, payload = calls._call(
         driver, "read", address, {"gateway_id": device["ids"]["gateway_id"]},
         reach=(route or {}).get("reach"))
@@ -77,18 +81,19 @@ _READERS = {
 }
 
 
-def _state(driver, address, device, route=None):
+def _state(driver: dict[str, typing.Any], address: typing.Any, device: dict[str, typing.Any],
+           route: typing.Any = None) -> dict[str, typing.Any] | None:
     """Read the device's live state through its own driver's read call."""
     reader = _READERS.get(driver["driver"], _read)
     return reader(driver, address, device, route)
 
 
-def state(device_name):
+def state(device_name: str) -> typing.Any:
     """GET the live state of one device, through its preferred route — or through the broker."""
     return state_of(lookup.find_device(device_name))
 
 
-def state_by_key(key):
+def state_by_key(key: str) -> dict[str, typing.Any]:
     """The same read, addressed by the register's own KEY rather than by a name.
 
     A NAME IS NOT AN ADDRESS. A Lutron processor can name three outputs `Zone 01` in its own
@@ -107,7 +112,7 @@ def state_by_key(key):
     return state_of(lookup.find_key(key))
 
 
-def state_of(device):
+def state_of(device: dict[str, typing.Any]) -> dict[str, typing.Any]:
     """The same read, for a caller that already HOLDS the device row.
 
     Split out for the category grid, which composes the whole register and then

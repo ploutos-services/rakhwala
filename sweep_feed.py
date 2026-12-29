@@ -4,6 +4,7 @@ import csv
 import json
 import os
 import sys
+import typing
 import urllib.request
 
 import fault_log
@@ -18,7 +19,7 @@ OUI_CSV = "/usr/share/ieee-data/oui.csv"
 LEASES_KEYS = ("URL", "USER", "PASSWORD")
 
 
-def leases_env_names(site_label):
+def leases_env_names(site_label: str) -> tuple[str, str, str] | tuple[str, ...]:
     """The three env names for THIS site. A new site needs no code change, only its job's
     SWEEP_SITE and six bound values."""
     return tuple(f"MIKROTIK_{site_label.upper()}_{k}" for k in LEASES_KEYS)
@@ -32,7 +33,7 @@ def leases_env_names(site_label):
 # name, so SUFFIXED WINS when present. The unsuffixed names serve an environment rendered for one
 # host, which has one slot per host and so gets its own home's router by construction.
 
-def mikrotik_env(site_label):
+def mikrotik_env(site_label: str) -> tuple[dict[str, str], list[str], str]:
     """The site router's REST door — handed in, never worked out.
 
     Which router serves this site, and as whom, are deployment facts: each home's door differs
@@ -59,7 +60,7 @@ def mikrotik_env(site_label):
     return vals, [k for k in names if not vals[k]], "neither"
 
 
-def fetch_leases(site_label):
+def fetch_leases(site_label: str) -> typing.Any:
     """GET the DHCP lease table from the site router; rows in the snapshot's shape.
 
     Returns (rows, None) or (None, why) — the caller decides whether a failure is fatal
@@ -116,12 +117,12 @@ def fetch_leases(site_label):
     return rows, None
 
 # AN ABSENT TABLE IS SAID, on stderr with its consequence, and the sweep goes on: its ARP half is good.
-def _absent(canonical, path, consequence):
+def _absent(canonical: str, path: str, consequence: str) -> None:
     print(f"DEGRADED — {canonical}: {path} is not on this box. {consequence} "
           f"(`rakhwala.py sweep --check` has a row for it.)", file=sys.stderr)
 
 
-def load_oui(path=OUI_CSV):
+def load_oui(path: str = OUI_CSV) -> dict[str, str]:
     if not os.path.exists(path):
         _absent("path:ieee-oui-db", path,
                 "No MAC prefix can be resolved to a manufacturer on this run; every "
@@ -132,7 +133,8 @@ def load_oui(path=OUI_CSV):
         return {r["Assignment"].upper(): r["Organization Name"] for r in csv.DictReader(f)}
 
 
-def merge(site, live, seen_on, hostnames, now, oui, feed_rows=None):
+def merge(site: str, live: dict[str, str], seen_on: dict[str, str], hostnames: typing.Any, now: str, oui: dict[str, str],
+          feed_rows: list[dict[str, typing.Any]] | None = None) -> list[dict[str, typing.Any]]:
     """Fold this sweep's sightings into `feed_rows` — the MAC feed as the store holds it — and return the rows.
 
     `publish_sweep_to_store` hands in the one list of all homes. The merge only adds.

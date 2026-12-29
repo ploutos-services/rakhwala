@@ -26,11 +26,16 @@ watcher exists to refuse. It is refused by name. The driver imports no network c
 handed its kind's wire (`wire_tcp_nut.py`).
 """
 import re
+import typing
 
 import gateway_keys
 import refusals
 import seam
 import wire
+
+if typing.TYPE_CHECKING:
+    import wire_tcp_nut
+
 
 # The status tokens this driver maps (NUT's ups.status words); `ALARM` is carried by `ups.alarm`.
 STATUS = {"OL": "ONLINE", "OB": "ON_BATTERY", "LB": "LOW_BATTERY"}
@@ -57,7 +62,7 @@ class CommandRefused(Exception):
     UPS did not take it. Not `unanswered`: the daemon answered, and said no."""
 
 
-def parse(text, upsname):
+def parse(text: str, upsname: str) -> dict[str, str]:
     """NUT's `LIST VAR` reply -> {var: value}. The reply is `BEGIN LIST VAR <ups>`, then
     `VAR <ups> <name> "<value>"` per line, then `END LIST VAR <ups>`; a value may contain quotes
     escaped with a backslash."""
@@ -79,7 +84,7 @@ def parse(text, upsname):
     return out
 
 
-def status_of(raw):
+def status_of(raw: str | None) -> list[str] | None:
     """The status as the type serves it: a list of ONLINE / ON_BATTERY / LOW_BATTERY, `[]` where
     the reply carries a status none maps, None where it carries none."""
     if raw is None:
@@ -87,14 +92,14 @@ def status_of(raw):
     return [STATUS[t] for t in str(raw).split() if t in STATUS]
 
 
-def _float(raw):
+def _float(raw: str | None) -> float | None:
     try:
         return float(str(raw).split()[0]) if raw is not None else None
     except (ValueError, IndexError):
         return None
 
 
-def fields(var):
+def fields(var: dict[str, str]) -> dict[str, typing.Any]:
     """The five fields this module serves, from one parsed list. `beeper` is upsd's own word for
     the beeper (`enabled`, `disabled`, `muted`), null where the unit publishes none."""
     runtime = _float(var.get("battery.runtime"))
@@ -105,12 +110,12 @@ def fields(var):
             "beeper": var.get("ups.beeper.status") or None}
 
 
-def read(w, host, port, upsname):
+def read(w: 'wire_tcp_nut.NutWire', host: str, port: int | None, upsname: str) -> dict[str, typing.Any]:
     """One read of one UPS through its kind's wire."""
     return fields(parse(w.list_var("read", host, port, upsname), upsname))
 
 
-def instcmd(w, host, port, upsname, user, password, verb):
+def instcmd(w: 'wire_tcp_nut.NutWire', host: str, port: int | None, upsname: str, user: str, password: str, verb: str) -> dict[str, str]:
     """One instant command on one connection: `USERNAME`, `PASSWORD`, `INSTCMD <ups> <cmd>`,
     `LOGOUT`. Every line must answer `OK`; an `ERR` is the daemon's refusal, raised by name."""
     import ownership
@@ -126,13 +131,13 @@ def instcmd(w, host, port, upsname, user, password, verb):
     return {"command": cmd}
 
 
-def _ups_daemon(values):
+def _ups_daemon(values: dict[str, str]) -> tuple[str, int | None]:
     """(host, port) of the daemon a UPS route's `auth_env` need names — `host[:port]`."""
     host, _sep, port = (values.get("daemon") or "").partition(":")
     return host, (int(port) if port.isdigit() else None)
 
 
-def arm(verb, address, values, **_):
+def arm(verb: str, address: typing.Any, values: dict[str, str], **_: object) -> tuple[int, dict[str, typing.Any]]:
     """The NUT kind (`wire_tcp_nut.py`): the upsd for each home's UPS, a connection per exchange.
     The route's address is null — the daemon is the `auth_env` need — and its `gateway_id` is the
     upsd name. A command is an instant command under the login the route's label names,

@@ -7,6 +7,7 @@ rule at its start and is named; no other rule is touched.
 import datetime
 import json
 import pathlib
+import typing
 
 import homes
 from settings_folder import FOLDER
@@ -22,7 +23,7 @@ class NoSuchRule(BadSettings):
     """rules.json says nothing of the rule: this home does not run it."""
 
 
-def of(rule, *needs, path=PATH):
+def of(rule: str, *needs: str, path: typing.Any = PATH) -> dict[str, typing.Any]:
     """The rule's section, once every one of `needs` is in it and holds something."""
     try:
         said = json.loads(pathlib.Path(path).read_text())
@@ -40,7 +41,7 @@ def of(rule, *needs, path=PATH):
     return mine
 
 
-def hour(rule, name, said):
+def hour(rule: str, name: str, said: str) -> datetime.time:
     """A local time of day written HH:MM."""
     try:
         return datetime.time.fromisoformat(said)

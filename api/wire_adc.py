@@ -11,6 +11,7 @@ imports and hands the mint as `read_code`, and the host name the mint registers 
 owner and handed in as `device_name` — this module reads neither.
 """
 import asyncio
+import collections.abc
 import concurrent.futures as _cf
 import threading
 import time as _time
@@ -44,7 +45,7 @@ class WireError(Exception):
     """The panel did not answer, or refused."""
 
 
-def _trace(recorder, secrets):
+def _trace(recorder: 'wire.Recorder', secrets: 'wire.Secrets') -> typing.Any:
     """THE LIBRARY SESSION'S HTTP EXCHANGES, RECORDED: the raw answers of the third shape
     are that session's exchanges — a websocket frame is not an answer. Each kept per key, its
     body as the library read it, substituted when served."""
@@ -82,7 +83,7 @@ def _trace(recorder, secrets):
     return tc
 
 
-def _lib():
+def _lib() -> typing.Any:
     try:
         import aiohttp
         from pyalarmdotcomajax import AlarmController
@@ -127,7 +128,7 @@ STREAM_CANCEL_LIMIT_SECONDS = 15
 _MAILBOX = _cf.ThreadPoolExecutor(max_workers=1, thread_name_prefix="adc-mailbox")
 
 
-def socket_close_wait():
+def socket_close_wait() -> typing.Any:
     """The HTTP library's own websocket close wait, read off the installed version."""
     try:
         import aiohttp.client
@@ -142,8 +143,10 @@ def socket_close_wait():
 class Owner:
     """The reach's held controller, its keep-alive task and its stream — all on one loop."""
 
-    def __init__(self, user, password, cookie_path, on_event=None, read_code=None,
-                 device_name=None, recorder=None):
+    def __init__(self, user: str, password: str, cookie_path: str | None,
+                 on_event: collections.abc.Callable[..., typing.Any] | None = None,
+                 read_code: collections.abc.Callable[..., typing.Any] | None = None,
+                 device_name: str | None = None, recorder: 'wire.Recorder | None' = None) -> None:
         self.user, self.password, self.cookie_path = user, password, cookie_path
         self.recorder = recorder
         self.secrets = wire.Secrets()
@@ -155,23 +158,23 @@ class Owner:
         self.on_event = on_event
         self.session: typing.Any = None
         self.controller: typing.Any = None      # the vendor's library has no types
-        self.keepalive_task = None
-        self.stream_task = None
+        self.keepalive_task: asyncio.Task[None] | None = None
+        self.stream_task: typing.Any = None
         self.stream_opened_at = 0.0
         self.stream_reopens = 0
         self.mints = 0
-        self.mint_error = None
+        self.mint_error: str | None = None
         self.lock = asyncio.Lock()
-        self.subscribed = []
+        self.subscribed: list[typing.Any] = []
 
     # the cookie the owner minted, re-read at each open
-    def _cookie(self):
+    def _cookie(self) -> typing.Any:
         import os
         if self.cookie_path and os.path.exists(self.cookie_path):
             return open(self.cookie_path).read().strip() or None
         return None
 
-    def _write_cookie(self, cookie):
+    def _write_cookie(self, cookie: str) -> None:
         import os
         if not self.cookie_path or not cookie:
             return
@@ -181,12 +184,12 @@ class Owner:
         os.chmod(tmp, 0o600)
         os.replace(tmp, self.cookie_path)
 
-    async def open(self, timeout=45):
+    async def open(self, timeout: int = 45) -> None:
         """Sign in once; an OTP demand is the owner's mint."""
         aiohttp, AlarmController, AuthFailed, OtpRequired = _lib()
         cookie = self._cookie()
         self.secrets.add(cookie, "{twofactor_cookie}")
-        traces = [_trace(self.recorder, self.secrets)] if self.recorder is not None else []
+        traces: list[typing.Any] = [_trace(self.recorder, self.secrets)] if self.recorder is not None else []
         self.session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=timeout),
                                              trace_configs=traces)
         self.controller = AlarmController(username=self.user, password=self.password,
@@ -200,7 +203,7 @@ class Owner:
             raise WireError("alarm.com refused the credentials — not a cookie problem") from e
         self.keepalive_task = asyncio.get_running_loop().create_task(self._keep_alive())
 
-    async def close(self):
+    async def close(self) -> None:
         for t in (self.keepalive_task, self.stream_task):
             if t is not None:
                 t.cancel()
@@ -209,7 +212,7 @@ class Owner:
             await self.session.close()
         self.session = self.controller = self.keepalive_task = None
 
-    async def mint(self):
+    async def mint(self) -> None:
         """The OTP, by email, read from the mailbox on a thread this awaits, under the deadline."""
         _a, _C, _AuthFailed, _Otp = _lib()
         from pyalarmdotcomajax import OtpType
@@ -241,7 +244,7 @@ class Owner:
             self.mint_error = f"{type(e).__name__}: {e}"
             raise WireError(f"the owner's mint failed: {self.mint_error}") from e
 
-    async def _keep_alive(self):
+    async def _keep_alive(self) -> None:
         """The owner's keep-alive. Its end is one unanswered cycle; the next session restarts it."""
         _a, _C, _AuthFailed, OtpRequired = _lib()
         interval = getattr(self.controller, "KEEP_ALIVE_SIGNAL_INTERVAL_S", 60)
@@ -252,12 +255,12 @@ class Owner:
             except OtpRequired:
                 await self.mint()
 
-    async def update(self):
+    async def update(self) -> None:
         """The confirmation read — one `async_update()` — under the reach's lock."""
         async with self.lock:
             await self.controller.async_update()
 
-    async def command(self, find, verb):
+    async def command(self, find: collections.abc.Callable[..., typing.Any], verb: str) -> str:
         """open or close one door: `find(controller)` is the driver's resolution of the door the
         register names. Under the reach's lock, one update before and one after."""
         # THE WRITE GATE, AT THE WIRE: ownership of the reach the call named.
@@ -270,7 +273,7 @@ class Owner:
             await self.controller.async_update()
             return door.name
 
-    async def partition_command(self, call):
+    async def partition_command(self, call: collections.abc.Callable[..., typing.Any]) -> str:
         """Arm or disarm the partition: `call(controller)` is the driver's resolution of the
         partition, the library's coroutine and its options, made on the fresh update so a
         refusal is read off the panel as it stands. One update before and one after."""
@@ -285,7 +288,7 @@ class Owner:
             return part.name
 
     # the stream
-    def subscribe(self, names):
+    def subscribe(self, names: dict[str, list[str]]) -> list[str]:
         """Register the owner's callback on the partition, the watched sensor and the
         doors. `names` is {kind: [name, ...]} — kind one of partition, sensor, door."""
         devs = self.controller.devices
@@ -297,13 +300,13 @@ class Owner:
         self.subscribed = [d.name for d in picked]
         return self.subscribed
 
-    def _event(self, device):
-        def cb(*_a, **_k):
+    def _event(self, device: typing.Any) -> collections.abc.Callable[..., typing.Any]:
+        def cb(*_a: object, **_k: object) -> None:
             if self.on_event is not None:
                 self.on_event(device)
         return cb
 
-    async def open_stream(self):
+    async def open_stream(self) -> None:
         """The owner's own stream task, awaiting the library's connect coroutine."""
         from pyalarmdotcomajax.websockets.client import WebSocketClient
         client = WebSocketClient(self.session, self.controller._ajax_headers,
@@ -312,7 +315,7 @@ class Owner:
         self.stream_task = asyncio.get_running_loop().create_task(client._connect())
         self.stream_opened_at = _time.time()
 
-    async def close_stream(self):
+    async def close_stream(self) -> None:
         t = self.stream_task
         if t is None:
             return
@@ -325,7 +328,7 @@ class Owner:
             logger.exception("wire_adc: close_stream")
         self.stream_task = None
 
-    async def bound_stream(self):
+    async def bound_stream(self) -> bool:
         """Past the bound, close the stream and open the next — counted on health."""
         if self.stream_task is None or self.stream_task.done():
             await self.open_stream()
@@ -343,16 +346,16 @@ class Handle:
     own, run forever on a thread of its own. Every call from a reach exchange or a handler's
     pool thread is a coroutine submitted to that loop and awaited there."""
 
-    def __init__(self, user, password, cookie_path, timeout=TIMEOUTS["sign-in"], read_code=None,
-                 device_name=None, recorder=None):
+    def __init__(self, user: str, password: str, cookie_path: str | None, timeout: int = TIMEOUTS["sign-in"], read_code: typing.Any = None,
+                 device_name: str | None = None, recorder: 'wire.Recorder | None' = None) -> None:
         self.loop = asyncio.new_event_loop()
         self.thread = threading.Thread(target=self.loop.run_forever, daemon=True,
                                        name="reach-cloud:alarm.com-loop")
         self.thread.start()
         self.owner = Owner(user, password, cookie_path, on_event=self._on_event,
                            read_code=read_code, device_name=device_name, recorder=recorder)
-        self.events = []
-        self.event_sink = None
+        self.events: list[typing.Any] = []
+        self.event_sink: collections.abc.Callable[..., typing.Any] | None = None
         self.timeout = timeout
         try:
             self.run(self.owner.open(timeout))
@@ -360,24 +363,24 @@ class Handle:
             self.close()
             raise
 
-    def run(self, coro, timeout=None):
+    def run(self, coro: typing.Any, timeout: int | None = None) -> dict[str, str] | None:
         fut = asyncio.run_coroutine_threadsafe(coro, self.loop)
         return fut.result(timeout or self.timeout + MINT_DEADLINE_SECONDS)
 
-    def call(self, fn, *a):
-        async def go():
+    def call(self, fn: collections.abc.Callable[..., typing.Any], *a: str) -> dict[str, str] | None:
+        async def go() -> dict[str, str]:
             return fn(*a)
         return self.run(go())
 
-    def _on_event(self, device):
+    def _on_event(self, device: dict[str, typing.Any]) -> None:
         if self.event_sink is not None:
             self.event_sink(device)
 
-    def expired(self):
+    def expired(self) -> bool:
         t = self.owner.keepalive_task
         return t is not None and t.done()
 
-    def close(self):
+    def close(self) -> None:
         try:
             self.run(self.owner.close(), timeout=STREAM_CANCEL_LIMIT_SECONDS + 5)
         except Exception:

@@ -9,13 +9,14 @@ by name whose absence makes the door refuse everything. It is open, carries no e
 no value, and is never announced.
 """
 import json
+import typing
 
 from settings_folder import CODE, FOLDER
 
 PATH = "/actuator/health"
 
 
-def _commit(root=FOLDER):
+def _commit(root: typing.Any = FOLDER) -> str | None:
     """HEAD's commit READ FROM THE FILES, never by running git: these doors run as their own
     users (a uid per role), not the checkout's owner, and git refuses a
     repository another user owns, which would serve `running_commit: null`."""
@@ -45,12 +46,12 @@ RUNNING_COMMIT = _commit()
 CODE_COMMIT = _commit(CODE)
 
 
-def is_health(path):
+def is_health(path: str) -> bool:
     """True for the health route, with or without a query string."""
     return path.split("?", 1)[0] == PATH
 
 
-def body(broken):
+def body(broken: list[typing.Any]) -> bytes:
     """The JSON bytes the route answers with 200; `broken` names each missing prerequisite."""
     return json.dumps({"status": "DEGRADED" if broken else "UP", "broken": list(broken),
                        "running_commit": RUNNING_COMMIT, "code_commit": CODE_COMMIT}).encode()

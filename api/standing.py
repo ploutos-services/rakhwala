@@ -6,6 +6,7 @@ import os
 import pathlib
 import subprocess
 import time
+import typing
 
 import compose
 import estate_store
@@ -53,7 +54,7 @@ STORE_INPUTS = ("register-store", "estate-store", "estate-store-leases")
 _log = logging.getLogger("rakhwala")
 
 
-def _git(*args):
+def _git(*args: str) -> str | None:
     # THE CODE MAY BELONG TO ANOTHER ACCOUNT, so that this one cannot change what it runs; git then
     # answers only for a folder it is told to trust.
     try:
@@ -67,7 +68,7 @@ def _git(*args):
         return None
 
 
-def _jobs():
+def _jobs() -> dict[str, typing.Any]:
     """Every scheduled task's last finish, read from the heartbeats rakhwala.py writes on exit.
 
     ABSENCE IS REPORTED, NOT OMITTED. A task with no heartbeat file appears with
@@ -103,11 +104,11 @@ def _jobs():
     return out
 
 
-def _manifest():
+def _manifest() -> dict[str, typing.Any]:
     return json.loads(MANIFEST.read_text())
 
 
-def _safe_detail(text, *forbidden):
+def _safe_detail(text: str, *forbidden: typing.Any) -> str | None:
     """Rule 1, mechanically.
 
     A detail explains a verdict; it must never quote the thing being judged. Probe
@@ -122,7 +123,7 @@ def _safe_detail(text, *forbidden):
     return text[:200]
 
 
-def _probe(req):
+def _probe(req: dict[str, typing.Any]) -> typing.Any:
     """Run the requirement's OWN declared `validate:`, and return a verdict, never a value.
 
     Each arm
@@ -173,7 +174,7 @@ def _probe(req):
     return None, f"no probe implemented for validate: {how}"
 
 
-def _required_set():
+def _required_set() -> dict[str, typing.Any]:
     """The handed artifact, rule 10: obligations arrive generated, never self-read.
 
     Fails closed like the badge: an actuator that silently fell back to its own
@@ -193,7 +194,7 @@ def _required_set():
     return json.loads(p.read_text())
 
 
-def _mask(key):
+def _mask(key: str | None) -> str | None:
     """Condition entries are keyed by canonical, so echoing entry keys can republish a vault path.
     Masked stably, never served."""
     if key and str(key).startswith("vault:"):
@@ -201,7 +202,7 @@ def _mask(key):
     return key
 
 
-def _requirements():
+def _requirements() -> list[dict[str, typing.Any]]:
     """Rule 2, post rule-10: generated from the HANDED required-set — the artifact
     required-set.py builds from this application's manifest and its placement. Nothing
     about dependencies is typed here, and nothing is read from where-marks."""
@@ -225,7 +226,7 @@ def _requirements():
     return rows
 
 
-def _tree_state():
+def _tree_state() -> dict[str, typing.Any]:
     """Whether the running tree IS the commit it names — and, when it is not, WHICH files.
 
     `dirty: true` STOOD ON THIS DOOR FOR A DAY AND MEANT NOTHING: it was
@@ -255,7 +256,7 @@ def _tree_state():
     }
 
 
-def _probe_store(timeout=PROBE_TIMEOUT_SECONDS):
+def _probe_store(timeout: float = PROBE_TIMEOUT_SECONDS) -> dict[str, typing.Any]:
     """khajana's health as this ground reaches it. A store that is not well answers 503 with its
     reasons, and those are the row's words."""
     url = os.environ.get("KHAJANA_URL", "")
@@ -285,7 +286,7 @@ def _probe_store(timeout=PROBE_TIMEOUT_SECONDS):
         return {**row, "ok": False, "detail": f"{type(e).__name__}: {str(e)[:200]}"}
 
 
-def _probe_rows(budget, on_table):
+def _probe_rows(budget: int, on_table: typing.Any) -> list[dict[str, typing.Any]]:
     """Probe every outbound door once, and time it."""
     timeout = max(1.0, min(PROBE_TIMEOUT_SECONDS, budget))
     started = time.time()
@@ -297,7 +298,7 @@ def _probe_rows(budget, on_table):
     return [store]
 
 
-def _doors():
+def _doors() -> list[dict[str, typing.Any]]:
     """Every outbound door, verdicted — held, and re-probed by the hold's own thread. Nothing
     held yet is said as the hold's own warming object, never waited for."""
     try:
@@ -306,7 +307,7 @@ def _doors():
         return [{"door": "probe", "ok": None, "warming": _held_doors.warming_object()}]
 
 
-def _lease_notes():
+def _lease_notes() -> list[str]:
     """What the lease witness has to say — free, and therefore said on every path.
 
     A lease read that failed or came back empty still serves every device — with a null
@@ -330,7 +331,7 @@ def _lease_notes():
     return []
 
 
-def _composition_state():
+def _composition_state() -> dict[str, dict[str, typing.Any]]:
     """{input: {hold, held, attempt, last_error, aged}} for every composition input."""
     state = {}
     for mod in (register_store, estate_store):
@@ -363,7 +364,7 @@ def _composition_state():
     return state
 
 
-def composition_field(state):
+def composition_field(state: dict[str, dict[str, typing.Any]]) -> dict[str, typing.Any]:
     """`{"composition": warming | held | failed, ...}` for the carrier's gate.
 
     failed   a store hold whose last attempt failed with nothing held — named by
@@ -398,7 +399,7 @@ def composition_field(state):
     return {"composition": "held", **({"composition_lost": lost} if lost else {})}
 
 
-def warming_objects():
+def warming_objects() -> list[dict[str, typing.Any]]:
     """Every hold with nothing held, whatever its last attempt did, as `{hold, attempt,
     last_error}` — the objects health and a composition door's 503 carry."""
     import front
@@ -413,7 +414,7 @@ def warming_objects():
     return out
 
 
-def gate_window_floor():
+def gate_window_floor() -> tuple[int, dict[str, int]] | tuple[float, dict[str, float]]:
     """(floor_seconds, {chain: seconds}) — the longest chain of declared bounds.
 
     The carrier's gate window on /actuator/health must exceed it.
@@ -462,7 +463,7 @@ _held_doors = store_cache.Held(
     requests_per_attempt=1, slow_read=SLOW_DOOR_SECONDS, slow_table=SLOW_DOOR_SECONDS)
 
 
-def STORE_HOLDS():
+def STORE_HOLDS() -> 'tuple[store_cache.Held, store_cache.Held, store_cache.Held, store_cache.Held]':
     """The four holds: register-store, estate-store, estate-store-leases and
     actuator-doors."""
     import estate_store

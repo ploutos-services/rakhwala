@@ -11,8 +11,10 @@ A USE OWES AN ANSWER. The use's row carries `owed`, due a set number of minutes 
 answer pays it; past due, `tick` raises the alarm, and that pays it. An alarm that did not post stays
 owed and is tried at the next tick.
 """
+import collections.abc
 import datetime
 import threading
+import typing
 
 from logic import memory
 
@@ -27,7 +29,8 @@ class Once:
     """One act's use, answer and alarm. `subjects` are every subject of the book, read together: a
     read of one alone would let a blind process forget what another owes."""
 
-    def __init__(self, book, subject, subjects, minutes, alarm, clock):
+    def __init__(self, book: 'memory.Book', subject: str, subjects: collections.abc.Callable[..., typing.Any], minutes: int,
+                 alarm: collections.abc.Callable[..., typing.Any], clock: collections.abc.Callable[..., typing.Any]) -> None:
         self.book = book
         self.subject = subject
         self.subjects = subjects
@@ -36,16 +39,16 @@ class Once:
         self.clock = clock
         self.lock = threading.Lock()
 
-    def newest(self):
+    def newest(self) -> dict[str, typing.Any] | None:
         return self.book.newest.get(self.subject)
 
-    def enabled(self):
+    def enabled(self) -> bool:
         return bool(((self.newest() or {}).get("decision") or {}).get("enabled"))
 
-    def _due(self, row):
+    def _due(self, row: dict[str, typing.Any]) -> datetime.datetime | None:
         return memory.parse_at(((row or {}).get("owed") or {}).get("due"))
 
-    def take(self, on):
+    def take(self, on: dict[str, str]) -> tuple[dict[str, typing.Any] | None, str | None]:
         """(the use's row, None) once the use is stored, or (None, why not)."""
         with self.lock:
             if not self.book.read_back(self.subjects()):
@@ -59,7 +62,7 @@ class Once:
             why = self.book.write_now(r)
             return (None, f"its use could not be stored: {why}") if why else (r, None)
 
-    def give_back(self, use, reason):
+    def give_back(self, use: dict[str, typing.Any], reason: str | None) -> None:
         """The act was never sent, so the use is undone, unless something was said since."""
         with self.lock:
             if self.newest() is not use:
@@ -68,7 +71,7 @@ class Once:
                 self.subject, use["on"], decision={"enabled": True, "returned": reason},
                 pays=memory.key_of_row(use)))
 
-    def answer(self, enable):
+    def answer(self, enable: bool) -> tuple[bool, str]:
         """A person's answer: (done, what to tell them)."""
         with self.lock:
             if not self.book.read_back(self.subjects()):
@@ -88,7 +91,7 @@ class Once:
             return True, ("Enabled: the next arrival opens it, once." if enable else
                           "Answered. It stays disabled until you enable it.")
 
-    def tick(self):
+    def tick(self) -> dict[str, typing.Any] | None:
         """Raise the alarm of a use nobody answered in time. Returns the row written, or None."""
         with self.lock:
             if not self._late() or not self.book.read_back(self.subjects()) or not self._late():
@@ -101,7 +104,7 @@ class Once:
                 self.subject, memory.on("due"), decision={"enabled": False, "alarmed": True},
                 alerted=True, pays=memory.key_of_row(use)))
 
-    def _late(self):
+    def _late(self) -> bool:
         use = self.newest()
         if not memory.is_owed_unpaid(use):
             return False

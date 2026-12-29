@@ -25,10 +25,12 @@ a door that did not answer is `{accepted: false, reason: owner-unreachable, unan
 an HTTP answer naming no refusal (a 422 from an instance mid-restart, a 5xx) is unanswered too.
 A read that cannot be served raises `Unreachable` or `Refused`, since there is nothing to decide on.
 """
+import collections.abc
 import http.client
 import json
 import os
 import socket
+import typing
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -60,14 +62,14 @@ class NotConnected(Unreachable):
 class Refused(Exception):
     """The door answered and refused; `status`, `reason` and `detail` are its own."""
 
-    def __init__(self, status, reason, detail):
+    def __init__(self, status: int, reason: str, detail: str) -> None:
         super().__init__(f"{status} {reason}: {detail}")
         self.status = status
         self.reason = reason
         self.detail = detail
 
 
-def base():
+def base() -> str:
     """The door's URL, from the one need that names the listener. Literal read: an indirect read
     is invisible to the emitter."""
     v = (os.environ.get("RAKHWALA_API_BIND") or "").strip()
@@ -81,7 +83,7 @@ def base():
     return f"http://{host}:{port}"
 
 
-def socket_path():
+def socket_path() -> str:
     """The identity socket's path, from its need, as handed. Literal read."""
     v = (os.environ.get("RAKHWALA_API_SOCKET") or "").strip()
     if not v:
@@ -93,11 +95,11 @@ def socket_path():
 class _UnixConnection(http.client.HTTPConnection):
     """http.client over AF_UNIX: urllib has no handler for a unix socket."""
 
-    def __init__(self, path, timeout):
+    def __init__(self, path: str, timeout: float | None) -> None:
         super().__init__("rakhwala", timeout=timeout)
         self._path = path
 
-    def connect(self):
+    def connect(self) -> None:
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         if self.timeout is not None:
             s.settimeout(self.timeout)
@@ -109,7 +111,7 @@ class _UnixConnection(http.client.HTTPConnection):
         self.sock = s
 
 
-def _at_socket(method, path, body=None, timeout=None):
+def _at_socket(method: str, path: str, body: bytes | None = None, timeout: float | None = None) -> tuple[int, str, str]:
     """One exchange at the identity socket: (status, reason phrase, raw body); NotConnected where
     the connect failed, Unreachable for every transport failure after it."""
     where = socket_path()
@@ -139,7 +141,7 @@ def _at_socket(method, path, body=None, timeout=None):
         conn.close()
 
 
-def _detail(raw):
+def _detail(raw: bytes | str) -> tuple[str | None, typing.Any]:
     try:
         body = json.loads(raw)
     except ValueError:
@@ -150,7 +152,7 @@ def _detail(raw):
     return None, d
 
 
-def _get(path, kind, timeout=READ_TIMEOUT_SECONDS):
+def _get(path: str, kind: str, timeout: int = READ_TIMEOUT_SECONDS) -> typing.Any:
     COUNTS[kind] += 1
     url = base() + path
     try:
@@ -165,29 +167,29 @@ def _get(path, kind, timeout=READ_TIMEOUT_SECONDS):
         raise Unreachable(f"the door at {url} did not answer: {e}") from e
 
 
-def state(timeout=READ_TIMEOUT_SECONDS):
+def state(timeout: int = READ_TIMEOUT_SECONDS) -> dict[str, typing.Any]:
     """Keyless `state()`: {"readings": {key: {field: cell}}, "lost": [...]} — every held
     reading of every device, a lost family's keys served `(null, null, "<family>: <reason>")`."""
     return _get("/v1/state", "state", timeout=timeout)
 
 
-def health(timeout=READ_TIMEOUT_SECONDS):
+def health(timeout: int = READ_TIMEOUT_SECONDS) -> dict[str, typing.Any]:
     return _get("/actuator/health", "health", timeout=timeout)
 
 
-def partial(timeout=READ_TIMEOUT_SECONDS):
+def partial(timeout: int = READ_TIMEOUT_SECONDS) -> tuple[list[dict[str, typing.Any]], list[typing.Any]]:
     """The partial pair: (the rows that composed, each lost family with its reason)."""
     got = _get("/v1/register/partial", "composition", timeout=timeout)
     return got.get("devices") or [], got.get("lost") or []
 
 
-def composition(timeout=READ_TIMEOUT_SECONDS):
+def composition(timeout: int = READ_TIMEOUT_SECONDS) -> list[dict[str, typing.Any]]:
     """The partial pair's rows — each device's type and routes — read for an act's ceiling and
     for a walk's roster."""
     return partial(timeout=timeout)[0]
 
 
-def cell(readings, key, field):
+def cell(readings: dict[str, typing.Any] | None, key: typing.Any, field: str) -> typing.Any:
     """One cell of a keyless `state()` answer, or None where the door carries no such key or
     field."""
     fields = ((readings or {}).get("readings") or {}).get(key)
@@ -196,7 +198,7 @@ def cell(readings, key, field):
     return fields.get(field)
 
 
-def ceiling(key, verb, rows=None, body=None):
+def ceiling(key: str, verb: str, rows: typing.Any = None, body: typing.Any = None) -> typing.Any:
     """The action's ceiling in seconds, as the instance's health body serves it for the key's type
     and verb on the reach of its preferred route; None where none is served."""
     try:
@@ -219,7 +221,8 @@ def ceiling(key, verb, rows=None, body=None):
     return None
 
 
-def act(key, verb, params=None, by=None, wait=True, deadline=None, timeout=None):
+def act(key: str, verb: str, params: dict[str, typing.Any] | None = None, by: str | None = None, wait: bool = True,
+        deadline: typing.Any = None, timeout: typing.Any = None) -> dict[str, typing.Any]:
     """One act by key at the door; the outcome, never an exception (see the module's docstring).
     `timeout` is used where `ceiling()` serves none."""
     COUNTS["act"] += 1
@@ -259,7 +262,7 @@ def act(key, verb, params=None, by=None, wait=True, deadline=None, timeout=None)
             "verified": None, "ledger_ref": None, "state": None}
 
 
-def socket_row(out):
+def socket_row(out: collections.abc.Callable[..., typing.Any]) -> bool:
     """Each logic `--check`'s socket row: one request that moves nothing, `GET
     /actuator/health` at the socket, graded on admission alone. Returns whether it is green."""
     try:
@@ -280,5 +283,5 @@ def socket_row(out):
     return True
 
 
-def quote(key):
+def quote(key: str) -> typing.Any:
     return urllib.parse.quote(key, safe="")

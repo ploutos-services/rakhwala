@@ -24,6 +24,7 @@ is false (2301), which a person sets at the machine; the type's `requires` refus
 """
 
 import base64
+import typing
 import uuid
 
 import refusals
@@ -71,20 +72,21 @@ class CannotExpress(Exception):
     """A value the machine's own profile does not offer: refused, never sent."""
 
 
-def _headers(token):
+def _headers(token: str) -> dict[str, str]:
     return {"Authorization": "Bearer " + token, "x-country": COUNTRY,
             "x-message-id": base64.urlsafe_b64encode(uuid.uuid4().bytes)[:-2].decode(),
             "x-client-id": CLIENT_ID, "x-api-key": API_KEY, "x-service-phase": PHASE}
 
 
-def _device_id(address):
+def _device_id(address: str) -> str:
     parts = str(address or "").strip("/").split("/")
     if len(parts) != 2 or parts[0] != "devices" or not parts[1]:
         raise WireError(f"{address!r} is not a ThinQ route address (/devices/<id>)")
     return parts[1]
 
 
-def _call(w, cls, method, path, token, json=None, headers=None):
+def _call(w: typing.Any, cls: str, method: str, path: str, token: str, json: dict[str, dict[str, str]] | None = None,
+          headers: dict[str, str] | None = None) -> typing.Any:
     """One exchange: the envelope's `response`, or WireError naming LG's own error code."""
     try:
         a = w.send(cls, method, BASE + path, headers=dict(_headers(token), **(headers or {})),
@@ -108,7 +110,7 @@ def _call(w, cls, method, path, token, json=None, headers=None):
     return got["response"]
 
 
-def _main(state):
+def _main(state: typing.Any) -> dict[str, dict[str, typing.Any]]:
     """A washer answers one object per location; the MAIN tub is the machine."""
     if isinstance(state, list):
         return next((s for s in state if (s.get("location") or {}).get("locationName") == "MAIN"),
@@ -116,14 +118,14 @@ def _main(state):
     return state or {}
 
 
-def _minutes(timer, hour, minute):
+def _minutes(timer: dict[str, int], hour: str, minute: str) -> int | None:
     h, m = timer.get(hour), timer.get(minute)
     if h is None and m is None:
         return None
     return int(h or 0) * 60 + int(m or 0)
 
 
-def state_of(state):
+def state_of(state: typing.Any) -> dict[str, typing.Any]:
     """The machine's state in the fields the register's `laundry` type declares."""
     s = _main(state)
     timer = s.get("timer") or {}
@@ -135,11 +137,11 @@ def state_of(state):
     }
 
 
-def read(w, address, token):
+def read(w: typing.Any, address: str, token: str) -> dict[str, typing.Any]:
     return state_of(_call(w, "read", "GET", web_address.path("/devices/{id}/state", id=_device_id(address)), token))
 
 
-def _operation(profile):
+def _operation(profile: dict[str, typing.Any]) -> tuple[str | None, str, list[str]]:
     """(location or None, the writable operation key, the values it offers) from the profile."""
     props = profile.get("property")
     entries = props if isinstance(props, list) else [props or {}]
@@ -152,7 +154,7 @@ def _operation(profile):
     raise CannotExpress("the machine's profile offers no writable operation")
 
 
-def operate(w, address, token, verb):
+def operate(w: typing.Any, address: str, token: str, verb: str) -> dict[str, dict[str, dict[str, typing.Any]]]:
     """Send one operation the profile offers (start, stop)."""
     import ownership
     value = OPERATIONS.get(verb)
@@ -173,7 +175,7 @@ def operate(w, address, token, verb):
     return {"sent": body}
 
 
-def arm(verb, address, values, **_):
+def arm(verb: str, address: str, values: dict[str, typing.Any], **_: object) -> tuple[int, dict[str, typing.Any]]:
     """The LG washer and dryer through ThinQ Connect (api/thinq.py, after pythinqconnect). The
     personal access token is the bearer and does not rotate; a write reads the machine's profile
     and sends only an operation it offers."""

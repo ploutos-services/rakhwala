@@ -57,7 +57,7 @@ SMARTTHINGS_ENV = homes.readers("smartthings")
 SMARTHQ_ENV = homes.readers("smarthq")
 
 
-def tuya_key(env_name):
+def tuya_key(env_name: str) -> tuple[bytes, str, str]:
     """(key, gw_id, version) for one Tuya device, or a refusal naming what is missing. An absent
     `version` is 3.3, the fireplace's."""
     reader = TUYA_KEY_ENV.get(env_name)
@@ -83,7 +83,7 @@ def tuya_key(env_name):
     return key, gw, version
 
 
-def sony_psk(env_name):
+def sony_psk(env_name: str) -> str:
     """One Sony set's IP-control pre-shared key, or a refusal naming what is missing."""
     reader = SONY_PSK_ENV.get(env_name)
     if reader is None:
@@ -97,7 +97,7 @@ def sony_psk(env_name):
     return value
 
 
-def eero_token(env_name):
+def eero_token(env_name: str) -> str:
     """The eero account's session token, or a refusal naming what is missing."""
     reader = EERO_TOKEN_ENV.get(env_name)
     if reader is None:
@@ -111,7 +111,7 @@ def eero_token(env_name):
     return value
 
 
-def samsung_token(env_name):
+def samsung_token(env_name: str) -> str:
     """One Samsung set's remote-control pairing token, or a refusal naming what is missing."""
     reader = SAMSUNG_TOKEN_ENV.get(env_name)
     if reader is None:
@@ -126,7 +126,7 @@ def samsung_token(env_name):
     return value
 
 
-def tcc_credentials(env_name):
+def tcc_credentials(env_name: str) -> tuple[str, str]:
     """The Total Connect Comfort login, or a refusal naming the missing half."""
     reader = TCC_ENV.get(env_name)
     if reader is None:
@@ -141,7 +141,7 @@ def tcc_credentials(env_name):
     return user, password
 
 
-def nexia_credentials(env_name):
+def nexia_credentials(env_name: str) -> tuple[str, str]:
     """The Nexia login a route names, or a refusal saying which half is missing."""
     reader = NEXIA_ENV.get(env_name)
     if reader is None:
@@ -157,7 +157,7 @@ def nexia_credentials(env_name):
     return user, password
 
 
-def rinnai_credentials(env_name):
+def rinnai_credentials(env_name: str) -> tuple[str, str]:
     """The Control-R login a route names, or a refusal saying which half is missing."""
     reader = RINNAI_ENV.get(env_name)
     if reader is None:
@@ -174,14 +174,14 @@ def rinnai_credentials(env_name):
     return user, password
 
 
-def _app_present(vendor):
+def _app_present(vendor: str) -> None:
     """Refuse, naming them, where the settings lack the keys of the vendor's own app."""
     lacks = homes.app_lacks(vendor)
     if lacks:
         raise refusals.NotConfigured("the vendor's own app keys are not set: " + ", ".join(lacks))
 
 
-def thinq_token(env_name):
+def thinq_token(env_name: str) -> str:
     """The ThinQ personal access token a route names, or a refusal naming what is missing."""
     reader = THINQ_ENV.get(env_name)
     if reader is None:
@@ -196,7 +196,7 @@ def thinq_token(env_name):
     return value
 
 
-def miele_credentials(env_name):
+def miele_credentials(env_name: str) -> tuple[str, str, str, str]:
     """(client_id, client_secret, seed_refresh_token, cache_path), or a refusal by name.
 
     The seed refresh token is the ONLY one that may legitimately be missing once a ground
@@ -221,7 +221,7 @@ def miele_credentials(env_name):
     return client_id, client_secret, seed, cache
 
 
-def ring_credentials(env_name):
+def ring_credentials(env_name: str) -> tuple[str, str]:
     """(seed refresh token, cache path), or a refusal by name.
 
     The SEED may legitimately be absent once a ground has refreshed: Ring rotates on every
@@ -242,7 +242,7 @@ def ring_credentials(env_name):
     return seed, cache
 
 
-def smartthings_token(env_name):
+def smartthings_token(env_name: str) -> tuple[str, str, str, str]:
     """The SmartThings token a route names, or a refusal that says what kind of thing it is.
 
     SHORT-LIVED BY SAMSUNG'S DESIGN: a Personal Access Token lasts 24
@@ -276,7 +276,7 @@ def smartthings_token(env_name):
     return seed, cache, client_id, client_secret
 
 
-def smarthq_credentials(env_name):
+def smarthq_credentials(env_name: str) -> tuple[str, str]:
     """The GE SmartHQ login a route names, or a refusal saying which half is missing."""
     reader = SMARTHQ_ENV.get(env_name)
     if reader is None:
@@ -293,7 +293,7 @@ def smarthq_credentials(env_name):
     return user, password
 
 
-def gree_key(env_name, mac):
+def gree_key(env_name: str, mac: str) -> bytes:
     """The key for ONE mini-split, or a refusal that names what is missing.
 
     Keys are per device and permanent — this firmware rejects both documented

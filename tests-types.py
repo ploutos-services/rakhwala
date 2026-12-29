@@ -11,4 +11,4 @@ sys.path.insert(0, str(ROOT / "tests-fixtures"))
 
 import typed
 
-sys.exit(typed.main(ROOT, untyped=1561))
+sys.exit(typed.main(ROOT, untyped=0))

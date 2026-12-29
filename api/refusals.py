@@ -80,7 +80,7 @@ class Refused(Exception):
     the reason, so 'it did not work' is never the answer.
     """
 
-    def __init__(self, reason, detail):
+    def __init__(self, reason: str, detail: str) -> None:
         self.reason = reason
         self.detail = detail
         self.cost: str | None = None          # a wire's verdict, where one was the reason

@@ -1,22 +1,25 @@
 """One home's scan of its networks, kept: the devices it saw and its leases, and no row of another home's."""
+import typing
+
 import keep
 import keep_wire
 
 
-def scanned(role="jobs", timeout=60):
+def scanned(role: str = "jobs", timeout: int = 60) -> list[dict[str, typing.Any]]:
     """The one list of scanned MACs as the programs have it, without a person's words: what a
     scan starts a new row from, so a name or a first sighting is carried into the other house."""
     things, _mark, _age = keep.whole("sweep_mac", role=role, timeout=timeout)
     return [keep.row_of("sweep_mac", t) for t in keep.one_list([t["thing"] for t in things])]
 
 
-def save_scan(house, macs, leases=None, role="jobs", timeout=60):
+def save_scan(house: str, macs: list[dict[str, typing.Any]], leases: list[dict[str, typing.Any]] | None = None,
+              role: str = "jobs", timeout: int = 60) -> str | dict[str, typing.Any]:
     """One house's scan: the MACs it saw, and its leases as all there are. No other house's row is
     read for it or changed by it. Returns {table: {written, retired}}."""
     if not house:
         raise keep_wire.Malformed("a scan is one house's, and no house is named")
 
-    def act():
+    def act() -> dict[str, dict[str, int]]:
         had, _m, _a = keep.whole("sweep_mac", role=role, where=[["house", "=", house]], timeout=timeout)
         marks = {t["thing"]["mac"]: t["mark"] for t in had}
         things = [keep._put("sweep_mac", {**keep.thing_of("sweep_mac", r, whole=True), "house": house},

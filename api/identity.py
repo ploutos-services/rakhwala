@@ -20,6 +20,8 @@ things an agent has not found, and that is a sentence with an owner and a fix ra
 blank cell.
 """
 
+import typing
+
 import register
 
 # WHAT A PROBE OF A DRIVER CAN SAY lives in the driver row, beside that driver's other wire
@@ -28,7 +30,7 @@ import register
 # importing the prober -- which it could not do if the sentences lived here.
 
 
-def no_probe(driver):
+def no_probe(driver: str) -> typing.Any:
     for d in register.drivers():
         if d["driver"] == driver:
             return d.get("identity_note")
@@ -45,7 +47,8 @@ NO_ROUTE = ("no route: nothing in this estate speaks to this device, so its mode
 PROBES = ("bluos", "pentair", "tesla")
 
 
-def row(device, served, held, served_at):
+def row(device: dict[str, typing.Any], served: dict[str, typing.Any] | None, held: dict[str, typing.Any],
+        served_at: str) -> dict[str, typing.Any] | None:
     """The identity job's row for one MAC device, or None for a device with no MAC.
 
     `served` is the front's `state()` answer for the device (None when the front refused it),
@@ -78,7 +81,7 @@ def row(device, served, held, served_at):
     return out
 
 
-def _missing(out):
+def _missing(out: dict[str, typing.Any]) -> str:
     """Which half is still absent — so a note says what it is a note ABOUT.
 
     Written after the first live run: the Enphase gateway and the Rinnai heater carry a

@@ -1,11 +1,12 @@
 """The rules of the register, one function each: what is wrong with a set of rows, a line for each fault."""
 import json
 import re
+import typing
 
 import register_validate
 
 
-def shape_refusals(kind, rows):
+def shape_refusals(kind: str, rows: list[dict[str, typing.Any]]) -> list[tuple[str, str]]:
     """[(name, reason)] for every row of one kind its schema definition refuses."""
     defname, name_of = register_validate.KINDS[kind]
     v = register_validate._validator(defname)
@@ -19,16 +20,16 @@ def shape_refusals(kind, rows):
     return out
 
 
-def _placeholders(value):
+def _placeholders(value: list[typing.Any] | str) -> set[str]:
     return set(re.findall(r"\{(\w+)\}", json.dumps(value, ensure_ascii=False)))
 
 
-def _params_of(types):
+def _params_of(types: list[dict[str, typing.Any]]) -> set[str]:
     return {p.get("name") for t in types for a in t.get("actions") or []
             for p in a.get("params") or [] if p.get("name")}
 
 
-def param_refusals(device_types):
+def param_refusals(device_types: list[dict[str, typing.Any]]) -> list[tuple[str, str]]:
     """A type param named `reading`, or for a key `_wire_values` fills."""
     import calls
     refused = calls.refused_param_names()
@@ -44,7 +45,7 @@ def param_refusals(device_types):
     return out
 
 
-def _texts(value):
+def _texts(value: typing.Any) -> list[str]:
     """Every text inside a template."""
     if isinstance(value, dict):
         value = list(value.values())
@@ -53,7 +54,7 @@ def _texts(value):
     return [value] if isinstance(value, str) else []
 
 
-def template_refusals(drivers, device_types):
+def template_refusals(drivers: list[dict[str, typing.Any]], device_types: list[dict[str, typing.Any]]) -> list[tuple[str, str]]:
     """A `wire: http` template naming a placeholder outside its driver's inputs."""
     import calls
     by_type = {t.get("type"): t for t in device_types or []}
@@ -80,7 +81,7 @@ def template_refusals(drivers, device_types):
     return out
 
 
-def gateway_refusals(device_types):
+def gateway_refusals(device_types: typing.Any) -> list[tuple[str, str]]:
     """Each gateway type declares `members` as `json`; the solar gateway also `tz`."""
     out = []
     for t in device_types or []:
@@ -97,7 +98,7 @@ def gateway_refusals(device_types):
     return out
 
 
-def _in_range(field, value):
+def _in_range(field: dict[str, typing.Any], value: bool | float | str | None) -> bool:
     """Is `value` one the field's range admits, under the range grammar?"""
     dt, rng = field.get("datatype"), field.get("range")
     if value is None:
@@ -119,13 +120,14 @@ def _in_range(field, value):
     return True
 
 
-def _route_reach(device):
+def _route_reach(device: dict[str, typing.Any]) -> typing.Any:
     routes = device.get("routes") or []
     pref = [r for r in routes if r.get("preferred")] or routes
     return pref[0].get("reach") if pref else None
 
 
-def requires_refusals(device_types, devices=None):
+def requires_refusals(device_types: list[dict[str, typing.Any]],
+                      devices: list[dict[str, typing.Any]] | None = None) -> list[tuple[str, str]]:
     """`requires`: its device resolves, its field is declared, its value is in range."""
     by_type = {t.get("type"): t for t in device_types or []}
     out = []
@@ -163,7 +165,7 @@ def requires_refusals(device_types, devices=None):
     return out
 
 
-def _carried(driver, type_name, fields):
+def _carried(driver: typing.Any, type_name: typing.Any, fields: dict[str, dict[str, typing.Any]]) -> set[str]:
     """The fields a route of this driver carries for a type: its `carries`, or every field
     where the driver declares none for the type (unmeasured, not a narrowing)."""
     carries = (driver or {}).get("carries")
@@ -172,7 +174,8 @@ def _carried(driver, type_name, fields):
     return set(fields)
 
 
-def derived_periods(device_types, drivers, devices, reaches):
+def derived_periods(device_types: list[dict[str, typing.Any]], drivers: list[dict[str, typing.Any]],
+                    devices: list[dict[str, typing.Any]], reaches: dict[str, dict[str, typing.Any]]) -> dict[str, dict[str, typing.Any]]:
     """{reach: {"derived", "floor", "period", "devices"}} — each reach's refresh period.
 
     derived = min(half the smallest max_age_seconds, the smallest history_seconds) over every
@@ -213,7 +216,9 @@ def derived_periods(device_types, drivers, devices, reaches):
     return out
 
 
-def age_reports(device_types, drivers, devices, reaches):
+def age_reports(device_types: list[dict[str, typing.Any]], drivers: list[dict[str, typing.Any]],
+                devices: list[dict[str, typing.Any]],
+                reaches: dict[str, dict[str, typing.Any]]) -> list[tuple[typing.Any, str, float, float]]:
     """[(reach, type.field, max_age, floor)] — a field whose age is under twice its reach's
     floor is served `stale` between cycles: reported, never refused."""
     by_type = {t.get("type"): t for t in device_types or []}
@@ -233,7 +238,8 @@ def age_reports(device_types, drivers, devices, reaches):
     return sorted(out)
 
 
-def not_carried(device_types, drivers, devices):
+def not_carried(device_types: list[dict[str, typing.Any]], drivers: list[dict[str, typing.Any]],
+                devices: list[dict[str, typing.Any]]) -> list[tuple[typing.Any, typing.Any, typing.Any, str]]:
     """[(device, driver, verb, field)] — a route where an action's `requires` or `verify`
     field is not carried by declaration (7.4: `--check` names each). There the attempt is the
     probe; it refuses nothing at compose."""

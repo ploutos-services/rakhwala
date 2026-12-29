@@ -24,12 +24,18 @@ verify nothing, because what plays next is the source's choice, not a field this
 Input selection is not built.
 """
 
+import typing
+import xml.etree.ElementTree
 import xml.etree.ElementTree as ET
 
 import refusals
 import seam
 import web_address
 import wire
+
+if typing.TYPE_CHECKING:
+    import wire_http
+
 
 PORT = 11000
 VOLUME_MAX = 100
@@ -39,7 +45,7 @@ class WireError(Exception):
     """The player did not answer, or answered something that is not its XML. `status` is the HTTP
     status when it answered one other than 200, else None."""
 
-    def __init__(self, message, status=None):
+    def __init__(self, message: str, status: int | None = None) -> None:
         super().__init__(message)
         self.status = status
 
@@ -54,7 +60,7 @@ class Declined(Exception):
     preset it does not have (measured: `/Preset?id=99` answers 404 `Preset Not Found`)."""
 
 
-def _call(w, address, path, cls="read"):
+def _call(w: 'wire_http.HttpWire', address: str, path: str, cls: str = "read") -> xml.etree.ElementTree.Element:
     """One request on the player's wire (`wire_http_bluos.py`), its XML parsed here."""
     url = web_address.url("http", address, path, port=PORT)
     try:
@@ -73,20 +79,20 @@ def _call(w, address, path, cls="read"):
             f"API; port 80 on these units is a 404 and is not it.") from e
 
 
-def _text(root, tag):
+def _text(root: xml.etree.ElementTree.Element, tag: str) -> str | None:
     el = root.find(tag)
     return el.text if el is not None and el.text is not None else None
 
 
-def _int(root, tag):
+def _int(root: xml.etree.ElementTree.Element, tag: str) -> int | None:
     v = _text(root, tag)
     try:
-        return int(v)
-    except (TypeError, ValueError):
+        return int(v or "")
+    except ValueError:
         return None
 
 
-def read(w, address):
+def read(w: 'wire_http.HttpWire', address: str) -> dict[str, typing.Any]:
     """One player's state, in the fields the register's type declares."""
     s = _call(w, address, "/Status")
     state = _text(s, "state")
@@ -110,7 +116,7 @@ def read(w, address):
     }
 
 
-def _model(w, address):
+def _model(w: 'wire_http.HttpWire', address: str) -> str | None:
     """THE DRIVER CARRIES `model` FOR AN AUDIO DEVICE, so its read serves it. /Status has no model;
     /SyncStatus does, and a player's model does not change while the wire is held, so it is read
     once per held wire and per address. A /SyncStatus that does not answer is not held and
@@ -124,7 +130,7 @@ def _model(w, address):
     return held[address]
 
 
-def set_volume(w, address, level):
+def set_volume(w: 'wire_http.HttpWire', address: str, level: int) -> dict[str, typing.Any]:
     """Set volume, 0..1 in the register's language.
 
     Refused out of range rather than clamped: a caller that asks for 1.5 has a bug, and
@@ -146,7 +152,7 @@ def set_volume(w, address, level):
     return {"volume": level}
 
 
-def _command(w, address, path):
+def _command(w: 'wire_http.HttpWire', address: str, path: str) -> xml.etree.ElementTree.Element:
     """One command on the wire, and the player's answer. A command the player refuses comes back
     200 with an `<error>` root, so the status alone does not say it moved; that is Declined."""
     root = _call(w, address, path, cls="write")
@@ -155,7 +161,7 @@ def _command(w, address, path):
     return root
 
 
-def _transport(w, address, path):
+def _transport(w: 'wire_http.HttpWire', address: str, path: str) -> str | None:
     """One transport command, and the player's own answer to it — the XML root's text, a state
     word (measured: /Play, /Pause, /Stop and /Skip answer `<state>`). An idle player with nothing
     queued answers /Play `<state>stop</state>` and moves nothing; the door's read-back says so."""
@@ -163,7 +169,7 @@ def _transport(w, address, path):
     return (root.text or "").strip() or None
 
 
-def play(w, address):
+def play(w: 'wire_http.HttpWire', address: str) -> dict[str, str | None]:
     """Play what is loaded. The door reads `playing` back."""
     # THE WRITE GATE, AT THE WIRE — see set_volume.
     import ownership
@@ -171,35 +177,35 @@ def play(w, address):
     return {"answer": _transport(w, address, "/Play")}
 
 
-def pause(w, address):
+def pause(w: 'wire_http.HttpWire', address: str) -> dict[str, str | None]:
     """Pause. The door reads `state` back."""
     import ownership
     ownership.assert_may_write(f"bluos: pause at {address}")
     return {"answer": _transport(w, address, "/Pause")}
 
 
-def stop(w, address):
+def stop(w: 'wire_http.HttpWire', address: str) -> dict[str, str | None]:
     """Stop. The door reads `state` back."""
     import ownership
     ownership.assert_may_write(f"bluos: stop at {address}")
     return {"answer": _transport(w, address, "/Stop")}
 
 
-def skip(w, address):
+def skip(w: 'wire_http.HttpWire', address: str) -> dict[str, str | None]:
     """The next track. Nothing is verified: what plays next is the source's choice."""
     import ownership
     ownership.assert_may_write(f"bluos: skip at {address}")
     return {"answer": _transport(w, address, "/Skip")}
 
 
-def back(w, address):
+def back(w: 'wire_http.HttpWire', address: str) -> dict[str, str | None]:
     """The start of this track, or the previous one. Nothing is verified."""
     import ownership
     ownership.assert_may_write(f"bluos: back at {address}")
     return {"answer": _transport(w, address, "/Back")}
 
 
-def set_mute(w, address, muted):
+def set_mute(w: 'wire_http.HttpWire', address: str, muted: bool | int | str | None) -> dict[str, bool]:
     """Mute or unmute. The level is kept: a muted player keeps its volume."""
     import ownership
     ownership.assert_may_write(f"bluos: set_mute muted={muted} at {address}")
@@ -209,7 +215,7 @@ def set_mute(w, address, muted):
     return {"muted": root.get("mute") == "1" if root.get("mute") is not None else muted}
 
 
-def preset(w, address, preset_id):
+def preset(w: 'wire_http.HttpWire', address: str, preset_id: bool | float | str) -> dict[str, int]:
     """Load and play the player's own preset `preset_id`. Nothing is verified: the preset's
     source is the player's, and this read has no field that names a preset."""
     import ownership
@@ -225,7 +231,7 @@ def preset(w, address, preset_id):
     return {"preset": preset_id}
 
 
-def identity(w, address):
+def identity(w: 'wire_http.HttpWire', address: str) -> dict[str, typing.Any]:
     """The node's model, from its /SyncStatus document on the same wire."""
     root = _call(w, address, "/SyncStatus")
     brand = root.get("brand")
@@ -243,7 +249,7 @@ def identity(w, address):
     }
 
 
-def arm(verb, address, values, **_):
+def arm(verb: str, address: str, values: dict[str, typing.Any], **_: object) -> tuple[int, dict[str, typing.Any]]:
     """BluOS players. No credential exists — the vendor serves port 11000 to the LAN."""
     w = seam._held_or_new("http-bluos", values)
     with seam.named({CannotExpress: "out-of-range",

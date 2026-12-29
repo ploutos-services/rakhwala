@@ -14,6 +14,7 @@ NULL IS AN ANSWER. Every shape below is built over its FULL declared column list
 the store holds nothing.
 """
 
+import collections.abc
 import json
 import logging
 import time
@@ -39,7 +40,7 @@ class NotInStore(Exception):
 # THE ESTATE HOLD'S SETS (design rakhwala-khajana, section 7): the eight information tables, the
 # scanned MACs and the identities. The leases have a hold of their own, and the solar days and the
 # bills are the jobs' alone: the api's key does not get them. `register --check` seeds from this.
-def hold_tables():
+def hold_tables() -> dict[str, str]:
     """{set: table} — the sets this hold reads, keyed as the estate reader keys them."""
     return {k: v for k, v in estate_publish.TABLES.items() if k != "sweep_leases"}
 
@@ -62,13 +63,13 @@ _ages: dict = {}
 _lease_ages: dict = {}
 
 
-def _read_estate(budget, on_table):
+def _read_estate(budget: int, on_table: collections.abc.Callable[..., typing.Any]) -> dict[str, list[dict[str, typing.Any]]]:
     _ages.clear()
     return register_publish.read_rows(timeout=REQUEST_TIMEOUT_SECONDS, tables=hold_tables(),
                                       budget=budget, on_table=on_table, copy_ok=True, ages=_ages)
 
 
-def _read_leases(budget, on_table):
+def _read_leases(budget: int, on_table: collections.abc.Callable[..., typing.Any]) -> dict[str, list[dict[str, typing.Any]]]:
     _lease_ages.clear()
     return estate_publish.read_rows(sets=["sweep_leases"], budget=budget, on_table=on_table,
                                     copy_ok=True, ages=_lease_ages)
@@ -86,7 +87,7 @@ _held = store_cache.Held(
     request_timeout=REQUEST_TIMEOUT_SECONDS, requests_per_attempt=len(hold_tables()) + 1)
 
 
-def _rows(fresh=False):
+def _rows(fresh: bool = False) -> dict[str, list[dict[str, typing.Any]]]:
     """One read per TTL, shared by every shape below, and never twice in front of a caller.
 
     Deliberately longer than the register's own 45s composition cache and for the same
@@ -96,23 +97,25 @@ def _rows(fresh=False):
     return _held.fresh() if fresh else _held.get()
 
 
-def reread():
+def reread() -> tuple[dict[str, list[dict[str, typing.Any]]],
+           dict[str, list[dict[str, typing.Any]]]] | tuple[dict[str, list[dict[str, typing.Any]]] | None,
+           dict[str, list[dict[str, typing.Any]]] | None]:
     """(the estate hold's rows, the lease hold's), both read NOW from the store's writer and never
     from a copy — for a composition that is saved whole."""
-    def estate(budget):
+    def estate(budget: int) -> dict[str, list[dict[str, typing.Any]]]:
         rows = register_publish.read_rows(timeout=REQUEST_TIMEOUT_SECONDS, tables=hold_tables(),
                                           budget=budget)
         _ages.clear()
         return rows
 
-    def leases(budget):
+    def leases(budget: int) -> dict[str, list[dict[str, typing.Any]]]:
         rows = estate_publish.read_rows(sets=["sweep_leases"], budget=budget)
         _lease_ages.clear()
         return rows
     return _held.newest(estate), _leases_held.newest(leases)
 
 
-def _un(v):
+def _un(v: str | None) -> typing.Any:
     """A JSON column comes back as TEXT — the flattener serialised it."""
     if not isinstance(v, str):
         return v
@@ -125,7 +128,7 @@ def _un(v):
     return v
 
 
-def _shape(set_name, row):
+def _shape(set_name: str, row: dict[str, typing.Any]) -> dict[str, typing.Any]:
     """One store row back in its file shape, over the set's full declared column list."""
     g = {register_publish._norm_key(k): v for k, v in row.items()}
     jsons = estate_publish.JSON_COLUMNS.get(set_name, ())
@@ -136,7 +139,7 @@ def _shape(set_name, row):
     return out
 
 
-def _set(set_name, fresh=False, rows=None):
+def _set(set_name: str, fresh: bool = False, rows: dict[str, list[dict[str, typing.Any]]] | None = None) -> list[dict[str, typing.Any]]:
     """`rows`, where a caller hands them, are shaped instead of the hold's: the `register`
     job's grade reads the store directly and never through a hold."""
     return [_shape(set_name, r)
@@ -145,33 +148,33 @@ def _set(set_name, fresh=False, rows=None):
 
 # ── the six hand-maintained register kinds ─────────────────────────────────────────────
 
-def things(fresh=False, rows=None):
+def things(fresh: bool = False, rows: dict[str, list[dict[str, typing.Any]]] | None = None) -> list[dict[str, typing.Any]]:
     return _set("things", fresh, rows)
 
 
-def networks(fresh=False, rows=None):
+def networks(fresh: bool = False, rows: dict[str, list[dict[str, typing.Any]]] | None = None) -> list[dict[str, typing.Any]]:
     return _set("networks", fresh, rows)
 
 
-def endpoints(fresh=False, rows=None):
+def endpoints(fresh: bool = False, rows: dict[str, list[dict[str, typing.Any]]] | None = None) -> list[dict[str, typing.Any]]:
     return _set("endpoints", fresh, rows)
 
 
-def artefacts(fresh=False, rows=None):
+def artefacts(fresh: bool = False, rows: dict[str, list[dict[str, typing.Any]]] | None = None) -> list[dict[str, typing.Any]]:
     return _set("artefacts", fresh, rows)
 
 
-def services(fresh=False, rows=None):
+def services(fresh: bool = False, rows: dict[str, list[dict[str, typing.Any]]] | None = None) -> list[dict[str, typing.Any]]:
     return _set("services", fresh, rows)
 
 
-def credentials(fresh=False, rows=None):
+def credentials(fresh: bool = False, rows: dict[str, list[dict[str, typing.Any]]] | None = None) -> list[dict[str, typing.Any]]:
     return _set("credentials", fresh, rows)
 
 
 # ── the estate catalog ─────────────────────────────────────────────────────────────────
 
-def catalog(fresh=False):
+def catalog(fresh: bool = False) -> dict[str, typing.Any]:
     """`{"as_of":..., "kinds":[...], "entries":[...]}` — the document estate.py loads.
 
     The declared kinds and the document's as_of come back off the `$kinds` sentinel row
@@ -208,20 +211,20 @@ def catalog(fresh=False):
 
 # ── the sweep ──────────────────────────────────────────────────────────────────────────
 
-def sweep_macs(fresh=False):
+def sweep_macs(fresh: bool = False) -> list[dict[str, typing.Any]]:
     return _set("sweep_macs", fresh)
 
 
-def sweep_leases(fresh=False):
+def sweep_leases(fresh: bool = False) -> typing.Any:
     return _set("sweep_leases", fresh)
 
 
-def sweep_identity(fresh=False):
+def sweep_identity(fresh: bool = False) -> list[dict[str, typing.Any]]:
     """`ha_sweep_identity` — mac, model, serial, identity_note, as_of, source."""
     return _set("sweep_identity", fresh)
 
 
-def lease_rows_by_mac(fresh=False):
+def lease_rows_by_mac(fresh: bool = False) -> dict[str, list[dict[str, typing.Any]]]:
     """{MAC: [lease rows]} in the lease table's order — site, then address — for the
     composition's address rule: the lease at the sweep row's site, then any lease."""
     held = _leases_rows(fresh).get("sweep_leases")
@@ -248,11 +251,11 @@ _leases_held = store_cache.Held(
     request_timeout=REQUEST_TIMEOUT_SECONDS, requests_per_attempt=1)
 
 
-def _leases_rows(fresh=False):
+def _leases_rows(fresh: bool = False) -> dict[str, list[dict[str, typing.Any]]]:
     return _leases_held.fresh() if fresh else _leases_held.get()
 
 
-def _address_order(r):
+def _address_order(r: dict[str, typing.Any]) -> tuple[str, tuple[int, int, int, int]] | tuple[typing.Any | str, tuple[int, ...]]:
     """(site, address as numbers) — the order the lease FILES were written in."""
     a = r.get("address") or ""
     parts = a.split(".")
@@ -261,7 +264,7 @@ def _address_order(r):
     return (r.get("site") or "", num)
 
 
-def lease_addresses(fresh=False):
+def lease_addresses(fresh: bool = False) -> dict[str, str]:
     """MAC -> IP, the map every composition resolves an address through.
 
     `register._leases()` reads THIS. The store is the only authority.
@@ -295,7 +298,7 @@ def lease_addresses(fresh=False):
 
 # ── the one set that cannot move yet ───────────────────────────────────────────────────
 
-def item_types(fresh=False):
+def item_types(fresh: bool = False) -> list[dict[str, typing.Any]]:
     """The classifier's 21 rules, from the store. The exclusion list is filtered back out.
 
     THE `$excluded` ROW IS NOT A TYPE and never reaches a caller: it carries the match
@@ -307,7 +310,7 @@ def item_types(fresh=False):
             if r.get("type") != estate_publish.ITEM_TYPES_EXCLUDED_KEY]
 
 
-def item_types_excluded(fresh=False):
+def item_types_excluded(fresh: bool = False) -> dict[str, typing.Any]:
     """The exclusion list, off its sentinel row: {"note": ..., "match": [...]}.
 
     Named rather than folded into item_types(), because "these are the kinds of thing we
@@ -322,11 +325,11 @@ def item_types_excluded(fresh=False):
         "and an empty exclusion list and a missing one are different facts.")
 
 
-def counts(fresh=False):
+def counts(fresh: bool = False) -> dict[str, typing.Any]:
     return {k: len(v) for k, v in _rows(fresh).items()}
 
 
-def hold_state():
+def hold_state() -> dict[str, dict[str, typing.Any]]:
     """What each hold in this module has and what its last read did — a verdict, never rows.
 
     Read by /actuator/health so a WARMING process can say so without composing anything. It

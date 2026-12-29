@@ -31,6 +31,7 @@ import os
 import pathlib
 import re
 import time
+import typing
 
 import refusals
 import seam
@@ -38,6 +39,10 @@ import web_address
 import wire
 
 import fault_log
+
+if typing.TYPE_CHECKING:
+    import wire_http_enphase
+
 
 logger = fault_log.logger
 
@@ -69,7 +74,7 @@ class LoginRefused(Exception):
     """Entrez refused the login, or its token page answered no token for this gateway."""
 
 
-def base(address, path=""):
+def base(address: str, path: str = "") -> str:
     """HTTPS unless the route's address names a scheme of its own."""
     if not address:
         raise NotConfigured("the Enphase gateway's route carries no address")
@@ -77,7 +82,7 @@ def base(address, path=""):
     return web_address.url(scheme, rest, path) if named else web_address.url("https", address, path)
 
 
-def info_serial(w, address, cls="read"):
+def info_serial(w: 'wire_http_enphase.EnphaseWire', address: str, cls: str = "read") -> str | None:
     """The serial the box at `address` answers with on /info.xml — no auth."""
     a = w.send(cls, "GET", base(address, "/info.xml"))
     if a.status >= 400:
@@ -87,7 +92,7 @@ def info_serial(w, address, cls="read"):
     return m.group(1) if m else None
 
 
-def grade(w, address, serial):
+def grade(w: 'wire_http_enphase.EnphaseWire', address: str, serial: str) -> str:
     """Refuse a gateway whose /info.xml serial is not the register's, by name."""
     seen = info_serial(w, address, "sign-in")
     if seen != serial:
@@ -96,7 +101,7 @@ def grade(w, address, serial):
     return seen
 
 
-def _state(cache):
+def _state(cache: str) -> typing.Any:
     """The cache as one JSON document — token, mint time, bypass mark, wait's start — or {} where
     there is none or it is not one (a cache holding the bare token is minted past once)."""
     try:
@@ -106,7 +111,7 @@ def _state(cache):
     return got if isinstance(got, dict) else {}
 
 
-def _write(path, text):
+def _write(path: str | pathlib.Path, text: str) -> None:
     """Atomic and 0600 at creation, the same shape as the api/ token caches."""
     path = pathlib.Path(path)
     tmp = path.with_suffix(path.suffix + ".new")
@@ -116,7 +121,8 @@ def _write(path, text):
     os.replace(tmp, path)
 
 
-def mint(w, address, user, password, serial, cache, cause=None):
+def mint(w: 'wire_http_enphase.EnphaseWire', address: str, user: str, password: str, serial: str, cache: str | None,
+         cause: str | None = None) -> str:
     """A gateway token bound to the register's `serial`, under the bound. Returns the token
     and sets the wire's bearer and clock. A first sign-in serves the cache while its recorded mint
     time is younger than a week; after a lost session it mints past the cache, once per refused
@@ -169,13 +175,13 @@ def mint(w, address, user, password, serial, cache, cause=None):
     return tok
 
 
-def _clear_bypass(cache, tok):
+def _clear_bypass(cache: str, tok: str) -> None:
     st = _state(cache)
     if st.get("bypass") and st.get("token") == tok:
         _write(cache, json.dumps(dict(st, bypass=False)))
 
 
-def _login(w, user, password):
+def _login(w: 'wire_http_enphase.EnphaseWire', user: str, password: str) -> None:
     """THE ENTREZ LOGIN: the session is the `SESSION` cookie it sets on the wire's jar. A refused
     login answers 200 with its login page again, naming the refusal."""
     a = w.send("sign-in", "POST", LOGIN_URL, form={"username": user, "password": password})
@@ -185,7 +191,7 @@ def _login(w, user, password):
         raise LoginRefused(f"Entrez login refused ({a.status})")
 
 
-def _token(w, serial):
+def _token(w: 'wire_http_enphase.EnphaseWire', serial: str) -> typing.Any:
     """THE TOKEN PAGE: the token is the one JWT in its `<textarea>`, graded by its claims — the
     audience is the gateway's serial, or it is no token for this gateway. A request with no session
     is sent back to the login page, which carries no textarea."""
@@ -202,7 +208,7 @@ def _token(w, serial):
     return tok
 
 
-def _audience(tok):
+def _audience(tok: str) -> str | None:
     try:
         part = tok.split(".")[1]
         return json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4))).get("aud")
@@ -210,7 +216,7 @@ def _audience(tok):
         return None
 
 
-def members(w, address):
+def members(w: 'wire_http_enphase.EnphaseWire', address: str) -> list[dict[str, typing.Any]]:
     """Every live CT the gateway reports: key, eid, channel, measurement type and its reading —
     the members read's two requests, on the reach's one client."""
     cfg = {m["eid"]: m for m in w.get("members", base(address, "/ivp/meters")).json(
@@ -231,7 +237,7 @@ def members(w, address):
     return out
 
 
-def reading_of(members_value, key):
+def reading_of(members_value: dict[str, list[dict[str, typing.Any]]], key: str) -> dict[str, float] | None:
     """A CT's reading, from the members answer: every CT — held, fresh, or by driver — is
     served from it, and the cycle sends no per-CT request. None when the gateway reports no such
     live CT."""
@@ -239,13 +245,13 @@ def reading_of(members_value, key):
     return None if hit is None else {k: hit[k] for k in CT_FIELDS}
 
 
-def gateway(w, address):
+def gateway(w: 'wire_http_enphase.EnphaseWire', address: str) -> dict[str, str]:
     """The gateway row's own read: `tz` from /home.json, one request at the `gateway` class's
     thirty seconds."""
     return {"tz": offset(w.get("gateway", base(address, "/home.json")).json("/home.json"))}
 
 
-def offset(home, now_utc=None):
+def offset(home: dict[str, str], now_utc: datetime.datetime | None = None) -> str:
     """The site's UTC offset as text (`-0400`), from /home.json: its zone by name, else its own
     wall clock rounded to a quarter hour. Refuses with no zone and no clock, an unreadable
     clock, or an offset past fourteen hours — the host's clock is never the answer."""
@@ -271,7 +277,7 @@ def offset(home, now_utc=None):
     return f"{sign}{abs(minutes) // 60:02d}{abs(minutes) % 60:02d}"
 
 
-def arm(verb, address, values, **_):
+def arm(verb: str, address: str, values: dict[str, typing.Any], **_: object) -> tuple[int, dict[str, typing.Any]]:
     """The Enphase IQ Gateway, on its kind's wire: the members read (the CTs),
     the gateway row's own read (`tz` from /home.json), its identity, and a CT's read — which IS one
     members read, served from its answer."""
@@ -300,7 +306,7 @@ def arm(verb, address, values, **_):
         raise seam._refuse(e) from e
 
 
-def sign_in(values):
+def sign_in(values: dict[str, typing.Any]) -> 'wire_http_enphase.EnphaseWire':
     """The reach's one Enphase client: the mint under the bound, and the wire's re-login arm — a
     gateway 401 re-mints with the cache bypassed, once per refused token."""
     w = seam.wire_for("http-enphase")

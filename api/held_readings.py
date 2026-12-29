@@ -2,11 +2,16 @@
 reading that the composition asks for. No vendor is paid.
 """
 import time
+import typing
 
 import listings
 import owner
 
 import fault_log
+
+if typing.TYPE_CHECKING:
+    import reaches
+
 
 logger = fault_log.logger
 
@@ -19,13 +24,13 @@ class _HeldMembers:
     """register.MEMBERS_SOURCE['held'] in the owner: a reach's members reading, refused by
     name when absent or aged past the gateway type's max_age_seconds."""
 
-    def __init__(self, rt):
+    def __init__(self, rt: 'reaches.Runtime') -> None:
         self.rt = rt
 
-    def stamp(self):
+    def stamp(self) -> tuple[typing.Any, ...]:
         return self.rt.stamp()
 
-    def __call__(self, reach_key):
+    def __call__(self, reach_key: str) -> dict[str, typing.Any]:
         import gateway_members
         import refusals
         reach = self.rt.get(reach_key)
@@ -47,7 +52,7 @@ class _HeldMembers:
         return got["value"]
 
 
-def members_max_age():
+def members_max_age() -> int:
     """The `members` field's max_age_seconds, as the gateway types declare it: the least
     of them, so no gateway's reading is served past its own type's age."""
     import register
@@ -61,12 +66,12 @@ def members_max_age():
     return min(ages) if ages else MEMBERS_MAX_AGE_SECONDS
 
 
-def _carries(driver_row, type_name, fields):
+def _carries(driver_row: typing.Any, type_name: typing.Any, fields: dict[str, dict[str, typing.Any]]) -> set[str]:
     import validate_rules
     return validate_rules._carried(driver_row, type_name, fields)
 
 
-def _vendor_stamp(reading, field):
+def _vendor_stamp(reading: typing.Any, field: str) -> str | None:
     """WHERE THE VENDOR STAMPS A VALUE, `as_of` IS THE VENDOR'S STAMP: a driver reading's
     `<p>_as_of` stamps every field whose name begins with `<p>` (the oven's `state_as_of` stamps
     `state`, its `cavity_as_of` stamps `cavity_temp_f`, its `cooktop_as_of` stamps `cooktop` and
@@ -79,7 +84,7 @@ def _vendor_stamp(reading, field):
     return None
 
 
-def held_state(device):
+def held_state(device: typing.Any) -> dict[str, typing.Any]:
     """state(key) from memory: per field the preferred route's reading where its driver carries
     the field, else another route's; `not-carried` where no route carries it."""
     import register
@@ -135,7 +140,7 @@ def held_state(device):
             "staleness": {f: s.get("staleness") for f, s in fields.items()}}
 
 
-def _members_cell(device, routes, rt):
+def _members_cell(device: dict[str, typing.Any], routes: list[dict[str, typing.Any]], rt: typing.Any) -> dict[str, typing.Any] | None:
     for r in routes:
         reach = rt.get(r.get("reach")) if rt else None
         if reach is None:
@@ -147,7 +152,7 @@ def _members_cell(device, routes, rt):
     return None
 
 
-def route_state(device, driver_name):
+def route_state(device: typing.Any, driver_name: str) -> dict[str, typing.Any]:
     """`state(key, driver=<driver>)`: ONE ROUTE's held reading as it is — the
     fields that route's driver carries for the type, each (value, as_of, source) — anonymous,
     held, no vendor paid. The read `record` makes for the device-layer half."""
@@ -184,7 +189,7 @@ def route_state(device, driver_name):
             **({"error": got.get("error")} if got.get("error") else {})}
 
 
-def recording():
+def recording() -> dict[str, dict[str, dict[str, typing.Any]]]:
     """recording(): per owned reach, the latest raw answer per recording key,
     each with its own `as_of`, substituted."""
     rt = owner.runtime()
@@ -193,7 +198,7 @@ def recording():
     return {"reaches": {k: r.recorder.served() for k, r in sorted(rt.reaches.items())}}
 
 
-def keyless_state():
+def keyless_state() -> dict[str, typing.Any]:
     """state() with no key: every held reading of every device, the partial shape — and
     each key of a lost family served `(null, null, "<family>: <reason>")`. A device of
     another server's reach is served `(null, null, "another server's: <reach>")`."""
@@ -212,13 +217,13 @@ def keyless_state():
                      for u in lost]}
 
 
-def _empty_cells(type_name, why):
+def _empty_cells(type_name: typing.Any, why: str) -> dict[str, dict[str, typing.Any]]:
     return {name: {"value": None, "as_of": None, "source": why,
                    "max_age_seconds": spec.get("max_age_seconds")}
             for name, spec in listings._type_fields(type_name).items() if spec.get("freshness") != "meta"}
 
 
-def lost_family_cells(rows, lost):
+def lost_family_cells(rows: list[dict[str, typing.Any]], lost: list[dict[str, typing.Any]]) -> dict[str, dict[str, dict[str, typing.Any]]]:
     """A LOST FAMILY'S KEYS: every store row not composed with a route on one of
     a lost entry's reaches, one cell per type field, each `(null, null, "<family>: <reason>")` —
     so a rule deciding on one records `no-reading` with that reason instead of meeting no key."""

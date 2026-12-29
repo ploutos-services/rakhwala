@@ -1,10 +1,12 @@
 """The arm of the Sony driver: a verb of the register to one call of `sony.py`, and its refusals to the door's names."""
+import typing
+
 import refusals
 import seam
 import sony
 
 
-def arm(verb, address, values, **_):
+def arm(verb: str, address: str, values: dict[str, typing.Any], **_: object) -> tuple[int, dict[str, typing.Any]]:
     """Sony BRAVIA sets over Sony IP control. The set's
     pre-shared key travels in a header; the wire substitutes it in every refusal and recording. An
     act is the write and the door's read-back: the ack carries no state."""

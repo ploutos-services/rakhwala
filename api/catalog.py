@@ -86,7 +86,7 @@ _REFRESHING: set = set()
 _REFRESH_LOCK = threading.Lock()
 
 
-def _refresh_behind(names):
+def _refresh_behind(names: list[str]) -> None:
     """Re-resolve expired names on a background thread. Never raises into the caller."""
     with _REFRESH_LOCK:
         todo = [n for n in names if n not in _REFRESHING]
@@ -94,7 +94,7 @@ def _refresh_behind(names):
     if not todo:
         return
 
-    def run():
+    def run() -> None:
         try:
             _ask(todo)
         finally:
@@ -104,7 +104,7 @@ def _refresh_behind(names):
     threading.Thread(target=run, daemon=True, name="resolve-refresh").start()
 
 
-def _resolve(addresses):
+def _resolve(addresses: list[str]) -> dict[str, str]:
     """address -> ip, for the addresses that answer within the budget. Never raises."""
     now = time.time()
     out, ask, stale = {}, [], []
@@ -129,7 +129,7 @@ def _resolve(addresses):
     return {**out, **_ask(ask)}
 
 
-def _ask(ask):
+def _ask(ask: list[str]) -> dict[str, str]:
     """Resolve these names now, concurrently, inside the budget. Fills the cache; never raises."""
     out = {}
     pool = concurrent.futures.ThreadPoolExecutor(max_workers=min(8, len(ask)),
@@ -164,7 +164,7 @@ def _ask(ask):
     return out
 
 
-def _rules():
+def _rules() -> dict[str, typing.Any]:
     """The classifier's rules — the register's own, read from the store."""
     import estate_store
     rules = register._classifier()
@@ -180,7 +180,7 @@ class NotConfigured(Exception):
     """A prerequisite is missing, named. Never a bare failure."""
 
 
-def _inventory():
+def _inventory() -> list[dict[str, typing.Any]]:
     """The named MAC rows of this world's store — the sweep's table, a person's name a PATCH
     on its row. Read here, never copied; the names file is gone."""
     return [
@@ -190,7 +190,7 @@ def _inventory():
     ]
 
 
-def _claims(name, patterns):
+def _claims(name: str, patterns: list[str]) -> bool:
     low = (name or "").lower()
     return any(p.lower() in low for p in patterns)
 
@@ -229,9 +229,9 @@ def _reached() -> Reached:
         serves_by_mac = {}
         for dev in registered:
             mac = ((dev.get("ids") or {}).get("mac") or "").upper()
-            ip = (dev.get("network") or {}).get("ip")
-            if mac and ip and ip in ip_serves:
-                served = [n for n in ip_serves[ip] if n != dev.get("name")]
+            held = (dev.get("network") or {}).get("ip")
+            if mac and held and held in ip_serves:
+                served = [n for n in ip_serves[held] if n != dev.get("name")]
                 if served:
                     serves_by_mac[mac] = served
         return Reached(by_mac, serves_by_mac, None)
@@ -285,7 +285,7 @@ def _rows_of(spec: dict, devices: list, claimed: set, reached: Reached) -> list[
     return rows
 
 
-def build():
+def build() -> dict[str, typing.Any]:
     rules = _rules()
     devices = _inventory()
     excluded_pat = rules["excluded"]["match"]
@@ -297,7 +297,7 @@ def build():
     excluded = [d for d in rest if _claims(d["name"], excluded_pat)]
     unclassified = [d for d in rest if not _claims(d["name"], excluded_pat)]
 
-    def tally(value):
+    def tally(value: bool | None) -> int:
         return sum(
             1 for r in rows for s in SITES
             if r["sites"][s]["item"] and r["sites"][s]["driven"] is value

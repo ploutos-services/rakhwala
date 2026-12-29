@@ -28,6 +28,8 @@ the house LAN to a device whose token we hold, and this line is here so the next
 knows it was a decision rather than an oversight.
 """
 
+import typing
+
 import refusals
 import seam
 import web_address
@@ -46,7 +48,7 @@ class CannotExpress(Exception):
     fault that is in their own request."""
 
 
-def _call(w, cls, address, token, path, body=None):
+def _call(w: typing.Any, cls: str, address: str, token: str, path: str, body: typing.Any = None) -> typing.Any:
     """One request on the gateway's wire (`wire_https_tahoma.py`, which leaves TLS unverified —
     see the module docstring). The token is the reach's credential, substituted by the wire."""
     url = web_address.url("https", address, BASE + path, port=8443)
@@ -67,7 +69,7 @@ def _call(w, cls, address, token, path, body=None):
     return a.json(f"the TaHoma gateway at {address}") if a.body else {}
 
 
-def devices(w, address, token):
+def devices(w: typing.Any, address: str, token: str) -> typing.Any:
     """Every device the gateway holds. The drapes are the `rts://` ones.
 
     The gateway itself, its wifi interface and an empty ZigBee controller come back in
@@ -77,7 +79,7 @@ def devices(w, address, token):
     return _call(w, "members", address, token, "/setup/devices")
 
 
-def execute(w, address, token, device_url, command):
+def execute(w: typing.Any, address: str, token: str, device_url: str, command: str) -> typing.Any:
     """Fire one command. Returns the gateway's exec id.
 
     An exec id is NOT a confirmation that anything moved: the gateway acknowledges that
@@ -100,7 +102,7 @@ def execute(w, address, token, device_url, command):
     return got.get("execId")
 
 
-def arm(verb, address, values, **_):
+def arm(verb: str, address: str, values: dict[str, typing.Any], **_: object) -> tuple[int, None] | tuple[int, dict[str, typing.Any]]:
     """The TaHoma transport. One-way radio underneath — see api/somfy.py.
 
     `read` returns None rather than an empty dict on purpose: the type declares no state
@@ -124,7 +126,7 @@ def arm(verb, address, values, **_):
             "driver-cannot", f"the somfy-tahoma driver has no wire call for {verb!r}")
 
 
-def sign_in(values):
+def sign_in(values: dict[str, typing.Any]) -> typing.Any:
     w = seam.wire_for("https-tahoma")
     w.bearer = values["token"]
     w.secrets.add(values["token"], "{token}")

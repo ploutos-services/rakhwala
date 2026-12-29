@@ -89,7 +89,7 @@ NONE = "none"
 RUNNING_COMMIT = standing._git("rev-parse", "HEAD")
 
 
-def check_caller(identity=""):
+def check_caller(identity: str = "") -> tuple[bool, str | None, str]:
     """Is the caller `monitoring`, or rakhwala itself? BY CERTIFICATE, and by nothing else.
 
     RETURNS (ok, why, via) — `via` is 'certificate' or 'none', naming what the caller
@@ -150,7 +150,7 @@ def check_caller(identity=""):
             CERT)
 
 
-def _parse_identity(identity):
+def _parse_identity(identity: str) -> tuple[str, str, str]:
     """CN=<application>@<environment> -> (application, '@' present, environment)."""
     cn = identity.strip()
     if cn.upper().startswith("CN="):
@@ -170,7 +170,7 @@ def _parse_identity(identity):
 # in those words, so its absence from the evidence is a statement rather than a gap.
 
 
-def info():
+def info() -> dict[str, typing.Any]:
     m = standing._manifest()
     return {
         "application": m.get("name"),
@@ -321,7 +321,7 @@ def _put_ledger(out: Body) -> None:
         out["ledger-error"] = standing._safe_detail(lh["ledger-error"])
 
 
-def health():
+def health() -> dict[str, typing.Any]:
     """The health body, from memory, composing nothing.
 
     `composition` is the carrier's gate field, derived from the inputs' states; `warming` lists

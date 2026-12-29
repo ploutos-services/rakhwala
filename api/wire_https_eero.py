@@ -2,8 +2,13 @@
 the cookie `s`. A read is one request; a restart a read of the unit and
 the POST; a pause one read of the unit, the PUT and at most three read-backs. Nothing is held: the token does not rotate."""
 import sys
+import typing
 
 import wire_http
+
+if typing.TYPE_CHECKING:
+    import wire
+
 
 KIND = "https-eero"
 SHAPE = "http"
@@ -15,5 +20,5 @@ SESSION_LOST = None
 VOLATILES = ()
 
 
-def new(recorder=None):
+def new(recorder: 'wire.Recorder | None' = None) -> typing.Any:
     return wire_http.HttpWire(sys.modules[__name__], recorder)

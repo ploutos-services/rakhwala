@@ -12,7 +12,7 @@ import fault_log
 logger = fault_log.logger
 
 
-def local(now, zone):
+def local(now: datetime.datetime, zone: datetime.tzinfo | str) -> tuple[datetime.datetime | None, str | None]:
     """(local datetime, None) for the UTC instant `now` in `zone`, or (None, why) where the zone
     does not load. `zone` is a name, or a tzinfo the suite hands in."""
     if isinstance(zone, datetime.tzinfo):

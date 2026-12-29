@@ -1,12 +1,13 @@
 """Rows that are written once and never changed: readings, commands and decisions."""
 import json
 import re
+import typing
 
 import keep
 import keep_wire
 
 
-def once(table, new_rows, role, timeout=15):
+def once(table: str, new_rows: list[dict[str, typing.Any]], role: str, timeout: int = 15) -> list[tuple[dict[str, typing.Any], str]]:
     """Save write-once rows. Returns [(row, why)]: the rows that can never be kept, after the
     others have been. Anything that may pass is raised, and the same rows are sent again.
 
@@ -47,7 +48,7 @@ def once(table, new_rows, role, timeout=15):
         return once(table, new_rows[:half], role, timeout) + once(table, new_rows[half:], role, timeout)
 
 
-def _same_id(table, thing, which):
+def _same_id(table: str, thing: dict[str, typing.Any], which: dict[str, str]) -> bool:
     import datetime
     for f, theirs in which.items():
         mine = thing.get(f)

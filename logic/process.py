@@ -20,9 +20,12 @@ run is told at once.
 
 RULE_LATE_SECONDS is how long past its time a run may end before it counts as late.
 """
+import collections.abc
 import os
 import sys
+import threading
 import time
+import typing
 
 import fault_log
 import heartbeat
@@ -41,7 +44,7 @@ class NotConfigured(Exception):
     """RULE_LATE_SECONDS is not handed to this process, or is no number of seconds."""
 
 
-def late_seconds():
+def late_seconds() -> int:
     raw = (os.environ.get("RULE_LATE_SECONDS") or "").strip()
     if not raw.isdigit() or int(raw) <= 0:
         raise NotConfigured(f"RULE_LATE_SECONDS is {raw!r}: how many seconds past its time a "
@@ -49,7 +52,7 @@ def late_seconds():
     return int(raw)
 
 
-def next_due(now, every, offset=0):
+def next_due(now: float, every: typing.Any, offset: int = 0) -> int:
     """The first time after `now` that is `offset` seconds past a whole number of `every`."""
     return ((int(now) - offset) // every + 1) * every + offset
 
@@ -57,29 +60,30 @@ def next_due(now, every, offset=0):
 class Beat:
     """One rule's file: `started` keeps what the last process left, `ran` replaces it."""
 
-    def __init__(self, name, every, late, now=time.time):
+    def __init__(self, name: str, every: int | None, late: int, now: collections.abc.Callable[..., typing.Any] = time.time) -> None:
         self.key, self.every, self.late, self.now = f"rule-{name}", every, late, now
-        self.started_at = None
-        self.last = None
+        self.started_at: str | None = None
+        self.last: float | None = None
 
-    def _write(self, rc, finished, due):
+    def _write(self, rc: int | None, finished: str | None, due: float) -> None:
         heartbeat.write(self.key, rc=rc, finished_at=finished, started_at=self.started_at,
                         every_seconds=self.every, late_after=heartbeat.stamp(due + self.late))
 
-    def started(self):
+    def started(self) -> None:
         old = heartbeat.read(self.key) or {}
         self.started_at = heartbeat.stamp(self.now())
         self._write(old.get("rc"), old.get("finished_at"), self.now() + self.every)
 
-    def ran(self, rc, due=None):
+    def ran(self, rc: int, due: int | None = None) -> None:
         t = self.last = self.now()
         self._write(rc, heartbeat.stamp(t), t + self.every if due is None else due)
 
-    def due(self):
+    def due(self) -> bool:
         return self.last is None or self.now() - self.last >= self.every
 
 
-def last_run(rule, out=print, now=time.time):
+def last_run(rule: 'memory.Rule', out: collections.abc.Callable[..., typing.Any] = print,
+             now: collections.abc.Callable[..., typing.Any] = time.time) -> str | None:
     """The `--check`'s row on the rule's process. It reports and never sets the check's exit code,
     which says whether this ground can run the rule."""
     got = heartbeat.read(f"rule-{rule.name}")
@@ -98,7 +102,7 @@ def last_run(rule, out=print, now=time.time):
     return "ok"
 
 
-def person_refused(rule, book, subjects):
+def person_refused(rule: 'memory.Rule', book: 'memory.Book', subjects: list[str]) -> str | None:
     """Why a person's run of the rule is refused, or None: the rule is not placed here, or its last
     rows cannot be read, so the running process could not see this run's rows either."""
     try:
@@ -117,12 +121,12 @@ class Teller:
     """The red run's one alert, held while runs are red and ended by the first green one. A process
     starts not knowing what the last one said, so its first green run ends it too."""
 
-    def __init__(self, name, fire=None):
+    def __init__(self, name: str, fire: collections.abc.Callable[..., typing.Any] | None = None) -> None:
         self.check = alert.on_server(f"rule-{name}")
         self.fire = fire or alert.fire
-        self.standing = None
+        self.standing: bool | None = None
 
-    def tell(self, rc):
+    def tell(self, rc: int) -> None:
         if rc:
             ok, _ = self.fire(alert.SUBJECT, self.check, f"{self.check} BAD: its last run ended "
                               f"red, rc {rc}; the journal says why", "", reason=RED)
@@ -134,7 +138,7 @@ class Teller:
                 self.standing = False
 
 
-def _door_away():
+def _door_away() -> bool:
     """Whether the door has no readings to give now: nothing answers, or it says 503, as it does while
     its lists load after a start. Its health answers before that, so the readings are what is asked."""
     try:
@@ -148,7 +152,8 @@ def _door_away():
     return False
 
 
-def _door_back(stop, now, sleep):
+def _door_back(stop: threading.Event | None, now: collections.abc.Callable[..., typing.Any],
+               sleep: collections.abc.Callable[..., typing.Any]) -> bool:
     """Wait until the door gives readings: True, or False after DOOR_WAIT_SECONDS or at a stop."""
     until = now() + DOOR_WAIT_SECONDS
     while now() < until and not (stop is not None and stop.is_set()):
@@ -158,7 +163,11 @@ def _door_back(stop, now, sleep):
     return False
 
 
-def forever(rule, cycle, book, out=print, stop=None, now=time.time, sleep=time.sleep, fire=None):
+def forever(rule: 'memory.Rule', cycle: collections.abc.Callable[..., typing.Any], book: 'memory.Book',
+            out: collections.abc.Callable[..., typing.Any] = print, stop: threading.Event | None = None,
+            now: collections.abc.Callable[..., typing.Any] = time.time,
+            sleep: collections.abc.Callable[..., typing.Any] = time.sleep,
+            fire: collections.abc.Callable[..., typing.Any] | None = None) -> int:
     """Run `cycle()` -> rc at the start and then at each of the rule's times, until a stop. The rows
     still waiting are handed over on the way out; the exit code is red only for a row left."""
     try:

@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import typing
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -24,14 +25,14 @@ sys.path[:0] = [str(ROOT), str(ROOT / "demo"), str(ROOT / "api"), str(ROOT / "te
 WHERE = "127.0.0.1:18090"
 
 
-def certificates(folder):
+def certificates(folder: typing.Any) -> None:
     """An authority, and the pair rakhwala shows to the proxy the demo does not have."""
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
     from cryptography.hazmat.primitives.asymmetric import ec
     now = datetime.datetime.now(datetime.UTC)
 
-    def one(name, by=None, ca=False):
+    def one(name: str, by: typing.Any = None, ca: bool = False) -> typing.Any:
         key = ec.generate_private_key(ec.SECP256R1())
         who = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, name)])
         cert = (x509.CertificateBuilder().subject_name(who).issuer_name(by[0] if by else who).public_key(key.public_key())
@@ -47,7 +48,7 @@ def certificates(folder):
         f.write(key.private_bytes(pem, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
 
 
-def main():
+def main() -> None:
     import house
     import khajana_stub
     folder = pathlib.Path(tempfile.mkdtemp(prefix="rakhwala-demo-"))

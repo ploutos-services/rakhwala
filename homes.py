@@ -14,9 +14,11 @@ settings, `homes.json`, and no home's name in the source.
 
 A file that is absent, or that lacks one of these, stops the program at its start and says which.
 """
+import collections.abc
 import json
 import os
 import pathlib
+import typing
 
 from settings_folder import FOLDER
 
@@ -29,14 +31,14 @@ class BadSettings(Exception):
     """homes.json does not say what the program needs."""
 
 
-def _is_position(said):
+def _is_position(said: typing.Any) -> bool:
     """{"latitude": -90 to 90, "longitude": -180 to 180}, and nothing else."""
     return (isinstance(said, dict) and set(said) == {"latitude", "longitude"}
             and all(type(v) in (int, float) for v in said.values())
             and abs(said["latitude"]) <= 90 and abs(said["longitude"]) <= 180)
 
 
-def load(path=PATH):
+def load(path: typing.Any = PATH) -> dict[str, typing.Any]:
     """The settings, checked."""
     try:
         said = json.loads(pathlib.Path(path).read_text())
@@ -84,7 +86,7 @@ GATEWAYS = tuple(SETTINGS["gateways"])
 TEMPLATES = SETTINGS["templates"]
 
 
-def listed(path=None):
+def listed(path: typing.Any = None) -> dict[str, dict[str, dict[str, typing.Any]]]:
     """The devices and reaches a home writes down in `devices.json`, for a home whose router is not read: {"devices": {key: its cells and routes}, "reaches": {key: its row}}. Without
     the file there are none.
 
@@ -119,7 +121,7 @@ def listed(path=None):
     return out
 
 
-def own(name):
+def own(name: str) -> typing.Any:
     """A module of this household's own, from the folder `ours`, or None where there is none."""
     if not PATH.with_name("ours").joinpath(name + ".py").exists():
         return None
@@ -127,35 +129,35 @@ def own(name):
     return importlib.import_module("ours." + name)
 
 
-def entry_of(home):
+def entry_of(home: typing.Any) -> typing.Any:
     """The estate entry that stands for a home, or None for a home this file does not name."""
     return next((h.get("entry") for h in SETTINGS["homes"] if h["name"] == (home or "").upper()), None)
 
 
-def houses(homes=None):
+def houses(homes: list[dict[str, typing.Any]] | None = None) -> list[dict[str, typing.Any]]:
     """Each home as a reader outside is told of it: the code a device's `house` holds, what a person
     calls it (its code where nothing is set), and its position, or None."""
     return [{"code": h["name"], "spoken": h.get("spoken") or h["name"], "position": h.get("position")}
             for h in (SETTINGS["homes"] if homes is None else homes)]
 
 
-def zone_of(home):
+def zone_of(home: str) -> str:
     """The time zone a home lives by, as the zone data names it."""
     return next(h["zone"] for h in SETTINGS["homes"] if h["name"] == home)
 
 
-def readers(kind):
+def readers(kind: str) -> dict[str, collections.abc.Callable[..., typing.Any]]:
     """{label: a reader of its value} for one kind of login: one string where one variable carries it,
     else a tuple in the file's order. An unset variable reads as an empty string; the caller names it."""
-    def reader(variables):
-        def read():
+    def reader(variables: list[str]) -> collections.abc.Callable[..., typing.Any]:
+        def read() -> str | tuple[typing.Any, ...]:
             values = tuple(os.environ.get(v, "") for v in variables)
             return values[0] if len(values) == 1 else values
         return read
     return {label: reader(v) for label, v in SETTINGS["credentials"].get(kind, {}).items()}
 
 
-def names(kind, label):
+def names(kind: str, label: str) -> list[str]:
     """The variables that carry one login, in the file's order."""
     return SETTINGS["credentials"][kind][label]
 
@@ -165,17 +167,17 @@ APP_KEYS = {"rinnai": ("pool_id", "client_id", "api_key"), "thinq": ("api_key",)
             "smarthq": ("client_id", "client_secret", "redirect_uri")}
 
 
-def app(vendor, key):
+def app(vendor: str, key: str) -> str:
     """One key of a vendor's app, or an empty string where the settings do not carry it."""
     return SETTINGS.get("vendor_apps", {}).get(vendor, {}).get(key, "")
 
 
-def app_lacks(vendor):
+def app_lacks(vendor: str) -> list[str]:
     """What the settings lack of a vendor's app keys, each as its place in the file."""
     return [f"homes.json vendor_apps.{vendor}.{k}" for k in APP_KEYS[vendor] if not app(vendor, k)]
 
 
-def variables(path=PATH):
+def variables(path: typing.Any = PATH) -> list[tuple[str, int]]:
     """[(variable, its line in the file)] for every variable a credential names: what `rakhwala.py env`
     and check-manifest.py read, since no read of them is a literal in the source."""
     lines = pathlib.Path(path).read_text().splitlines()

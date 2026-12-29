@@ -13,10 +13,15 @@ AN ACT IS ONE EXCHANGE. Tuya answers a CONTROL with an ack that carries no state
 verify is the read-back; the driver keeps no read of its own after a write.
 """
 import time
+import typing
 
 import refusals
 import seam
 import wire
+
+if typing.TYPE_CHECKING:
+    import wire_tcp_tuya
+
 
 DP_QUERY = 0x0A
 CONTROL = 0x07
@@ -41,7 +46,7 @@ class CannotExpress(Exception):
     in their own request."""
 
 
-def status(w, address, key, gw_id, version="3.3"):
+def status(w: 'wire_tcp_tuya.TuyaWire', address: str, key: bytes | str, gw_id: str, version: str = "3.3") -> dict[str, typing.Any]:
     """Every data point the device reports, by number. DP 1 is power on this fireplace.
     `version` is the device's protocol, carried with its key; the wire maps it.
 
@@ -60,13 +65,15 @@ def status(w, address, key, gw_id, version="3.3"):
     return out
 
 
-def _control(w, address, key, gw_id, dps, version):
+def _control(w: 'wire_tcp_tuya.TuyaWire', address: str, key: bytes | str, gw_id: str, dps: dict[str, typing.Any],
+             version: str) -> dict[str, typing.Any]:
     return w.talk("write", address, key, CONTROL, {
         "devId": gw_id, "uid": gw_id, "t": int(time.time()), "dps": dps,
     }, version=version)
 
 
-def set_temperature_f(w, address, key, gw_id, fahrenheit, version="3.3"):
+def set_temperature_f(w: 'wire_tcp_tuya.TuyaWire', address: str, key: bytes, gw_id: str, fahrenheit: bool | float,
+                      version: str = "3.3") -> dict[str, typing.Any]:
     """Write the Fahrenheit setpoint, DP 14. A value outside the device's 67..86 is refused, never
     clamped. Returns the device's ack; the door's verify reads `setpoint_f` back."""
     import ownership
@@ -79,7 +86,7 @@ def set_temperature_f(w, address, key, gw_id, fahrenheit, version="3.3"):
     return _control(w, address, key, gw_id, {DP_SETPOINT_F: fahrenheit}, version)
 
 
-def set_heater(w, address, key, gw_id, on, version="3.3"):
+def set_heater(w: 'wire_tcp_tuya.TuyaWire', address: str, key: bytes, gw_id: str, on: bool, version: str = "3.3") -> dict[str, typing.Any]:
     """Switch the secondary heating elements, DP 107 and DP 108, together in one CONTROL. Returns
     the device's ack; the door's verify reads `secondary_heat` back."""
     import ownership
@@ -87,7 +94,8 @@ def set_heater(w, address, key, gw_id, on, version="3.3"):
     return _control(w, address, key, gw_id, {dp: bool(on) for dp in DP_SECONDARY}, version)
 
 
-def set_dp(w, address, key, gw_id, dp, value, version="3.3"):
+def set_dp(w: 'wire_tcp_tuya.TuyaWire', address: str, key: bytes | str, gw_id: str, dp: int, value: bool,
+           version: str = "3.3") -> dict[str, typing.Any]:
     """Write one data point. Returns the device's ack, which carries no state by design."""
     # THE WRITE GATE, AT THE WIRE. Ownership, asked of the reach the door
     # named for this call (ownership.py): the owner writes only a reach it owns, and any other
@@ -100,7 +108,7 @@ def set_dp(w, address, key, gw_id, dp, value, version="3.3"):
     return _control(w, address, key, gw_id, {str(dp): value}, version)
 
 
-def arm(verb, address, values, **_):
+def arm(verb: str, address: str, values: dict[str, typing.Any], **_: object) -> tuple[int, dict[str, typing.Any]]:
     """The Tuya kind. Its wire (`wire_tcp_tuya.py`) holds the frame and the cipher. An act is
     one exchange: the ack carries no state and the door's verify is the read-back."""
     key, gw, version = values["key"], values["gw_id"], values.get("version") or "3.3"

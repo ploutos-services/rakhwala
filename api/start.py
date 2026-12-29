@@ -23,9 +23,11 @@ A CHECK IS NOT REFUSED HERE. A check_command's whole job is to report what is mi
 row by row — it reads `problems()` and prints them instead of dying on the first.
 """
 
+import collections.abc
 import json
 import os
 import pathlib
+import typing
 from collections.abc import Mapping
 
 import entry
@@ -40,21 +42,21 @@ MANIFEST = FOLDER / "service.json"
 EXEMPT_FROM_7_2: dict = {}
 
 
-def _manifest():
+def _manifest() -> dict[str, typing.Any]:
     return json.loads(MANIFEST.read_text())
 
 
-def _needs(manifest=None):
+def _needs(manifest: dict[str, typing.Any] | None = None) -> list[dict[str, typing.Any]]:
     m = manifest if manifest is not None else _manifest()
     return [r for r in m.get("requires", []) if r.get("key")]
 
 
-def _set(environ):
+def _set(environ: collections.abc.MutableMapping[str, str] | dict[str, typing.Any]) -> str | None:
     v = environ.get("RAKHWALA_REQUIRED_SET")
     return v if v else None
 
 
-def _owned(environ):
+def _owned(environ: collections.abc.MutableMapping[str, str] | dict[str, str] | collections.abc.Mapping[str, str]) -> frozenset[str]:
     """The owned set as this process was handed it, or an empty set when none was handed — a
     need whose reach this instance does not own is not required."""
     raw = environ.get("RAKHWALA_OWNS_REACHES")
@@ -126,7 +128,8 @@ def _unset_here(role: str, env: Mapping[str, str], by_key: dict[str, dict], requ
     return out
 
 
-def problems(role, environ=None, manifest=None, required_set=None):
+def problems(role: str | None, environ: dict[str, str] | None = None, manifest: dict[str, typing.Any] | None = None,
+             required_set: dict[str, list[dict[str, typing.Any]]] | None = None) -> list[str]:
     """Every refusal this role would start with, as sentences. Empty means it may start.
 
     `required_set` is the parsed artefact; None reads it from RAKHWALA_REQUIRED_SET."""
@@ -164,7 +167,7 @@ def problems(role, environ=None, manifest=None, required_set=None):
     return out
 
 
-def required_here(key, environ=None):
+def required_here(key: str, environ: dict[str, str] | None = None) -> bool:
     """Whether the handed required-set marks `key` required on this ground — False where it
     marks it not required, where it does not name it, and where none was handed or it cannot
     be read."""
@@ -180,7 +183,8 @@ def required_here(key, environ=None):
                for e in got.get("requires", []))
 
 
-def owned_against_rendered(owned, environ, needs=None):
+def owned_against_rendered(owned: frozenset[str],
+                           environ: collections.abc.MutableMapping[str, str] | dict[str, str] | collections.abc.Mapping[str, str], needs: list[dict[str, typing.Any]] | None = None) -> list[str]:
     """The owner's grade of its owned set against the credentials rendered: a reach in
     the set with none of its credentials rendered, or a credential rendered for a reach not in
     the set, is red — named by the reach."""
@@ -210,7 +214,7 @@ class RefusedToStart(SystemExit):
     pass
 
 
-def enforce(role=None, environ=None):
+def enforce(role: typing.Any = None, environ: dict[str, str] | None = None) -> None:
     """Refuse to start, by name, on any problem — or return quietly."""
     import sys
     role = entry.current() if role is None else role

@@ -17,10 +17,16 @@ THIS MODULE OPENS NOTHING. It is what a driver may import from the seam — the 
 answer's shape, the verb classes — so a driver reaches its kind's wire only as the object the
 owner hands it. The HTTP client is the generic kind's (`wire_http.py`).
 """
+import collections.abc
 import json as _json
 import threading
 import time
+import typing
 import urllib.parse
+
+if typing.TYPE_CHECKING:
+    import wire_http
+
 
 # THE VERB CLASSES. A timeout and an exchange count are declared per class by every wire
 # module; a verb is graded into one by `verb_class`.
@@ -32,7 +38,7 @@ CLASSES = ("sign-in", "read", "write", "members", "gateway")
 READ_VERBS = ("read", "identity", "list", "members", "gateway")
 
 
-def verb_class(verb):
+def verb_class(verb: str) -> str:
     """The class a driver verb's exchanges take their timeout from."""
     if verb in ("members", "gateway"):
         return verb
@@ -71,7 +77,7 @@ class TokenRefused(WireFailure):
 
     cost = "token-refused"
 
-    def __init__(self, message, until):
+    def __init__(self, message: str, until: float) -> None:
         super().__init__(message)
         self.until = until
 
@@ -82,7 +88,7 @@ class TokenWait(WireFailure):
 
     cost = "token-wait"
 
-    def __init__(self, message, until):
+    def __init__(self, message: str, until: float) -> None:
         super().__init__(message)
         self.until = until
 
@@ -102,13 +108,13 @@ class TokenWait(WireFailure):
 TOKEN_WAIT_SECONDS = 3600
 
 
-def token_wait_until(state):
+def token_wait_until(state: dict[str, typing.Any]) -> float | None:
     """When the hour that `state` (a token kind's cache) holds runs out, or None."""
     start = (state or {}).get("wait_from")
     return None if not start else float(start) + TOKEN_WAIT_SECONDS
 
 
-def token_gate(state, what, now=None):
+def token_gate(state: dict[str, typing.Any], what: str, now: float | None = None) -> None:
     """Refuse inside the hour, by name and before anything is sent."""
     until = token_wait_until(state)
     now = time.time() if now is None else now
@@ -117,7 +123,7 @@ def token_gate(state, what, now=None):
                         f"until {_iso(until)} (the hour after the refusal)", until)
 
 
-def token_plan(state, cause, now=None):
+def token_plan(state: dict[str, typing.Any], cause: str | None, now: float | None = None) -> str:
     """What a sign-in does with `state` and the drop's `cause`: "serve" the cached token, "refresh"
     past it, or "red" — the marked token was refused. A wait that ran out owes one refresh."""
     now = time.time() if now is None else now
@@ -130,8 +136,11 @@ def token_plan(state, cause, now=None):
     return "serve"
 
 
-def bounded_token(w, state, cause, refresh, seed, write, what, refused, expires_default,
-                  hint="", now=None):
+def bounded_token(w: 'wire_http.HttpWire', state: dict[str, typing.Any], cause: str | None,
+                  refresh: collections.abc.Callable[..., typing.Any], seed: str,
+                  write: collections.abc.Callable[..., typing.Any], what: str,
+                  refused: type[BaseException] | tuple[type[BaseException], ...], expires_default: int,
+                  hint: str = "", now: float | None = None) -> tuple[str, bool]:
     """A token kind's sign-in under the bound: (access token, whether a bypass minted it).
 
     `state` is the kind's cache as read; `refresh(refresh_token)` sends one refresh and returns
@@ -181,7 +190,7 @@ def bounded_token(w, state, cause, refresh, seed, write, what, refused, expires_
     return new["access_token"], bypass
 
 
-def _iso(t):
+def _iso(t: float) -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
 
 
@@ -192,13 +201,13 @@ class Answer:
 
     __slots__ = ("body", "headers", "status", "url")
 
-    def __init__(self, status, headers, body, url):
+    def __init__(self, status: int, headers: dict[str, str], body: bytes, url: str) -> None:
         self.status = status
         self.headers = headers
         self.body = body
         self.url = url
 
-    def json(self, what=None):
+    def json(self, what: str | None = None) -> typing.Any:
         """The body as JSON, or Unanswered: an answer that is not data is no answer."""
         try:
             return _json.loads(self.body or b"null")
@@ -206,11 +215,11 @@ class Answer:
             raise Unanswered(f"{what or 'the request'} answered {self.status} with a body that "
                              f"is not JSON") from e
 
-    def text(self):
+    def text(self) -> str:
         return (self.body or b"").decode("utf-8", "replace")
 
     @property
-    def path(self):
+    def path(self) -> str:
         return urllib.parse.urlparse(self.url or "").path
 
 
@@ -221,11 +230,11 @@ class Secrets:
     session's minted values — and the placeholder each is served as, in every encoding the wire
     applied. A wire substitutes with it in its refusals and in its recording alike."""
 
-    def __init__(self):
-        self.values = {}
+    def __init__(self) -> None:
+        self.values: dict[str, str] = {}
         self.lock = threading.Lock()
 
-    def add(self, value, placeholder):
+    def add(self, value: object, placeholder: str) -> None:
         if isinstance(value, bytes):
             value = value.decode("latin-1")
         if value is not None and not isinstance(value, str):
@@ -234,7 +243,7 @@ class Secrets:
             with self.lock:
                 self.values[value] = placeholder
 
-    def __call__(self, text):
+    def __call__(self, text: typing.Any) -> typing.Any:
         if text is None:
             return None
         with self.lock:
@@ -254,23 +263,23 @@ class Recorder:
     (a refresh's, a mint's) is substituted although the driver learned it after the answer
     arrived. The owner keeps one per reach and serves it as `recording()`; nothing else reads it."""
 
-    def __init__(self):
-        self.answers = {}
+    def __init__(self) -> None:
+        self.answers: dict[typing.Any, dict[str, typing.Any]] = {}
         self.lock = threading.Lock()
 
-    def keep(self, key, answer, secrets=None):
+    def keep(self, key: str, answer: typing.Any, secrets: 'Secrets | None' = None) -> None:
         with self.lock:
             self.answers[key] = {"answer": answer, "secrets": secrets,
                                  "as_of": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
 
-    def served(self):
+    def served(self) -> dict[str, dict[str, typing.Any]]:
         with self.lock:
             items = list(self.answers.items())
         return {k: {"answer": _substituted(v["answer"], v["secrets"]), "as_of": v["as_of"]}
                 for k, v in items}
 
 
-def _substituted(value, secrets):
+def _substituted(value: typing.Any, secrets: 'Secrets | None') -> typing.Any:
     if secrets is None:
         return value
     if isinstance(value, str):
@@ -282,13 +291,13 @@ def _substituted(value, secrets):
     return value
 
 
-def _encodings(value):
+def _encodings(value: str) -> list[str]:
     """A value as it may appear on the wire: plain, percent-encoded, form-encoded."""
     out = {value, urllib.parse.quote(value, safe=""), urllib.parse.quote_plus(value)}
     return sorted((v for v in out if v), key=len, reverse=True)
 
 
-def _encode_like(enc, value, placeholder):
+def _encode_like(enc: str, value: str, placeholder: str) -> str:
     if enc == value:
         return placeholder
     if enc == urllib.parse.quote_plus(value):

@@ -1,5 +1,6 @@
 """The credentials of a home's gateways, its alarm panel and its power units: each read from the environment by the name its route carries, and refused by that name when it is unset."""
 import pathlib
+import typing
 
 import refusals
 import register
@@ -42,7 +43,7 @@ WATTBOX_ENV = homes.readers("wattbox")
 ENPHASE_ENV = homes.readers("enphase")
 
 
-def adc_credentials(env_name):
+def adc_credentials(env_name: str) -> tuple[str, str, str]:
     """The alarm.com login and the cookie the owner minted, or a refusal naming the missing half.
 
     THE COOKIE IS THE OWNER'S: the owner of `cloud:alarm.com` mints it
@@ -64,13 +65,13 @@ def adc_credentials(env_name):
     return user, password, (p.read_text().strip() if p.is_file() else "")
 
 
-def adc_cookie_path(env_name):
+def adc_cookie_path(env_name: str) -> typing.Any:
     """Where the owner keeps the cookie it minted."""
     reader = ADC_ENV.get(env_name)
     return reader()[2] if reader is not None else None
 
 
-def somfy_token(env_name):
+def somfy_token(env_name: str) -> str:
     """The TaHoma local token a route names, or a refusal that says who must act."""
     reader = SOMFY_ENV.get(env_name)
     if reader is None:
@@ -86,7 +87,7 @@ def somfy_token(env_name):
     return value
 
 
-def lutron_credentials(env_name):
+def lutron_credentials(env_name: str) -> tuple[str, str]:
     """The integration login a route names, or a refusal that says which half is missing."""
     reader = LUTRON_ENV.get(env_name)
     if reader is None:
@@ -102,7 +103,7 @@ def lutron_credentials(env_name):
     return user, password
 
 
-def ups_daemon(env_name):
+def ups_daemon(env_name: str) -> str:
     """The daemon's `host[:port]` a UPS route names, or a refusal naming the need."""
     reader = UPS_DAEMON_ENV.get(env_name)
     if reader is None:
@@ -120,7 +121,7 @@ def ups_daemon(env_name):
     return v
 
 
-def nut_command_credentials(env_name):
+def nut_command_credentials(env_name: typing.Any) -> tuple[str, str]:
     """The upsd command login a NUT route names, or a refusal that says which half is missing."""
     reader = NUT_COMMAND_ENV.get(env_name)
     if reader is None:
@@ -136,7 +137,7 @@ def nut_command_credentials(env_name):
     return user, password
 
 
-def wattbox_credentials(env_name):
+def wattbox_credentials(env_name: str) -> tuple[str, str]:
     """The WattBox login a route names, or a refusal that says which half is missing."""
     reader = WATTBOX_ENV.get(env_name)
     if reader is None:
@@ -151,7 +152,7 @@ def wattbox_credentials(env_name):
     return user, password
 
 
-def hue_key(env_name):
+def hue_key(env_name: str) -> str:
     """The bridge key named by a route, or a refusal that names what is missing.
 
     Never a default and never a fallback: an application must not know its environment,
@@ -172,7 +173,7 @@ def hue_key(env_name):
     return value
 
 
-def enphase_credentials(env_name):
+def enphase_credentials(env_name: str) -> tuple[str, str, str]:
     """(user, password, token cache path) for the Enlighten account a route's label names."""
     fn = ENPHASE_ENV.get(env_name)
     if fn is None:
@@ -180,7 +181,7 @@ def enphase_credentials(env_name):
     return fn()
 
 
-def enphase_serial(overlay):
+def enphase_serial(overlay: dict[str, dict[str, dict[str, typing.Any]]]) -> str:
     """The gateway's serial, from the register: the `things` row whose `becomes_device` names the
     device a route of driver `http-enphase` is on. The mint posts no other serial."""
     keys = [k for k, own in overlay["devices"].items()

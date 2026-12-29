@@ -80,7 +80,7 @@ WIRE_VALUE_KEYS = {
 _DERIVED_VALUES = ("on", "primary", "bri", "sat", "command")
 
 
-def _fill(template, values):
+def _fill(template: typing.Any, values: dict[str, typing.Any]) -> typing.Any:
     """Render a driver's templated query or body against this call's values. A path is web_address.path's.
 
     Substitution is whole-value, not string interpolation: {"primary": "{primary}"}
@@ -98,7 +98,8 @@ def _fill(template, values):
     return template
 
 
-def _members_values(driver, route, overlay):
+def _members_values(driver: dict[str, typing.Any], route: dict[str, typing.Any],
+                    overlay: dict[str, dict[str, dict[str, typing.Any]]] | None) -> dict[str, str]:
     """What a gateway's members read is handed: the credential its kind needs, nothing else."""
     if driver["driver"] == "hue":
         return {"key": gateway_keys.hue_key(route["auth_env"])}
@@ -117,18 +118,18 @@ def _members_values(driver, route, overlay):
     return {}
 
 
-def lists(driver):
+def lists(driver: dict[str, typing.Any] | None) -> bool:
     """Whether the driver row declares an account listing as its `list` verb."""
     return any(c.get("verb") == "list" for c in (driver or {}).get("calls") or [])
 
 
-def lists_rows(driver):
+def lists_rows(driver: dict[str, typing.Any]) -> bool:
     """A listing kind whose write needs the listing's row — the item that offers its own action
     URL by its state (nexia)."""
     return lists(driver) and (driver or {}).get("wire") == "https-nexia"
 
 
-def members(route, overlay=None):
+def members(route: dict[str, typing.Any], overlay: dict[str, dict[str, dict[str, typing.Any]]] | None = None) -> dict[str, typing.Any]:
     """A routed gateway's MEMBERS READ: its driver row's `members`
     verb through `_call` onto its kind's wire, like every other read. The reading the reach's
     loop holds is the one copy; no module keeps a cache of it beside the loop."""
@@ -143,7 +144,8 @@ def members(route, overlay=None):
     return got
 
 
-def _http(verb, address, values, spec=None, driver=None):
+def _http(verb: str, address: str, values: dict[str, typing.Any], spec: typing.Any = None,
+          driver: typing.Any = None) -> tuple[int, typing.Any]:
     """The generic HTTP kind: the driver row's templated call rendered and sent on the wire."""
     try:
         url = web_address.url(driver["transport"], address, web_address.path(spec["path"], **values))
@@ -246,7 +248,8 @@ WIRES: dict[str, tuple[typing.Callable, str]] = {
     kind: (arm, seam.WIRE_MODULES[kind]) for kind, arm in _ARMS.items()}
 
 
-def _call(driver, verb, address, values, reach=None):
+def _call(driver: dict[str, typing.Any], verb: str, address: str | None, values: dict[str, typing.Any],
+          reach: str | None = None) -> tuple[int, typing.Any]:
     """Every driver call, reads included, passes here — 7.3's counting stub replaces it.
 
     `reach` is the reach of the route the register named for this call. It is set around the
@@ -270,7 +273,7 @@ def _call(driver, verb, address, values, reach=None):
         return _dispatch(driver, spec, verb, address, values)
 
 
-def _select(reach, action):
+def _select(reach: str | None, action: str) -> str:
     """The selector, its refusal named for the door: `not-owner`."""
     try:
         return ownership.select(reach, action)
@@ -278,7 +281,8 @@ def _select(reach, action):
         raise refusals.Refused("not-owner", str(e)) from e
 
 
-def _dispatch(driver, spec, verb, address, values):
+def _dispatch(driver: typing.Any, spec: dict[str, typing.Any], verb: str, address: str | None,
+              values: dict[str, typing.Any]) -> tuple[int, typing.Any]:
     # DISPATCHED ON THE ROW'S `wire` — the kind, one value per kind, graded in the
     # suite against the schema's enum. Every kind is a branch, the generic `http` one included.
     kind = driver.get("wire")
@@ -293,7 +297,7 @@ def _dispatch(driver, spec, verb, address, values):
               driver=driver)
 
 
-def _accepted(driver_name, status, payload):
+def _accepted(driver_name: str, status: int, payload: typing.Any) -> tuple[bool, str | None]:
     """Did the vendor accept the command? Vendor knowledge, written once, per driver."""
     if driver_name == "hue":
         return hue.accepted(status, payload)
@@ -346,12 +350,12 @@ def _accepted(driver_name, status, payload):
     return 200 <= status < 300, None
 
 
-def wire_inputs(driver_name):
+def wire_inputs(driver_name: str | None) -> set[str]:
     """The names the door fills for this driver: its `_wire_values` keys and the derived ones."""
     return set(WIRE_VALUE_KEYS.get(driver_name, WIRE_VALUE_KEYS[None])) | set(_DERIVED_VALUES)
 
 
-def refused_param_names():
+def refused_param_names() -> set[str]:
     """A type param may not be named `reading` or for a key `_wire_values` fills — the door
     writes those over a param. The derived values may be params."""
     return {"reading"} | {k for keys in WIRE_VALUE_KEYS.values() for k in keys}
@@ -436,7 +440,7 @@ def _wire_values(driver: dict, device: dict, route: dict) -> dict:
     return _FILLS.get(driver["driver"], _FILLS[None])(device, route)
 
 
-def _address(driver, device, route):
+def _address(driver: dict[str, typing.Any], device: dict[str, typing.Any], route: dict[str, typing.Any]) -> str | None:
     """Where to send it. For every driver but one that is the route's own address.
 
     A GREE unit IS the endpoint, and its address is a DHCP lease — so the route holds

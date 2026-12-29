@@ -4,8 +4,13 @@ library's client 403 (error 1010) on fingerprint alone, so this kind names the o
 HELD: the session is the bearer. Ring's 401 is the lost session; its 403 is a client block —
 unanswered, and the session is kept."""
 import sys
+import typing
 
 import wire_http
+
+if typing.TYPE_CHECKING:
+    import wire
+
 
 KIND = "https-ring"
 SHAPE = "http"
@@ -25,5 +30,5 @@ USER_AGENT = "android:com.ringapp"
 CONSTANTS = ("CLIENT_ID", "USER_AGENT")
 
 
-def new(recorder=None):
+def new(recorder: 'wire.Recorder | None' = None) -> 'wire_http.HttpWire':
     return wire_http.HttpWire(sys.modules[__name__], recorder)

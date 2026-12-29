@@ -2,8 +2,13 @@
 . A state read is two requests (vitals and lifetime); the identity read one
 (version). Nothing is held."""
 import sys
+import typing
 
 import wire_http
+
+if typing.TYPE_CHECKING:
+    import wire
+
 
 KIND = "http-tesla"
 SHAPE = "http"
@@ -15,5 +20,5 @@ SESSION_LOST = None
 VOLATILES = ()
 
 
-def new(recorder=None):
+def new(recorder: 'wire.Recorder | None' = None) -> 'wire_http.HttpWire':
     return wire_http.HttpWire(sys.modules[__name__], recorder)

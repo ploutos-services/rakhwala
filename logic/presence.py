@@ -25,9 +25,11 @@ only at a transition, so a setpoint moved by hand stays moved between transition
 its newest decision row per subject, read at start and before each evaluation. A process that
 has never read it waits with every act: it cannot tell a transition from a restart.
 """
+import collections.abc
 import os
 import sys
 import time
+import typing
 
 import fault_log
 from logic import door, memory, process, running, settings
@@ -53,20 +55,20 @@ DOOR_MODE = {"OPEN": "off"}
 CLOSED = "CLOSED"
 
 
-def thermostat_keys():
+def thermostat_keys() -> list[str]:
     raw = os.environ.get("PRESENCE_THERMOSTAT_KEYS") or ""
     return [k.strip() for k in raw.split(",") if k.strip()]
 
 
-def door_climate_key():
+def door_climate_key() -> str | None:
     return (os.environ.get("PRESENCE_DOOR_CLIMATE_KEY") or "").strip() or None
 
 
-def door_sensor_key():
+def door_sensor_key() -> str | None:
     return (os.environ.get("PRESENCE_DOOR_SENSOR_KEY") or "").strip() or None
 
 
-def regime_for(state):
+def regime_for(state: str | None) -> str | None:
     if state in AWAY_STATES:
         return "away"
     if state in HOME_STATES:
@@ -77,18 +79,19 @@ def regime_for(state):
 class Presence:
     """The rule: one evaluation per trigger, serial acts, one row per subject evaluated."""
 
-    def __init__(self, book=None, act=None, out=print):
+    def __init__(self, book: 'memory.Book | None' = None, act: collections.abc.Callable[..., typing.Any] | None = None,
+                 out: collections.abc.Callable[..., typing.Any] = print) -> None:
         self.book = book or memory.Book(RULE)
         self.act = act or door.act
         self.out = out
-        self.keys = {"thermostats": thermostat_keys(), "climate": door_climate_key(),
+        self.keys: typing.Any = {"thermostats": thermostat_keys(), "climate": door_climate_key(),
                      "sensor": door_sensor_key()}
 
-    def subjects(self):
+    def subjects(self) -> list[str]:
         return [HOUSE] + ([DOOR] if self.keys["sensor"] and self.keys["climate"] else [])
 
     # -- whether a subject is evaluated ------------------------------------------------------
-    def due(self, subject, value, trigger, force=False):
+    def due(self, subject: str, value: str | None, trigger: str, force: bool = False) -> bool:
         """Whether this trigger evaluates this subject."""
         if force:
             return True
@@ -109,7 +112,8 @@ class Presence:
         return trigger == "request"
 
     # -- one evaluation ----------------------------------------------------------------------
-    def evaluate(self, readings, on, trigger, force=False, person=False):
+    def evaluate(self, readings: dict[str, typing.Any], on: dict[str, typing.Any], trigger: str, force: bool = False,
+                 person: bool = False) -> list[dict[str, typing.Any]]:
         """Evaluate each due subject on these readings; returns the rows written. A person's run
         writes a row for a subject that is not due, issuing nothing."""
         rows: list = []
@@ -127,7 +131,7 @@ class Presence:
                 rows.append(self._record_only(subject, readings, on))
         return rows
 
-    def _record_only(self, subject, readings, on):
+    def _record_only(self, subject: str, readings: dict[str, typing.Any], on: dict[str, str]) -> dict[str, typing.Any]:
         """A person's run that finds nothing due writes its row, issuing nothing."""
         newest = self.book.newest.get(subject) or {}
         key = PARTITION if subject == HOUSE else self.keys["sensor"]
@@ -138,7 +142,7 @@ class Presence:
         self.out(f"    {subject}: nothing to do — memory and devices agree; row written")
         return self.book.write(r)
 
-    def _house(self, readings, on, force):
+    def _house(self, readings: dict[str, typing.Any], on: dict[str, str], force: bool) -> dict[str, typing.Any]:
         part = door.cell(readings, PARTITION, "state")
         seen = [memory.reading(PARTITION, "state", part)]
         non_act, why = memory.grade(part)
@@ -170,7 +174,8 @@ class Presence:
         return self.book.write(self._row(HOUSE, on, seen, {"state": state, "regime": regime},
                                          acts, problems))
 
-    def _thermostat(self, key, regime, readings, seen, force):
+    def _thermostat(self, key: str, regime: str, readings: dict[str, typing.Any], seen: list[dict[str, typing.Any]],
+                    force: bool) -> dict[str, typing.Any] | tuple[str, str] | None:
         """One thermostat's act: issued and its outcome, None for needed none, or a
         (non_act, reason) the rule could not decide past."""
         cells = {f: door.cell(readings, key, f) for f in ("mode", "setpoint", "permanent_hold")}
@@ -184,7 +189,8 @@ class Presence:
         held = {f: (c or {}).get("value") for f, c in cells.items()}
         return self._hold(key, regime, mode, held, force)
 
-    def _hold(self, key, regime, mode, held, force):
+    def _hold(self, key: str | list[str] | None, regime: str, mode: str | None, held: dict[str, typing.Any],
+              force: bool) -> dict[str, typing.Any] | None:
         """The hold a regime owns on one unit in `mode`: `release` at home, `set_and_hold` at the
         away number away; None for needed none. `held` is the unit's setpoint and permanent_hold,
         raw."""
@@ -202,7 +208,7 @@ class Presence:
             return None
         return self._issue(key, "set_and_hold", {"temperature": want})
 
-    def _door(self, readings, on, force):
+    def _door(self, readings: dict[str, typing.Any], on: dict[str, str], force: bool) -> dict[str, typing.Any]:
         key, unit = self.keys["sensor"], self.keys["climate"]
         newest = self.book.newest.get(DOOR)
         kept = ((newest or {}).get("decision") or {}).get("restore")
@@ -243,7 +249,8 @@ class Presence:
                                                           "restore": restore,
                                                           "last_door": state}, [got], []))
 
-    def _close(self, readings, on, force, kept, last, seen, mode):
+    def _close(self, readings: dict[str, typing.Any], on: dict[str, str], force: bool, kept: str | None, last: str | None,
+               seen: list[dict[str, str]], mode: str | None) -> dict[str, typing.Any]:
         """The close: owed when the door's last usable reading was OPEN, or was
         CLOSED with a mode still to restore (an incomplete close); restores the remembered mode,
         then the hold the house's regime owns."""
@@ -293,7 +300,7 @@ class Presence:
         r["decision"]["restore"] = None if r["complete"] else target
         return self.book.write(r)
 
-    def _other_mode(self, readings, seen):
+    def _other_mode(self, readings: dict[str, typing.Any], seen: list[dict[str, str]]) -> tuple[str | None, str | None]:
         """The other thermostat's held mode, or (None, why): `PRESENCE_THERMOSTAT_KEYS` less the
         door's climate key must leave exactly one key, its `mode` usable and not `off`."""
         others = [k for k in self.keys["thermostats"] if k != self.keys["climate"]]
@@ -309,14 +316,15 @@ class Presence:
             return None, f"nothing remembered, and {others[0]} is off"
         return c.get("value"), None
 
-    def _issue(self, key, verb, params):
+    def _issue(self, key: typing.Any, verb: str, params: dict[str, typing.Any]) -> dict[str, typing.Any]:
         out = self.act(key, verb, params, by="presence")
         self.out(f"      {key}: {verb} {params} -> accepted={out.get('accepted')} "
                  f"verified={out.get('verified')}"
                  + (f" reason={out.get('reason')}" if not out.get("accepted") else ""))
         return {"key": key, "verb": verb, "params": params, "outcome": out}
 
-    def _row(self, subject, on, seen, decision, acts, problems):
+    def _row(self, subject: str, on: dict[str, str], seen: list[dict[str, typing.Any]], decision: dict[str, typing.Any],
+             acts: typing.Any, problems: list[tuple[str, str]]) -> dict[str, typing.Any]:
         """The subject's row from its acts and the non-acts it could not decide past."""
         decision = dict(decision, acts=[{"key": a["key"], "verb": a["verb"], "params": a["params"],
                                          "accepted": a["outcome"].get("accepted"),
@@ -341,13 +349,13 @@ class Presence:
                              retry=None if complete else memory.worst(classes))
 
 
-def _decided(row):
+def _decided(row: dict[str, typing.Any]) -> str | None:
     """The reading a subject's row decided on: the partition's or the sensor's value."""
     d = (row or {}).get("decision") or {}
     return d.get("state", d.get("door"))
 
 
-def _last_door(row):
+def _last_door(row: dict[str, typing.Any] | None) -> str | None:
     """The door's last USABLE reading, from the newest door row: what a close is owed
     on. A row that carries no `last_door` reads OPEN when it still holds a
     mode to restore or saw the door OPEN, whatever its non-act (a stale OPEN is the sensor's
@@ -373,7 +381,8 @@ def _last_door(row):
 API_WAIT_SECONDS = 90
 
 
-def _socket_row_waiting(out, wait=None, sleep=None):
+def _socket_row_waiting(out: collections.abc.Callable[..., typing.Any], wait: int | None = None,
+                        sleep: collections.abc.Callable[..., typing.Any] | None = None) -> tuple[bool, int]:
     """The socket row, retried while the socket is owner-unreachable, up to `wait` seconds: one
     health read when the api is up. Returns (green, seconds waited); prints the last row."""
     wait = API_WAIT_SECONDS if wait is None else wait
@@ -390,7 +399,8 @@ def _socket_row_waiting(out, wait=None, sleep=None):
         waited += 2
 
 
-def _state_waiting(wait=None, sleep=None):
+def _state_waiting(wait: int | None = None,
+                   sleep: collections.abc.Callable[..., typing.Any] | None = None) -> tuple[dict[str, typing.Any], int]:
     """Keyless `state()`, retried while the door answers 503, up to `wait` seconds: a 503 is the
     api's store still warming after a restart, not the ground's fault. Any other refusal,
     and the last 503 after the wait, is raised. Returns (readings, seconds waited)."""
@@ -407,16 +417,16 @@ def _state_waiting(wait=None, sleep=None):
         waited += 2
 
 
-def _faults_twice(say):
+def _faults_twice(say: collections.abc.Callable[..., typing.Any]) -> collections.abc.Callable[..., typing.Any]:
     """`say`, with each FAIL line on stderr as well: the deploy's failure message carries stderr and cuts stdout."""
-    def out(line):
+    def out(line: str) -> None:
         say(line)
         if str(line).startswith("FAIL") and say is print:
             print(line, file=sys.stderr)
     return out
 
 
-def check(out=print):
+def check(out: collections.abc.Callable[..., typing.Any] = print) -> int:
     """Read the devices by keyless `state()` at the door and nothing else; rc 1 on the ground's
     faults, rc 0 holding every cell the door serves."""
     out = _faults_twice(out)
@@ -431,7 +441,7 @@ def check(out=print):
         out(f"ok    api  its socket answered after {waited}s — the api was still starting")
     warmed = {"seconds": 0}
 
-    def state():
+    def state() -> dict[str, typing.Any]:
         got, warmed["seconds"] = _state_waiting(wait=max(0, API_WAIT_SECONDS - waited))
         return got
     readings = running.readings(out, state)
@@ -445,17 +455,17 @@ def check(out=print):
         out("FAIL  env:PRESENCE_THERMOSTAT_KEYS  not set — the thermostats' `tcc:` keys")
         bad.append("PRESENCE_THERMOSTAT_KEYS")
     rows: list[tuple[str, tuple[str, ...]]] = [(PARTITION, ("state",))]
-    if door_sensor_key():
-        rows.append((door_sensor_key(), ("state",)))
+    if sensor := door_sensor_key():
+        rows.append((sensor, ("state",)))
     else:
         out("ok    env:PRESENCE_DOOR_SENSOR_KEY  not set — the open-door rule is off")
     rows += [(k, ("mode", "setpoint", "permanent_hold", "reachable"))
-             for k in keys + ([door_climate_key()] if door_climate_key() else [])]
+             for k in [*keys, door_climate_key()] if k]
     bad += running.cells(readings, rows, out)
     return 1 if bad or not sock else 0
 
 
-def run(argv, out=print):
+def run(argv: list[str], out: collections.abc.Callable[..., typing.Any] = print) -> int:
     """The subcommand: parse, run, and in its own `finally` flush the rows."""
     import argparse
     ap = argparse.ArgumentParser(prog="rakhwala.py presence", description=__doc__,
@@ -473,7 +483,7 @@ def run(argv, out=print):
     memory.install_sigterm()
     rule = Presence(out=out)
 
-    def work():
+    def work() -> int:
         if a.watch:
             from logic import presence_watch
             presence_watch.watch(rule=rule, out=out)

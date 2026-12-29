@@ -1,5 +1,6 @@
 """What this process prints or serves of an error carries no credential."""
 import re
+import typing
 
 SECRET_QUERY_KEYS = ("auth", "token", "access_token", "refresh_token", "id_token", "code",
                      "password", "passwd", "secret", "sig", "signature", "apikey",
@@ -27,7 +28,7 @@ _SECRET_QUERY = re.compile(
 _SECRET_PATH = re.compile(r"/api/[A-Za-z0-9_-]{20,}(?=[/?\s'\")]|$)")
 
 
-def redact_secrets(text):
+def redact_secrets(text: str | None) -> typing.Any:
     """The secret VALUES of a query string and of a path replaced, the names kept. Never raises on odd input."""
     if not text:
         return text

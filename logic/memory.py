@@ -33,6 +33,7 @@ ended, and resolves at its hold.
 `retry` IS `never`, `on-change` or `clock`, FROM THE REFUSAL'S NAME, over the declared tuple
 (`RETRY`); the suite grades the table against the tuple both ways.
 """
+import collections.abc
 import datetime
 import json
 import os
@@ -82,7 +83,7 @@ class UnknownRefusal(Exception):
     """A refusal named outside the declared tuple — the suite's red."""
 
 
-def retry_of(outcome):
+def retry_of(outcome: dict[str, typing.Any] | None) -> str | None:
     """The retry class of one act's outcome, or None where it needs none (accepted and verified,
     or `wait: false` and accepted)."""
     if outcome is None:
@@ -102,7 +103,7 @@ def retry_of(outcome):
     return CLOCK
 
 
-def worst(classes):
+def worst(classes: list[str | None]) -> str | None:
     """One row's retry from its acts': the clock where any act is owed one, then on-change."""
     got = [c for c in classes if c]
     for c in (CLOCK, ON_CHANGE, NEVER):
@@ -111,7 +112,7 @@ def worst(classes):
     return None
 
 
-def complete_of(outcome):
+def complete_of(outcome: dict[str, typing.Any] | None) -> bool:
     """An act is complete when it verified, or was issued `wait: false` and accepted."""
     if outcome is None:
         return True
@@ -124,7 +125,7 @@ def complete_of(outcome):
 
 # ── readings ────────────────────────────────────────────────────────────────────────────────────
 
-def parse_at(s):
+def parse_at(s: str | None) -> datetime.datetime | None:
     if not s:
         return None
     try:
@@ -136,7 +137,7 @@ def parse_at(s):
     return t
 
 
-def age_seconds(cell, now=None):
+def age_seconds(cell: dict[str, typing.Any] | None, now: datetime.datetime | None = None) -> float | None:
     at = parse_at((cell or {}).get("as_of"))
     if at is None:
         return None
@@ -144,7 +145,7 @@ def age_seconds(cell, now=None):
     return (now - at).total_seconds()
 
 
-def grade(cell, now=None):
+def grade(cell: dict[str, typing.Any] | None, now: datetime.datetime | None = None) -> tuple[str | None, str | None]:
     """(non_act, reason) for one cell a rule decides on, or (None, None) where it may decide.
 
     A cell the door does not carry, or one served with no `as_of`, is `no-reading` with the
@@ -161,17 +162,17 @@ def grade(cell, now=None):
     return None, None
 
 
-def reading(key, field, cell):
+def reading(key: typing.Any, field: str, cell: dict[str, typing.Any] | None) -> dict[str, typing.Any]:
     cell = cell or {}
     return {"key": key, "field": field, "value": cell.get("value"), "as_of": cell.get("as_of"),
             "source": cell.get("source")}
 
 
-def on_reading(key, field, old, new):
+def on_reading(key: str, field: str, old: bool | int | str | None, new: bool | int | str) -> dict[str, typing.Any]:
     return {"kind": "reading", "key": key, "field": field, "old": old, "new": new}
 
 
-def on(kind):
+def on(kind: str) -> dict[str, str]:
     if kind not in ON_KINDS or kind == "reading":
         raise ValueError(f"{kind!r} is not a bare `on` of the closed list")
     return {"kind": kind}
@@ -185,19 +186,20 @@ class Rule:
     (logic/process.py). `reaches` are the reaches it acts on, equal to its entry's
     `acts_on_reaches` in the manifest, by which a ground that does not own them refuses it."""
 
-    def __init__(self, name, converges, watch_seconds=None, retry_seconds=None, label=None,
-                 every_seconds=None, offset_seconds=0, reaches=()):
+    def __init__(self, name: str, converges: bool, watch_seconds: int | None = None, retry_seconds: int | None = None,
+                 label: str | None = None,
+                 every_seconds: int | None = None, offset_seconds: int = 0, reaches: list[str] | tuple[typing.Any, ...] = ()) -> None:
         self.name = name
         self.label = label or name
         self.converges = converges
-        self.watch_seconds = watch_seconds
-        self.retry_seconds = retry_seconds
+        self.watch_seconds: typing.Any = watch_seconds
+        self.retry_seconds: typing.Any = retry_seconds
         self.every_seconds = every_seconds
         self.offset_seconds = offset_seconds
         self.reaches = tuple(reaches)
 
-    def line(self):
-        def say(v):
+    def line(self) -> str:
+        def say(v: bool | int | None) -> str:
             return "none" if v is None else (str(v).lower() if isinstance(v, bool) else f"{v:g}")
         return (f"rule {self.label}: converges {say(self.converges)}, watch_seconds "
                 f"{say(self.watch_seconds)}, retry_seconds {say(self.retry_seconds)}")
@@ -208,24 +210,25 @@ class Rule:
 class Book:
     """One process's decision rows for one rule: the writer, the read-back and the memory."""
 
-    def __init__(self, rule, writer=None, store=None, say=None):
+    def __init__(self, rule: 'Rule', writer: typing.Any = None, store: typing.Any = None,
+                 say: collections.abc.Callable[..., typing.Any] | None = None) -> None:
         self.rule = rule
         self.store = store or ledger.LOGIC
         self.writer = writer or ledger.Writer(put=self.store.put, depth=ledger.DECISION_DEPTH,
                                               name=f"decision-ledger:{rule.name}")
         self._seq = 0
         self._lock = threading.Lock()
-        self.newest = {}
-        self.readable = None            # None: not read yet; True/False after a read-back
+        self.newest: dict[typing.Any, typing.Any] = {}
+        self.readable: typing.Any = None            # None: not read yet; True/False after a read-back
         self.ready = False              # whether this process has ever read its last rows
-        self._made = []                 # (row, handed over) of a blind process, in order
+        self._made: typing.Any = []                 # (row, handed over) of a blind process, in order
         self.said_unreadable = False
-        self.last_read = None
+        self.last_read: float | None = None
         self._said = {"behind": 0, "lost": 0}
         self.say = say or (lambda line: print(line, file=sys.stderr, flush=True))
 
     # -- the read-back ----------------------------------------------------------------------
-    def read_back(self, subjects, budget=BUDGET_SECONDS, now=None):
+    def read_back(self, subjects: list[str], budget: float = BUDGET_SECONDS, now: float | None = None) -> bool:
         """One filtered read per subject, all under one budget. True when every subject read;
         False — said at most once — otherwise."""
         end = time.monotonic() + budget
@@ -254,11 +257,11 @@ class Book:
         return True
 
     @property
-    def blind(self):
+    def blind(self) -> bool:
         """Whether a read was tried and none has ever succeeded in this process."""
         return self.readable is False and not self.ready
 
-    def _release(self, last):
+    def _release(self, last: dict[str, typing.Any]) -> None:
         """Hand over the rows made while blind, in order; an unpaid act of the last rows read goes
         onto each that owes nothing, until one that was handed over took its place."""
         with self._lock:
@@ -272,7 +275,7 @@ class Book:
                 r["owed"] = owed[r["subject"]]
             self.writer.enqueue(r)
 
-    def _unreadable(self, why):
+    def _unreadable(self, why: str) -> bool:
         self.readable = False
         if not self.said_unreadable:
             self.said_unreadable = True
@@ -281,7 +284,7 @@ class Book:
                         "doing only what needs no memory until it reads"))
         return False
 
-    def read_due(self, now=None):
+    def read_due(self, now: float | None = None) -> bool:
         """Whether an unreadable memory is due its next read: every `retry_seconds`, and sooner
         while the process is blind."""
         if self.readable is not False or not self.rule.retry_seconds:
@@ -293,8 +296,10 @@ class Book:
         return self.last_read is None or now - self.last_read >= wait
 
     # -- rows -------------------------------------------------------------------------------
-    def row(self, subject, on, readings=(), decision=None, ledger_ref=None, non_act=None,
-            reason=None, complete=True, alerted=None, retry=None, owed=None, pays=None):
+    def row(self, subject: str, on: dict[str, str], readings: list[dict[str, typing.Any]] | tuple[typing.Any, ...] = (),
+            decision: dict[str, typing.Any] | None = None, ledger_ref: str | None = None, non_act: str | None = None,
+            reason: typing.Any = None, complete: bool | None = True, alerted: bool | None = None, retry: str | None = None,
+            owed: dict[str, typing.Any] | None = None, pays: dict[str, typing.Any] | None = None) -> dict[str, typing.Any]:
         """One decision row, whole — every column, so a re-send writes what the first did."""
         with self._lock:
             self._seq += 1
@@ -309,7 +314,7 @@ class Book:
             raise ValueError(f"`on` {on!r} is not of the closed list")
         return r
 
-    def write(self, r):
+    def write(self, r: dict[str, typing.Any]) -> dict[str, typing.Any]:
         """Queue the row behind the act and make it this subject's memory. While the process is
         blind a row waits here, unless it owes an act or pays one."""
         with self._lock:
@@ -323,7 +328,7 @@ class Book:
         self.journal_changes()
         return r
 
-    def write_now(self, r):
+    def write_now(self, r: dict[str, typing.Any]) -> str | None:
         """Store the row before the act it allows, not behind it. None once it is stored and is this
         subject's memory; else why not, and the memory is as it was."""
         try:
@@ -333,7 +338,7 @@ class Book:
         self.newest[r["subject"]] = r
         return None
 
-    def journal_changes(self):
+    def journal_changes(self) -> None:
         """`ledger-behind` and `ledger-lost` on the journal when they change — a logic process
         has no health body. Behind is said once the store has refused a row (a row in flight to a
         store that answers is not behind), and again when the queue drains."""
@@ -350,7 +355,7 @@ class Book:
             self._said["lost"] = lost
 
     # -- the exit ---------------------------------------------------------------------------
-    def finish(self, budget=BUDGET_SECONDS):
+    def finish(self, budget: typing.Any = BUDGET_SECONDS) -> int:
         """The flush in the subcommand's `finally`: rows still queued after one budget are
         written to the journal; returns how many (the caller exits 1 naming
         `ledger-unwritten` when it is not zero). Rows a blind process made wait for the last rows
@@ -373,7 +378,7 @@ class Book:
         return len(left)
 
 
-def _key_of(row):
+def _key_of(row: dict[str, typing.Any]) -> tuple[float, int]:
     # AS TIMES, NOT AS TEXT: the store may write one instant in another form than this process did.
     at = parse_at(row.get("at"))
     return (at.timestamp() if at else 0.0, int(row.get("seq") or 0))
@@ -384,12 +389,12 @@ def _key_of(row):
 UNREADABLE = "memory unreadable: this run knew nothing of the runs before it"
 
 
-def _description(book, *more):
+def _description(book: 'Book', *more: str) -> str:
     return "\n".join([m for m in more if m]
                      + ([UNREADABLE] if book.blind else []))
 
 
-def _end_again(book, subject, check, summary, description):
+def _end_again(book: 'Book', subject: str, check: str, summary: str, description: str) -> tuple[str | None, bool]:
     """The newest row's `ended` key, sent ended again while that row is `alerted: false`.
     (key or None, landed)."""
     newest = book.newest.get(subject) or {}
@@ -400,8 +405,9 @@ def _end_again(book, subject, check, summary, description):
     return key, ok
 
 
-def send_subject(book, subject, check, word, key, summary, decision, readings, on, out=print,
-                 person=False, **row):
+def send_subject(book: 'Book', subject: str, check: str, word: str, key: str, summary: str, decision: dict[str, typing.Any],
+                 readings: list[dict[str, typing.Any]], on: dict[str, str], out: collections.abc.Callable[..., typing.Any] = print,
+                 person: bool = False, **row: typing.Any) -> dict[str, typing.Any] | None:
     """One judged subject's run: sent every run; a row when its key changed, or always for a
     person's run. Returns the row written, or None."""
     newest = book.newest.get(subject)
@@ -423,7 +429,8 @@ def send_subject(book, subject, check, word, key, summary, decision, readings, o
                                alerted=bool(ok and re_ok), **row))
 
 
-def resend_subject(book, subject, check, why, out=print):
+def resend_subject(book: 'Book', subject: str, check: str, why: str,
+                   out: collections.abc.Callable[..., typing.Any] = print) -> tuple[dict[str, str] | None, bool | None]:
     """A subject the run could not judge: its newest row's verdict and `alert_key` re-sent,
     `not read this run`. Returns (copied decision fields, landed) — what an unjudged row carries
     — or (None, None) with no newest row, journalled."""
@@ -450,19 +457,19 @@ def is_owed_unpaid(row: typing.Any) -> typing.TypeGuard[dict]:
     return bool(row) and bool(row.get("owed"))
 
 
-def key_of_row(row):
+def key_of_row(row: typing.Any) -> dict[str, typing.Any]:
     """The key an act's row names when it pays an owed row: (rule, at, seq)."""
     return {"rule": row.get("rule"), "at": row.get("at"), "seq": row.get("seq")}
 
 
-def install_sigterm():
+def install_sigterm() -> None:
     """A stop takes the `finally`'s path: SIGTERM raises SystemExit."""
-    def _stop(signum, frame):
+    def _stop(signum: int, frame: typing.Any) -> None:
         raise SystemExit(0)
     signal.signal(signal.SIGTERM, _stop)
 
 
-def unwritten_exit(n):
+def unwritten_exit(n: int) -> int:
     """The job's red when rows could not be written: rc 1, naming `ledger-unwritten`."""
     print(f"FAIL  ledger-unwritten {n} decision row(s) did not land and are in the journal",
           file=sys.stderr, flush=True)

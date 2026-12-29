@@ -20,6 +20,7 @@ THE RESTORE IS ISSUED WHATEVER THE AWAY ACT ANSWERED — a body that says err af
 travelling leaves them off — and a restore refused, unverified or unanswered gets exactly one second
 act. A second such answer is the shade's LEFT OFF verdict.
 """
+import collections.abc
 import threading
 import typing
 
@@ -38,14 +39,14 @@ LOW = tuple(SAID["low_battery"])
 BAT = {0: "dead", 1: "low", 2: "medium", 3: "good", 4: "plugged-in"}
 
 
-def shade_keys(readings):
+def shade_keys(readings: dict[str, typing.Any]) -> list[str]:
     """Every key whose fields are a shade's — position, battery, signal — the lost family's
     keys included."""
     return sorted(k for k, f in ((readings or {}).get("readings") or {}).items()
                   if f and {"position", "battery", "signal"} <= set(f))
 
 
-def classify(cells):
+def classify(cells: dict[str, dict[str, typing.Any]]) -> tuple[str | None, typing.Any, str | None]:
     """(word, class, sentence) from a shade's cells, or (None, (non_act, reason), None)."""
     pos = cells.get("position")
     non_act, why = memory.grade(pos)
@@ -62,13 +63,14 @@ def classify(cells):
 
 
 class Shades:
-    def __init__(self, book=None, act=None, out=print, rule=WATCH):
+    def __init__(self, book: 'memory.Book | None' = None, act: collections.abc.Callable[..., typing.Any] | None = None,
+                 out: collections.abc.Callable[..., typing.Any] = print, rule: 'memory.Rule' = WATCH) -> None:
         self.book = book or memory.Book(rule)
         self.act = act or door.act
         self.out = out
 
     # -- the scheduled watcher ----------------------------------------------------------------
-    def watch(self, readings):
+    def watch(self, readings: dict[str, typing.Any]) -> None:
         """`--no-jog`: held readings, no act. Every shade is sent; an unchanged one gets no row."""
         for key in shade_keys(readings):
             fields = readings["readings"][key]
@@ -83,7 +85,7 @@ class Shades:
             self.out(f"  {key:<16} {word} {cls or ''} — {said}")
             self._record(key, word, cls, said, seen, memory.on("schedule"), person=False)
 
-    def _unjudged(self, key, seen, on, non_act, why):
+    def _unjudged(self, key: str, seen: list[dict[str, typing.Any]], on: dict[str, str], non_act: str, why: str) -> None:
         """A shade not judged this run: its newest verdict re-sent, `not read this run`, and a
         row carrying the standing key."""
         copied, landed = memory.resend_subject(self.book, key, key, f"{non_act}: {why}",
@@ -92,7 +94,8 @@ class Shades:
                                       non_act=non_act, reason=why, complete=False,
                                       retry=memory.CLOCK, alerted=landed))
 
-    def _record(self, key, word, cls, said, seen, on, person, extra=None):
+    def _record(self, key: str, word: str, cls: str | None, said: str | None, seen: list[dict[str, typing.Any]],
+                on: dict[str, str], person: bool, extra: dict[str, typing.Any] | None = None) -> dict[str, typing.Any] | None:
         decision = dict({"verdict": word, "class": cls, "detail": said}, **(extra or {}))
         summary = f"{key} {word}" + (f" ({cls})" if cls else "") + f": {said}"
         return memory.send_subject(self.book, key, key, word,
@@ -101,7 +104,7 @@ class Shades:
                                    ledger_ref=(extra or {}).get("ledger_ref"))
 
     # -- the jog ------------------------------------------------------------------------------
-    def jog(self, readings):
+    def jog(self, readings: dict[str, typing.Any]) -> None:
         """A person's run: one away act per shade, together; then each restore, whatever the away
         act answered; one second act for a restore not verified; the verdict from the restore's
         `state` where it verified, else the held reading."""
@@ -122,7 +125,7 @@ class Shades:
         self.out(f"  jogging {len(plan)} shade(s), step {STEP}, the away acts together")
         away = {}
 
-        def go(key, target):
+        def go(key: str, target: float) -> None:
             away[key] = self.act(key, "set_position", {"primary": target}, by="shades")
 
         threads = [threading.Thread(target=go, args=(k, t[1]), name=f"jog-away:{k}")
@@ -171,13 +174,13 @@ class Shades:
                          seen, memory.on("request"), person=True)
 
 
-def _brief(out):
+def _brief(out: dict[str, typing.Any] | None) -> dict[str, typing.Any] | None:
     if out is None:
         return None
     return {k: out.get(k) for k in ("accepted", "verified", "reason", "ledger_ref")}
 
 
-def _say(out):
+def _say(out: dict[str, typing.Any] | None) -> str:
     if out is None:
         return "none"
     if not out.get("accepted"):
@@ -185,7 +188,7 @@ def _say(out):
     return f"verified={out.get('verified')}"
 
 
-def check(out=print):
+def check(out: collections.abc.Callable[..., typing.Any] = print) -> int:
     """Read the shades by keyless `state()` at the door and nothing else; rc 1 on the ground's
     faults, rc 0 holding every cell the door serves. Prints both its rules' sets."""
     out(WATCH.line())
@@ -200,7 +203,7 @@ def check(out=print):
     return 0 if green else 1
 
 
-def cycle(rule, out=print):
+def cycle(rule: 'Shades', out: collections.abc.Callable[..., typing.Any] = print) -> int:
     """One run of the watcher inside the process."""
     try:
         readings = door.state()
@@ -212,7 +215,7 @@ def cycle(rule, out=print):
     return 0
 
 
-def run(argv, out=print):
+def run(argv: list[str], out: collections.abc.Callable[..., typing.Any] = print) -> int:
     import argparse
     ap = argparse.ArgumentParser(prog="rakhwala.py shades", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -229,7 +232,7 @@ def run(argv, out=print):
     if a.watch:
         return process.forever(WATCH, lambda: cycle(rule, out), rule.book, out=out)
 
-    def once():
+    def once() -> int:
         readings = door.state()
         if a.no_jog:
             rule.book.read_back(shade_keys(readings))

@@ -3,8 +3,13 @@ hand-made bearer. The gateway's certificate is its own and no LAN name
 matches it, so TLS is not verified; the token is the reach's credential, substituted wherever it
 appears. The session is the bearer, held; a 401 or 403 is the kind's lost session."""
 import sys
+import typing
 
 import wire_http
+
+if typing.TYPE_CHECKING:
+    import wire
+
 
 KIND = "https-tahoma"
 SHAPE = "http"
@@ -17,5 +22,5 @@ VOLATILES = ()
 TLS_VERIFY = False
 
 
-def new(recorder=None):
+def new(recorder: 'wire.Recorder | None' = None) -> typing.Any:
     return wire_http.HttpWire(sys.modules[__name__], recorder)

@@ -45,7 +45,7 @@ class NotConfigured(Exception):
     """The catalog cannot be obtained. Named, never a silent empty."""
 
 
-def _load():
+def _load() -> dict[str, typing.Any]:
     """The catalog document, READ FROM THE STORE, the one store.
 
     NO CACHE HERE, deliberately: estate_store already caches the store read and can be told
@@ -85,7 +85,7 @@ _DEVICE_CACHE: dict[str, typing.Any] = {"at": 0.0, "entries": [], "notice": None
 _DEVICE_TTL_SECONDS = 60
 
 
-def _device_entries():
+def _device_entries() -> typing.Any:
     """One catalog entry per device the register knows, built on the fly."""
     import time
 
@@ -154,18 +154,18 @@ def _device_entries():
     return entries, notice
 
 
-def _entries():
+def _entries() -> list[dict[str, typing.Any]]:
     return _load()["entries"] + _device_entries()[0]
 
 
-def _declared_kinds():
+def _declared_kinds() -> list[str]:
     """`device` is a kind of this catalog even when the register cannot answer — a kind
     that vanishes when its source is unreachable would read as an estate with no devices
     in it."""
     return list(_load()["kinds"]) + ["device"]
 
 
-def kinds():
+def kinds() -> dict[str, typing.Any]:
     """The declared kinds, each with its count. A declared kind holding zero entries
     is shown as zero rather than dropped — the difference between 'nothing of this kind
     exists' and 'nobody has looked' is the whole point of declaring the kind."""
@@ -182,7 +182,7 @@ def kinds():
     return out
 
 
-def everything():
+def everything() -> typing.Any:
     doc = _load()
     rows = _entries()
     out = {
@@ -197,7 +197,7 @@ def everything():
     return out
 
 
-def of_kind(kind):
+def of_kind(kind: typing.Any) -> typing.Any:
     if kind not in _declared_kinds():
         raise KeyError(kind)
     out = {"kind": kind, "entries": [e for e in _entries() if e["kind"] == kind]}
@@ -207,7 +207,7 @@ def of_kind(kind):
     return out
 
 
-def entry(key):
+def entry(key: str) -> typing.Any:
     """One entry with its relations resolved BOTH ways.
 
     `relations` is what the entry declares. `related_by` is every other entry that
@@ -228,7 +228,7 @@ def entry(key):
     return out
 
 
-def gaps():
+def gaps() -> dict[str, typing.Any]:
     """Every gap in the catalog, with the entry that owns it.
 
     This is the work list. It exists as its own door because a gap written inside an

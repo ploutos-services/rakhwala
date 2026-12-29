@@ -23,6 +23,7 @@ Every read is one filtered call, never the series.
 """
 import datetime
 import json
+import typing
 import urllib.parse
 
 import ledger
@@ -37,11 +38,11 @@ class NoCT(Exception):
     """The register names no `solar-ct` row."""
 
 
-def ct_of(key):
+def ct_of(key: str) -> str:
     return key.removeprefix(KEY_PREFIX)
 
 
-def instant(v):
+def instant(v: typing.Any) -> datetime.datetime:
     """A stored datetime as an aware instant: the store keeps the instant; a naive answer is UTC."""
     if isinstance(v, datetime.datetime):
         d = v
@@ -50,7 +51,7 @@ def instant(v):
     return d if d.tzinfo else d.replace(tzinfo=datetime.UTC)
 
 
-def zone(tz):
+def zone(tz: str) -> datetime.tzinfo:
     """`-0400` as a fixed offset."""
     s = str(tz or "").strip()
     if len(s) != 5 or s[0] not in "+-" or not s[1:].isdigit():
@@ -59,29 +60,29 @@ def zone(tz):
     return datetime.timezone(datetime.timedelta(minutes=-minutes if s[0] == "-" else minutes))
 
 
-def local_date(as_of, tz):
+def local_date(as_of: str, tz: str) -> datetime.date:
     return instant(as_of).astimezone(zone(tz)).date()
 
 
-def midnight_after(day, tz):
+def midnight_after(day: datetime.date, tz: str) -> datetime.datetime:
     """The instant the day ends: midnight starting the next day, under `tz`."""
     nxt = day + datetime.timedelta(days=1)
     return datetime.datetime(nxt.year, nxt.month, nxt.day, tzinfo=zone(tz))
 
 
-def _values(row):
+def _values(row: typing.Any) -> dict[str, float]:
     v = row.get("values")
     if isinstance(v, str):
         v = json.loads(v)
     return v or {}
 
 
-def _num(v):
+def _num(v: float | str | None) -> float | None:
     """A counter as a number: the store's quantity column may answer it as text."""
     return None if v is None else float(v)
 
 
-def _one(store, params, reads):
+def _one(store: typing.Any, params: dict[str, typing.Any], reads: list[dict[str, typing.Any]]) -> typing.Any:
     reads.append(params)
     body = store.get(urllib.parse.urlencode(params, doseq=True))
     rows = body.get("data") or []
@@ -92,13 +93,13 @@ class Stores:
     """The three reads and the one write, each one call. `history` reads ha_history,
     `days` reads and writes solar_day, `register` reads the CT rows: all with the jobs' key."""
 
-    def __init__(self, history=None, days=None, register=None):
+    def __init__(self, history: typing.Any = None, days: typing.Any = None, register: typing.Any = None) -> None:
         self.history = history or ledger.HISTORY
         self.days = days or ledger.SOLAR_DAYS
         self.register = register or ledger.REGISTER_DEVICES
 
 
-def cts(stores):
+def cts(stores: 'Stores') -> list[str]:
     body = stores.register.get(urllib.parse.urlencode({"type": CT_TYPE, "order": "key",
                                                        "limit": 1000}))
     keys = sorted({r.get("key") for r in body.get("data") or [] if r.get("type") == CT_TYPE
@@ -108,7 +109,7 @@ def cts(stores):
     return keys
 
 
-def derive_ct(stores, key, reads=None, write=True):
+def derive_ct(stores: 'Stores', key: str, reads: typing.Any = None, write: bool = True) -> tuple[list[dict[str, typing.Any]], str]:
     """Every missing day of one CT, written in order. Returns (rows written, a sentence)."""
     reads = reads if reads is not None else []
     ct = ct_of(key)

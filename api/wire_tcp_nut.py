@@ -15,6 +15,7 @@ owner must run wherever it is placed. The driver (`nut.py`) parses; this module 
 """
 import json
 import socket
+import typing
 
 import wire
 
@@ -32,16 +33,16 @@ VOLATILES = ()
 
 
 class NutWire:
-    def __init__(self, recorder=None):
+    def __init__(self, recorder: 'wire.Recorder | None' = None) -> None:
         self.recorder = recorder
         self.secrets = wire.Secrets()
-        self.sent = []
+        self.sent: list[typing.Any] = []
         self.connections = 0
 
-    def close(self):
+    def close(self) -> None:
         pass
 
-    def list_var(self, cls, host, port, upsname):
+    def list_var(self, cls: str, host: str, port: int | None, upsname: str) -> str:
         """One connection: `LIST VAR <ups>`, the reply up to its terminator or an `ERR` line, then
         `LOGOUT` and the close. Returns the reply's text for the driver to parse."""
         timeout = TIMEOUTS[cls]
@@ -79,7 +80,7 @@ class NutWire:
                                 {"sent": "LOGOUT", "received": ""}])
         return text
 
-    def command(self, cls, host, port, user, password, line):
+    def command(self, cls: str, host: str, port: int | None, user: str, password: str, line: str) -> list[tuple[str, str]]:
         """One connection: `USERNAME`, `PASSWORD`, the command line, each read to its one-line
         answer, then `LOGOUT` and the close. Returns [(sent, answer)] with the login as its
         placeholders; stops at the first line that is not answered `OK`."""
@@ -128,5 +129,5 @@ class NutWire:
         return out
 
 
-def new(recorder=None):
+def new(recorder: 'wire.Recorder | None' = None) -> 'NutWire':
     return NutWire(recorder)

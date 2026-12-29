@@ -36,6 +36,7 @@ import hmac
 import json
 import os
 import time
+import typing
 
 import refusals
 import seam
@@ -92,11 +93,11 @@ class CannotExpress(Exception):
 # ── the sign-in: Cognito USER_SRP_AUTH (pycognito aws_srp.py) ───────────────────────────────
 
 
-def _hex_hash(hex_string):
+def _hex_hash(hex_string: str) -> str:
     return hashlib.sha256(bytes.fromhex(hex_string)).hexdigest().rjust(64, "0")
 
 
-def _pad_hex(value):
+def _pad_hex(value: int | str) -> str:
     h = value if isinstance(value, str) else f"{value:x}"
     if len(h) % 2 == 1:
         return "0" + h
@@ -106,17 +107,17 @@ def _pad_hex(value):
 K = int(_hex_hash("00" + N_HEX + "0" + f"{G:x}"), 16)
 
 
-def _hkdf(ikm, salt):
+def _hkdf(ikm: bytes, salt: bytes) -> bytes:
     prk = hmac.new(salt, ikm, hashlib.sha256).digest()
     return hmac.new(prk, b"Caldera Derived Key\x01", hashlib.sha256).digest()[:16]
 
 
-def srp_a(small_a):
+def srp_a(small_a: int) -> int:
     return pow(G, small_a, BIG_N)
 
 
-def password_claim(small_a, user_id, password, salt_hex, srp_b_hex, secret_block, timestamp,
-                   pool_id=POOL_ID):
+def password_claim(small_a: int, user_id: str, password: str, salt_hex: str, srp_b_hex: str, secret_block: str, timestamp: str,
+                   pool_id: str = POOL_ID) -> str:
     """PASSWORD_VERIFIER's signature: pycognito's get_password_authentication_key and
     process_challenge, line for line."""
     big_a = srp_a(small_a)
@@ -133,12 +134,12 @@ def password_claim(small_a, user_id, password, salt_hex, srp_b_hex, secret_block
     return base64.standard_b64encode(hmac.new(key, msg, hashlib.sha256).digest()).decode()
 
 
-def _timestamp(now=None):
+def _timestamp(now: datetime.datetime | None = None) -> str:
     d = now or datetime.datetime.now(datetime.UTC)
     return d.strftime("%a %b ") + f"{d.day:d} " + d.strftime("%H:%M:%S UTC %Y")
 
 
-def _cognito(w, target, body):
+def _cognito(w: typing.Any, target: str, body: dict[str, typing.Any]) -> dict[str, typing.Any]:
     try:
         a = w.send("sign-in", "POST", COGNITO, data=json.dumps(body).encode(),
                    headers={"Content-Type": "application/x-amz-json-1.1",
@@ -159,7 +160,7 @@ def _cognito(w, target, body):
     return got
 
 
-def session(w, user, password, now=None):
+def session(w: typing.Any, user: str, password: str, now: typing.Any = None) -> typing.Any:
     """Sign in on the wire the reach holds: the id token becomes its bearer, with its clock."""
     w.secrets.add(user, "{user}")
     w.secrets.add(password, "{password}")
@@ -202,12 +203,12 @@ def session(w, user, password, now=None):
 
 # ── the read ─────────────────────────────────────────────────────────────────────────────────
 
-def _lost(a, what):
+def _lost(a: 'wire.Answer', what: str) -> None:
     if a.status in (401, 403):
         raise wire.SessionLost(f"Rinnai refused the held id token on {what} ({a.status})")
 
 
-def device(w, address, cls="read"):
+def device(w: typing.Any, address: str, cls: str = "read") -> dict[str, typing.Any]:
     """The device as getDevice answers it, by the route's `/device/<id>`."""
     device_id = _device_id(address)
     body = json.dumps({"query": GET_DEVICE, "variables": {"id": device_id}}).encode()
@@ -231,14 +232,14 @@ def device(w, address, cls="read"):
     return d
 
 
-def _device_id(address):
+def _device_id(address: str) -> str:
     parts = str(address or "").strip("/").split("/")
     if len(parts) != 2 or parts[0] != "device" or not parts[1]:
         raise WireError(f"{address!r} is not a Rinnai route address (/device/<id>)")
     return parts[1]
 
 
-def _bool(v):
+def _bool(v: bool | str | None) -> bool | None:
     """The shadow answers booleans, and some firmware answers the strings "true"/"false"."""
     if isinstance(v, bool) or v is None:
         return v
@@ -246,14 +247,14 @@ def _bool(v):
     return True if s == "true" else False if s == "false" else None
 
 
-def _int(v):
+def _int(v: typing.Any) -> int | None:
     try:
         return int(float(v))
     except (TypeError, ValueError):
         return None
 
 
-def state_of(d):
+def state_of(d: dict[str, typing.Any]) -> dict[str, typing.Any]:
     """The device's state in the fields the register's `water-heater` type declares."""
     # THE SETPOINT IS THE HEATER'S OWN REPORT, `info.domestic_temperature`: the shadow's
     # `set_domestic_temperature` is what was last asked, and reads null on a heater set only at its
@@ -268,13 +269,13 @@ def state_of(d):
     }
 
 
-def read(w, address):
+def read(w: typing.Any, address: str) -> dict[str, typing.Any]:
     return state_of(device(w, address))
 
 
 # ── the writes ───────────────────────────────────────────────────────────────────────────────
 
-def _patch(w, address, settings, action):
+def _patch(w: typing.Any, address: str, settings: dict[str, typing.Any], action: str) -> dict[str, typing.Any]:
     import ownership
     ownership.assert_may_write(f"rinnai: {action} at {address}")
     thing = device(w, address, "write")["thing_name"]
@@ -290,13 +291,13 @@ def _patch(w, address, settings, action):
     return {"sent": settings, "answer": "success" if text.strip('"') == "success" else w.secrets(text)[:200]}
 
 
-def _whole(value, name):
+def _whole(value: bool | float, name: str) -> int:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or value != int(value):
         raise CannotExpress(f"{name} must be a whole number, got {value!r}")
     return int(value)
 
 
-def set_temperature(w, address, fahrenheit):
+def set_temperature(w: typing.Any, address: str, fahrenheit: bool | float) -> dict[str, typing.Any]:
     lo, hi, step = SETPOINT_F
     f = _whole(fahrenheit, "fahrenheit")
     if not lo <= f <= hi or (f - lo) % step:
@@ -305,7 +306,7 @@ def set_temperature(w, address, fahrenheit):
                   f"set_temperature {f}")
 
 
-def start_recirculation(w, address, minutes):
+def start_recirculation(w: typing.Any, address: str, minutes: int) -> dict[str, typing.Any]:
     lo, hi = RECIRCULATION_MINUTES
     m = _whole(minutes, "minutes")
     if not lo <= m <= hi:
@@ -314,29 +315,29 @@ def start_recirculation(w, address, minutes):
                   f"start_recirculation {m}")
 
 
-def stop_recirculation(w, address):
+def stop_recirculation(w: typing.Any, address: str) -> dict[str, typing.Any]:
     return _patch(w, address, {"set_recirculation_enabled": False}, "stop_recirculation")
 
 
-def _flag(on, name):
+def _flag(on: bool | str, name: str) -> bool:
     if not isinstance(on, bool):
         raise CannotExpress(f"{name} must be true or false, got {on!r}")
     return on
 
 
-def set_vacation(w, address, on):
+def set_vacation(w: typing.Any, address: str, on: bool) -> dict[str, typing.Any]:
     on = _flag(on, "on")
     settings = ({"schedule_holiday": True} if on
                 else {"schedule_holiday": False, "schedule_enabled": True})
     return _patch(w, address, settings, f"set_vacation {on}")
 
 
-def set_heater(w, address, on):
+def set_heater(w: typing.Any, address: str, on: bool | str) -> dict[str, typing.Any]:
     on = _flag(on, "on")
     return _patch(w, address, {"set_operation_enabled": on}, f"set_heater {on}")
 
 
-def arm(verb, address, values, **_):
+def arm(verb: str, address: str, values: dict[str, typing.Any], **_: object) -> tuple[int, dict[str, typing.Any]]:
     """The Rinnai water heater through Control-R (api/rinnai.py, after aiorinnai). HELD
 : the reach's session is the wire carrying the Cognito id token; a process that
     holds no reach signs in per call."""
@@ -358,5 +359,5 @@ def arm(verb, address, values, **_):
         raise refusals.Refused("driver-cannot", f"the rinnai driver has no wire call for {verb!r}")
 
 
-def sign_in(values):
+def sign_in(values: dict[str, typing.Any]) -> typing.Any:
     return session(seam.wire_for("https-rinnai"), values["user"], values["password"])

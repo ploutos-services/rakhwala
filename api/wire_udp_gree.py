@@ -12,6 +12,7 @@ and reads as a dead unit rather than as a wrong protocol.
 import base64
 import json
 import socket
+import typing
 
 import wire
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -47,13 +48,13 @@ class UnitFault(wire.Unanswered):
     """The unit answered something this key cannot open, or no pack at all."""
 
 
-def seal(key, obj):
+def seal(key: bytes, obj: dict[str, typing.Any]) -> tuple[str, str]:
     enc = AESGCM(key).encrypt(NONCE, json.dumps(obj).encode(), AAD)
     body, tag = enc[:-16], enc[-16:]
     return base64.b64encode(body).decode(), base64.b64encode(tag).decode()
 
 
-def open_(key, pack, tag):
+def open_(key: bytes, pack: str, tag: str) -> dict[str, typing.Any]:
     raw = base64.b64decode(pack) + base64.b64decode(tag)
     return json.loads(AESGCM(key).decrypt(NONCE, raw, AAD).decode())
 
@@ -61,15 +62,15 @@ def open_(key, pack, tag):
 class GreeWire:
     """One unit kind's wire: a plaintext pack in, a plaintext answer out."""
 
-    def __init__(self, recorder=None):
+    def __init__(self, recorder: 'wire.Recorder | None' = None) -> None:
         self.recorder = recorder
         self.secrets = wire.Secrets()
-        self.sent = []
+        self.sent: list[typing.Any] = []
 
-    def close(self):
+    def close(self) -> None:
         pass
 
-    def talk(self, cls, address, key, pack):
+    def talk(self, cls: str, address: str, key: bytes, pack: dict[str, typing.Any]) -> dict[str, list[typing.Any]]:
         """Seal `pack` under `key`, one datagram each way, the answer opened."""
         timeout = TIMEOUTS[cls]
         self.sent.append((cls, address, dict(pack)))
@@ -94,7 +95,7 @@ class GreeWire:
                                  "received": self.secrets(json.dumps(got, sort_keys=True))}])
         return got
 
-    def _exchange(self, address, envelope, timeout):
+    def _exchange(self, address: str, envelope: dict[str, typing.Any], timeout: int) -> dict[str, str]:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.settimeout(timeout)
         try:
@@ -116,6 +117,6 @@ class GreeWire:
                                   f"envelope") from e
 
 
-def new(recorder=None):
+def new(recorder: 'wire.Recorder | None' = None) -> 'GreeWire':
     return GreeWire(recorder)
 

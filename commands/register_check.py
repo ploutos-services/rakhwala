@@ -153,7 +153,7 @@ def front_verdict(found: Found) -> None:
              "warming": "warming — the job would exit owner-not-composed, rc 3",
              "failed": f"failed on {v.get('composition_failed')} — the job would exit "
                        f"owner-not-composed, rc 3: {v.get('composition_detail')}"}
-            .get(comp, f"{comp!r} — not a verdict this check knows")))
+            .get(str(comp), f"{comp!r} — not a verdict this check knows")))
     except front.NotConfigured as e:
         print(f"FAIL front:composition   {e}")
         found.bad.append("front")

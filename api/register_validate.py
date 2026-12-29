@@ -33,8 +33,10 @@ max_age_seconds, the smallest history_seconds)` over the fields its routes carry
 is reported, never refused — it is served `stale` between cycles.
 """
 
+import collections.abc
 import json
 import pathlib
+import typing
 
 import validate_rules
 
@@ -74,7 +76,7 @@ class NotAvailable(Exception):
     """The validator cannot run here — the library is absent. Named, never a silent pass."""
 
 
-def _schema():
+def _schema() -> dict[str, typing.Any]:
     """The schema, each of its `house` cells taking the homes of homes.json beside what it lists."""
     s = json.loads(SCHEMA_PATH.read_text())
     for d in s["$defs"].values():
@@ -84,7 +86,7 @@ def _schema():
     return s
 
 
-def _validator(defname):
+def _validator(defname: str) -> typing.Any:
     """One compiled validator per definition, against the whole schema's `$defs`."""
     v = _VALIDATORS.get(defname)
     if v is None:
@@ -102,12 +104,12 @@ def _validator(defname):
     return v
 
 
-def served(device):
+def served(device: dict[str, typing.Any]) -> dict[str, typing.Any]:
     """A composed device in its served form: `key` removed, as `everything()` serves it."""
     return {k: v for k, v in device.items() if k != "key"}
 
 
-def _where(err):
+def _where(err: typing.Any) -> str:
     path = "/".join(str(p) for p in err.absolute_path)
     return f"{path}: {err.message}" if path else err.message
 
@@ -115,7 +117,7 @@ def _where(err):
 # ── the rules a JSON Schema cannot say ─────────────────────────────────────────────────
 
 
-def grade(sets):
+def grade(sets: dict[str, list[dict[str, typing.Any]]]) -> list[tuple[str, str]]:
     """[(name, reason)] — every row the validator refuses, sorted by name.
 
     `sets` holds the kinds of `KINDS` that are graded: each a list of rows in the shape the
@@ -138,7 +140,7 @@ def grade(sets):
 INFORMATION = ("things", "networks", "endpoints", "artefacts", "services", "credentials")
 
 
-def shaped(rows):
+def shaped(rows: dict[str, list[dict[str, typing.Any]]]) -> dict[str, list[dict[str, typing.Any]]]:
     """{kind: rows} in the register's served shapes, from raw store rows keyed by set name —
     the register store's six sets and the information tables, through each one's own reader."""
     import estate_store
@@ -153,7 +155,7 @@ def shaped(rows):
     return out
 
 
-def from_store(read_rows):
+def from_store(read_rows: collections.abc.Callable[..., typing.Any]) -> dict[str, list[dict[str, typing.Any]]]:
     """{kind: rows} read DIRECTLY from the store — `register_publish.read_rows`, the read the
     corrections pass uses, never a hold. A read that fails raises its own refusal."""
     import estate_publish
@@ -163,7 +165,7 @@ def from_store(read_rows):
     return shaped(read_rows(tables=tables))
 
 
-def from_holds():
+def from_holds() -> dict[str, list[dict[str, typing.Any]]]:
     """{kind: rows} as this process holds them — the owner's inputs at compose."""
     import register
     import register_store
@@ -183,7 +185,7 @@ _INSIDE = {**{c: ("ids", c) for c in ("mac", "serial", "gateway_id", "dhcp_hostn
            "ip_kind": ("network", "ip_kind"), "reachable_from": ("network", "reachable_from")}
 
 
-def _shape_of(table):
+def _shape_of(table: str) -> str | None:
     """The kind of `KINDS` a table's rows are, or None where the schema states no shape for them."""
     import estate_publish
     import keep
@@ -193,7 +195,7 @@ def _shape_of(table):
     return next((k for k, t in names.items() if keep.table_of(t) == keep.table_of(table)), None)
 
 
-def _device_cells(row):
+def _device_cells(row: dict[str, typing.Any]) -> dict[str, typing.Any]:
     """The cells of one stored device row, each at its own place in the shape."""
     import register_store
     out: dict = {}
@@ -210,7 +212,7 @@ def _device_cells(row):
     return out
 
 
-def _as_served(kind, row):
+def _as_served(kind: str, row: dict[str, typing.Any]) -> dict[str, typing.Any]:
     """One stored row of a kind the register reads by itself, as its reader gives it."""
     import estate_store
     import register_store
@@ -221,7 +223,7 @@ def _as_served(kind, row):
     return next(iter(reader(rows={kind: [row]})), {})
 
 
-def write_refusals(table, row, whole):
+def write_refusals(table: str, row: dict[str, typing.Any], whole: bool) -> list[str]:
     """[reason] — why this write may not be saved; [] where it fits or its table has no shape.
 
     `whole`: the write empties every column of the program's that it leaves out, so the row is
@@ -245,7 +247,7 @@ def write_refusals(table, row, whole):
     return [_where(e) for e in sorted(errors, key=lambda e: [str(p) for p in e.absolute_path])]
 
 
-def _of_absent(err, subject, absent, whole):
+def _of_absent(err: typing.Any, subject: dict[str, typing.Any], absent: set[str], whole: bool) -> bool:
     """Is this fault about nothing but cells the write does not carry?"""
     if err.absolute_path:
         return err.absolute_path[0] in absent
@@ -255,7 +257,8 @@ def _of_absent(err, subject, absent, whole):
     return not whole
 
 
-def rows_that_do_not_fit(sets, devices):
+def rows_that_do_not_fit(sets: dict[str, list[dict[str, typing.Any]]],
+                         devices: list[dict[str, typing.Any]] | tuple[typing.Any, ...]) -> dict[str, dict[typing.Any, str]]:
     """{set: {the key of a row: reason}} — what a publish of these sets leaves out. `devices` are
     the composed rows the sets were made of, graded with their routes."""
     import register_store
@@ -285,7 +288,7 @@ def rows_that_do_not_fit(sets, devices):
     return out
 
 
-def refused_names(refusals):
+def refused_names(refusals: list[tuple[str, str]] | tuple[typing.Any, ...] | collections.abc.Sequence[tuple[str, str]]) -> list[str]:
     """The refused rows' names, each once, in order."""
     seen = []
     for name, _why in refusals:
@@ -305,7 +308,7 @@ def refused_names(refusals):
 LINE_BYTES = 941
 
 
-def fit(line, limit=LINE_BYTES):
+def fit(line: str, limit: int = LINE_BYTES) -> str:
     """The line cut to `limit` bytes of UTF-8, never inside a character."""
     raw = line.encode("utf-8")
     if len(raw) <= limit:
@@ -313,7 +316,7 @@ def fit(line, limit=LINE_BYTES):
     return raw[:limit - 3].decode("utf-8", "ignore") + "..."
 
 
-def arm_line(published, names=None, grade_error=None):
+def arm_line(published: bool, names: list[str] | None = None, grade_error: str | None = None) -> str:
     """The job's final write, one of four forms, at most LINE_BYTES bytes."""
     if not published:
         return "nothing published"
@@ -336,7 +339,7 @@ def arm_line(published, names=None, grade_error=None):
     return fit(head + ", ".join(shown) + (f", +{more} more" if more else ""))
 
 
-def row_lines(refusals):
+def row_lines(refusals: list[tuple[str, str]] | tuple[typing.Any, ...] | collections.abc.Sequence[tuple[str, str]]) -> list[str]:
     """One line per refused row, above the arm line, each within one journal message."""
     by: dict = {}
     for name, why in refusals:

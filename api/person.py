@@ -25,6 +25,7 @@ import json
 import os
 import threading
 import time
+import typing
 import urllib.request
 
 import fault_log
@@ -48,11 +49,11 @@ class NotAdmitted(Exception):
     """The token does not admit a person; the message names the check that failed."""
 
 
-def issuer():
+def issuer() -> str:
     return (os.environ.get("RAKHWALA_OIDC_ISSUER") or "").strip().rstrip("/")
 
 
-def keys_seconds(raw):
+def keys_seconds(raw: str | None) -> int:
     """RAKHWALA_SIGN_IN_KEYS_SECONDS as a number: how long the sign-in door's keys are used without
     asking it again, so a person's command is admitted while the door is away. ValueError,
     by the setting's name, on anything but a whole number of at least 1."""
@@ -65,16 +66,16 @@ def keys_seconds(raw):
     return int(raw)
 
 
-def _b64(seg):
+def _b64(seg: str) -> bytes:
     return base64.urlsafe_b64decode(seg + "=" * (-len(seg) % 4))
 
 
-def _fetch(url):
+def _fetch(url: str) -> typing.Any:
     with urllib.request.urlopen(url, timeout=FETCH_TIMEOUT_SECONDS) as r:
         return json.loads(r.read().decode("utf-8"))
 
 
-def _cached(url, force=False):
+def _cached(url: str, force: bool = False) -> dict[str, typing.Any]:
     now = time.monotonic()
     with _lock:
         hit = _cache.get(url)
@@ -86,7 +87,7 @@ def _cached(url, force=False):
     return doc
 
 
-def _key(iss, kid):
+def _key(iss: str, kid: str) -> tuple[int, int]:
     """The RSA key (n, e) of `kid` from the configured issuer's JWKS; one refetch on an unknown kid."""
     for force in (False, True):
         try:
@@ -106,7 +107,7 @@ def _key(iss, kid):
     raise NotAdmitted(f"the issuer publishes no RSA key with kid {kid!r}")
 
 
-def _rsa_verify(n, e, sig, signed):
+def _rsa_verify(n: int, e: int, sig: bytes, signed: bytes) -> bool:
     k = (n.bit_length() + 7) // 8
     if len(sig) != k:
         return False
@@ -118,7 +119,7 @@ def _rsa_verify(n, e, sig, signed):
     return em == expected
 
 
-def admit(authorization, now=None):
+def admit(authorization: str, now: float | None = None) -> str:
     """`person:<preferred_username>` for a bearer that admits a person, else NotAdmitted."""
     iss = issuer()
     if not iss:

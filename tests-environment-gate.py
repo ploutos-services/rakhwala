@@ -99,7 +99,7 @@ finally:
 
 # ── 3 · STRUCTURE — the gate cannot be quietly bypassed ───────────────────────────────────────
 calls_src = (REPO / "api" / "calls.py").read_text()
-seg = calls_src[calls_src.index("def _call(driver, verb"):]
+seg = calls_src[calls_src.index("def _call(driver"):]
 seg = seg[:seg.index("\ndef ")]
 # THE PROPERTY, NOT A COLUMN NAME: the gate stands before the first line that
 # reads the driver row to choose a transport — whatever column that is — and before the first
@@ -201,8 +201,8 @@ sys.path.insert(0, str(REPO / "tests-fixtures"))
 import programs
 
 _wire_src = (REPO / "api" / "wire_adc.py").read_text()
-_mint = _wire_src[_wire_src.index("    async def mint(self):"):
-                  _wire_src.index("    async def _keep_alive(self):")]
+_mint = _wire_src[_wire_src.index("    async def mint(self)"):
+                  _wire_src.index("    async def _keep_alive(self)")]
 check("the world-keyed repair is gone from the worker", "def _adc_login" not in rk_src
       and "may_act()" not in rk_src)
 check("the adc wire module's mint enrols with the name it is handed and remember_me",

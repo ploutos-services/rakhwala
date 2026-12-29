@@ -18,7 +18,7 @@ IP_FREEBIND = getattr(socket, "IP_FREEBIND", 15)
 
 
 class _FreeBind(http.server.HTTPServer):
-    def server_bind(self):
+    def server_bind(self) -> None:
         self.socket.setsockopt(socket.IPPROTO_IP, IP_FREEBIND, 1)
         super().server_bind()
 

@@ -29,19 +29,31 @@ import reaches as _reaches
 
 import fault_log
 
+if typing.TYPE_CHECKING:
+    import reaches
+
+
 logger = fault_log.logger
 
 RUNTIME: dict[str, typing.Any] = {"rt": None}
 
 
-def runtime():
+def runtime() -> typing.Any:
     return RUNTIME["rt"]
+
+
+def running() -> _reaches.Runtime:
+    """The runtime, by a door that only a started owner answers."""
+    rt = runtime()
+    if rt is None:
+        raise RuntimeError("the owner has not started")
+    return rt
 
 
 # ── the loop body ────────────────────────────────────────────────────────────────────────────
 
 
-def _period(reach_key, devs):
+def _period(reach_key: str, devs: list[dict[str, typing.Any]]) -> typing.Any:
     import register
     import validate_rules
     try:
@@ -53,12 +65,12 @@ def _period(reach_key, devs):
     return (got.get(reach_key) or {}).get("period")
 
 
-def register_store_reaches():
+def register_store_reaches() -> dict[str, dict[str, typing.Any]]:
     import register_store
     return register_store.reaches()
 
 
-def _sleeps(type_name):
+def _sleeps(type_name: str | None) -> bool:
     import register
     t = next((t for t in register.device_types() if t.get("type") == type_name), None) or {}
     return bool(t.get("sleeps"))
@@ -214,7 +226,7 @@ def _pushed(turn: _Turn) -> bool:
                for d in turn.devs for r in d.get("routes") or [] if r.get("reach") == turn.reach.key)
 
 
-def cycle(reach):
+def cycle(reach: typing.Any) -> bool | None:
     """One refresh cycle. True when every exchange answered, False when one did not, None when
     the reach cannot cycle yet (the composition that puts devices on it has not held)."""
     import compose
@@ -289,7 +301,7 @@ def cycle(reach):
     return turn.answered
 
 
-def _history_every(type_name):
+def _history_every(type_name: str | None) -> tuple[int | None, tuple[typing.Any, ...]]:
     """The least `history_seconds` of a type's fields, and those fields; (None, ()) for none."""
     fields = {n: f for n, f in listings._type_fields(type_name).items()
               if isinstance(f.get("history_seconds"), (int, float))}
@@ -298,7 +310,7 @@ def _history_every(type_name):
     return min(f["history_seconds"] for f in fields.values()), tuple(sorted(fields))
 
 
-def _held_tz(reach, devs):
+def _held_tz(reach: 'reaches.Reach', devs: typing.Any) -> typing.Any:
     """The gateway row's held `tz` reading on the reach: (value, the instant it was read, its
     max_age_seconds), or None where no row on the reach declares `tz`."""
     for d in devs:
@@ -316,7 +328,8 @@ def _held_tz(reach, devs):
     return None
 
 
-def _queue_history(reach, devs, drivers, started):
+def _queue_history(reach: typing.Any, devs: list[dict[str, typing.Any]], drivers: dict[str, dict[str, typing.Any]],
+                   started: typing.Any) -> None:
     """One cycle's history rows, queued as one call on the reach's writer."""
     import history
     import readings
@@ -332,7 +345,7 @@ def _queue_history(reach, devs, drivers, started):
         due.append((d, route, every, fields))
     if not due:
         return
-    w = reach.history
+    w: typing.Any = reach.history
     if w is None:
         w = reach.history = history.Writer(reach.key)
     w.set_period(reach.period)
@@ -346,6 +359,8 @@ def _queue_history(reach, devs, drivers, started):
                                   f"{_reaches.now_iso(tz_at + tz_age)} — no history row queued")
         return
     w.tz_ok()
+    if reach.members is None:
+        return
     value, as_of = reach.members["value"], reach.members["as_of"]
     rows = []
     for d, route, every, fields in due:
@@ -360,7 +375,7 @@ def _queue_history(reach, devs, drivers, started):
         w.queue(rows, started)
 
 
-def _ceilings(reach, devs, drivers):
+def _ceilings(reach: typing.Any, devs: list[dict[str, typing.Any]], drivers: dict[str, dict[str, typing.Any]]) -> dict[str, typing.Any]:
     """THE REACH'S CEILINGS, per type and verb on it, from its kind's constants, its depth
     and its last listing's house count: computed, or `absent` where a term is (a listing kind
     before its first listing)."""
@@ -392,12 +407,12 @@ def _ceilings(reach, devs, drivers):
     return dict(sorted(out.items()))
 
 
-def register_store_unavailable():
+def register_store_unavailable() -> type[Exception]:
     import register_store
     return register_store.StoreUnavailable
 
 
-def _pushed_event(reach, oid, value, at):
+def _pushed_event(reach: 'reaches.Reach', oid: int, value: float, at: float) -> None:
     """A HELD CONNECTION'S EVENT: an unsolicited `~OUTPUT` stamped to its key the
     moment it arrives — its latency is the processor's, never the polling period."""
     hit = (getattr(reach, "event_keys", None) or {}).get(oid)
@@ -408,7 +423,8 @@ def _pushed_event(reach, oid, value, at):
     reach.last_answered[hit[0]] = at
 
 
-def _meta(reach, device, driver, route, prev_answered):
+def _meta(reach: 'reaches.Reach', device: typing.Any, driver: dict[str, typing.Any], route: dict[str, typing.Any],
+          prev_answered: bool | None) -> None:
     import calls
     import identity
     if route.get("driver") not in identity.PROBES:
@@ -450,7 +466,7 @@ def _meta(reach, device, driver, route, prev_answered):
 
 # ── start ────────────────────────────────────────────────────────────────────────────────────
 
-def start(owned, store_holds):
+def start(owned: frozenset[str], store_holds: int) -> 'reaches.Runtime':
     """Build and start the runtime for the owned set; hand the composition its members."""
     import gateway_members
     rt = _reaches.Runtime(owned, cycle)
@@ -475,7 +491,7 @@ def start(owned, store_holds):
     return rt
 
 
-def stop():
+def stop() -> None:
     rt = RUNTIME["rt"]
     if rt is not None:
         rt.stop()

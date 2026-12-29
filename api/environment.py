@@ -36,7 +36,7 @@ class StoreWorldRefusal(Exception):
     """The store handed to this copy belongs to another world. Named, never worked around."""
 
 
-def store_world_verdict():
+def store_world_verdict() -> tuple[bool, str]:
     """(ok, sentence) — whether this copy may read the store it was handed, and why."""
     mine = (os.environ.get(ENV_KEY) or "").strip()
     theirs = (os.environ.get(STORE_ENV_KEY) or "").strip()

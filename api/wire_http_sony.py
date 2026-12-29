@@ -3,8 +3,13 @@
 network, and on an awake set its audio and its content); a write two at most (the set's remote codes, its apps
 or its devices and then the command, or a setting and its read-back) or one (power off). Nothing is held."""
 import sys
+import typing
 
 import wire_http
+
+if typing.TYPE_CHECKING:
+    import wire
+
 
 KIND = "http-sony"
 SHAPE = "http"
@@ -16,5 +21,5 @@ SESSION_LOST = None
 VOLATILES = ()
 
 
-def new(recorder=None):
+def new(recorder: 'wire.Recorder | None' = None) -> typing.Any:
     return wire_http.HttpWire(sys.modules[__name__], recorder)

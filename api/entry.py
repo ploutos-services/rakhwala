@@ -28,6 +28,7 @@ import json
 import os
 import shlex
 import sys
+import typing
 
 from settings_folder import FOLDER
 
@@ -37,17 +38,17 @@ MANIFEST = FOLDER / "service.json"
 API = "api"
 
 
-def _manifest_entries(manifest=None):
+def _manifest_entries(manifest: dict[str, typing.Any] | None = None) -> list[dict[str, typing.Any]]:
     m = manifest if manifest is not None else json.loads(MANIFEST.read_text())
     return (m.get("identity") or {}).get("entrypoints") or []
 
 
-def _is_interpreter(token):
-    base = os.path.basename(token)
+def _is_interpreter(word: str) -> bool:
+    base = os.path.basename(word)
     return base.startswith("python") or base == "env"
 
 
-def _normalise(tokens):
+def _normalise(tokens: list[str]) -> list[str]:
     """The argv after the interpreter: the script by basename, then the rest as given."""
     toks = list(tokens)
     while toks and _is_interpreter(toks[0]):
@@ -60,11 +61,11 @@ def _normalise(tokens):
     return [os.path.basename(toks[0])] + toks[1:]
 
 
-def _flags(tokens):
+def _flags(tokens: list[str]) -> set[str]:
     return {t for t in tokens if t.startswith("-")}
 
 
-def derive(argv, manifest=None):
+def derive(argv: list[str], manifest: dict[str, typing.Any] | None = None) -> typing.Any:
     """The entry name the argv derives, or None. `argv` is the whole command line as a list,
     the interpreter included or not."""
     tokens = list(argv)
@@ -109,7 +110,7 @@ def derive(argv, manifest=None):
     return None
 
 
-def is_check(argv, manifest=None):
+def is_check(argv: list[str], manifest: dict[str, typing.Any] | None = None) -> bool:
     """True when the argv is exactly some entry's `check_command` — a check reports what is
     missing by name, row by row, and is never refused at start (start.py)."""
     got = _normalise(list(argv))
@@ -121,7 +122,7 @@ def is_check(argv, manifest=None):
 _CURRENT = {"set": False, "entry": None}
 
 
-def current():
+def current() -> typing.Any:
     """This process's entry, derived once from sys.argv and held for the process's life."""
     if not _CURRENT["set"]:
         _CURRENT["entry"] = derive(sys.argv)
@@ -129,13 +130,13 @@ def current():
     return _CURRENT["entry"]
 
 
-def pin(name):
+def pin(name: typing.Any) -> None:
     """Fix this process's entry — for the suite, which runs drivers in-process under a test's
     own argv, and for nothing else."""
     _CURRENT["entry"] = name
     _CURRENT["set"] = True
 
 
-def reset():
+def reset() -> None:
     _CURRENT["set"] = False
     _CURRENT["entry"] = None

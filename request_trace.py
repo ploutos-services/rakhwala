@@ -15,9 +15,12 @@ Region and host are OpenTelemetry's own setting, OTEL_RESOURCE_ATTRIBUTES, read 
 it the host is the machine's own name and the region is `-`. No exporter is attached: a finished
 trace is dropped, and the ID grants nothing.
 """
+import collections.abc
+import email.message
 import logging
 import os
 import threading
+import typing
 
 from opentelemetry import context as otel_context
 from opentelemetry import trace as otel_trace
@@ -27,7 +30,7 @@ from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapProp
 
 HEADER = "X-Request-ID"
 
-_resource = Resource.create()
+_resource: typing.Any = Resource.create()
 # RECORD ALWAYS (design section 4): the edge's traceparent says "do not keep", and by default a
 # receiver attached later would then be handed nothing. Private, never the global provider: a
 # framework that finds a global one opens a second span of its own.
@@ -36,7 +39,7 @@ _tracer = PROVIDER.get_tracer(__name__)
 _w3c = TraceContextTextMapPropagator()
 
 
-def _word(value):
+def _word(value: typing.Any) -> str:
     """One token of the prefix: no spaces, so a line can be split on them."""
     return "_".join(str(value or "").split()) or "-"
 
@@ -45,17 +48,17 @@ _REGION = _word(_resource.attributes.get("cloud.region"))
 _HOST = _word(_resource.attributes.get("host.name") or os.uname().nodename)
 
 
-def _span():
+def _span() -> typing.Any:
     return otel_trace.get_current_span().get_span_context()
 
 
-def current():
+def current() -> typing.Any:
     """The trace ID of the request being served, or None outside one."""
     s = _span()
     return otel_trace.format_trace_id(s.trace_id) if s.is_valid else None
 
 
-def headers():
+def headers() -> dict[str, str]:
     """What a call to another of the estate's services carries; empty outside a request. Never
     handed to a vendor."""
     carrier: dict = {}
@@ -63,7 +66,7 @@ def headers():
     return {"traceparent": carrier["traceparent"]} if "traceparent" in carrier else {}
 
 
-def prefix(pid=None, thread=None):
+def prefix(pid: int | None = None, thread: str | None = None) -> str:
     s = _span()
     trace_id = otel_trace.format_trace_id(s.trace_id) if s.is_valid else "-"
     span_id = otel_trace.format_span_id(s.span_id) if s.is_valid else "-"
@@ -71,18 +74,18 @@ def prefix(pid=None, thread=None):
             f"pid={pid or os.getpid()} thread={_word(thread or threading.current_thread().name)} ")
 
 
-def prefixed(text, pid=None, thread=None):
+def prefixed(text: str, pid: int | None = None, thread: str | None = None) -> str:
     """`text` with the prefix on each of its lines: the journal files a stack trace line by line."""
     p = prefix(pid, thread)
     return "\n".join(p + line for line in str(text).splitlines() or [""])
 
 
-def carried(fn):
+def carried(fn: collections.abc.Callable[..., typing.Any]) -> collections.abc.Callable[..., typing.Any]:
     """`fn` under this request's trace, for a thread or an executor, which carry none. The trace
     alone goes over: the write gate's own context variable (ownership.py) stays where it was set."""
     ctx = otel_context.get_current()
 
-    def run(*args, **kwargs):
+    def run(*args: typing.Any, **kwargs: typing.Any) -> dict[str, typing.Any] | tuple[typing.Any, list[typing.Any] | None] | None:
         token = otel_context.attach(ctx)
         try:
             return fn(*args, **kwargs)
@@ -91,7 +94,7 @@ def carried(fn):
     return run
 
 
-def _start(given, method):
+def _start(given: list[str], method: str) -> typing.Any:
     # Two traceparent headers are no traceparent.
     parent = _w3c.extract({"traceparent": given[0]} if len(given) == 1 else {},
                           context=otel_context.Context())
@@ -100,7 +103,7 @@ def _start(given, method):
     return span
 
 
-def begin(headers_, method):
+def begin(headers_: email.message.Message, method: str) -> str | None:
     """Trace one request of an http.server handler; the next `begin` on the thread replaces it."""
     span = _start(headers_.get_all("traceparent") or [], method)
     # Ended at once: its length is not kept, and its context stays valid for the lines.
@@ -112,10 +115,11 @@ class _Traced:
     """The outermost layer, around the finished middleware stack and not added to it: the framework
     answers an unhandled error from outside every middleware that was added."""
 
-    def __init__(self, app):
+    def __init__(self, app: typing.Any) -> None:
         self.app = app
 
-    async def __call__(self, scope, receive, send):
+    async def __call__(self, scope: dict[str, typing.Any], receive: collections.abc.Callable[..., typing.Any],
+                       send: collections.abc.Callable[..., typing.Any]) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
@@ -125,7 +129,7 @@ class _Traced:
                       scope["method"])
         name, value = HEADER.lower().encode(), current().encode()
 
-        async def stamped(message):
+        async def stamped(message: dict[str, typing.Any]) -> None:
             if message["type"] == "http.response.start":
                 kept = [(k, v) for k, v in message.get("headers", ()) if k.lower() != name]
                 message = {**message, "headers": [*kept, (name, value)]}
@@ -142,14 +146,14 @@ class _TracedStack:
 
     traced = True
 
-    def __init__(self, build):
+    def __init__(self, build: collections.abc.Callable[..., typing.Any]) -> None:
         self.build = build
 
-    def __call__(self):
+    def __call__(self) -> '_Traced':
         return _Traced(self.build())
 
 
-def install(app):
+def install(app: typing.Any) -> None:
     """Trace every request to `app`. Called before it serves its first; safe to call twice."""
     build = app.build_middleware_stack
     if getattr(build, "traced", False):
@@ -161,15 +165,15 @@ def install(app):
 class _Prefixed(logging.Formatter):
     """The handler's own format, with the prefix in front of every line of it."""
 
-    def __init__(self, inner):
+    def __init__(self, inner: typing.Any) -> None:
         super().__init__()
         self.inner = inner
 
-    def format(self, record):
+    def format(self, record: typing.Any) -> str:
         return prefixed(self.inner.format(record), record.process, record.threadName)
 
 
-def prefix_logging():
+def prefix_logging() -> None:
     """Prefix what the root's and uvicorn's handlers write. Safe to call twice; called after every
     uvicorn.Config is built, since each one replaces uvicorn's handlers."""
     for name in (None, "uvicorn", "uvicorn.error", "uvicorn.access"):

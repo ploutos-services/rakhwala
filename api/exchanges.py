@@ -1,5 +1,13 @@
 """One exchange on a reach's lock, over its held session, and what an error costs: the session, the rest of the cycle, or neither."""
+import collections.abc
+import typing
+
 import fault_log
+
+if typing.TYPE_CHECKING:
+    import acts
+    import reaches
+
 
 logger = fault_log.logger
 
@@ -12,15 +20,16 @@ class DeadlinePassed(Exception):
     """An act's entry reached the lock past its deadline, at a take before the write."""
 
 
-def _on_reach(reach, fn, *args, deadline=None):
+def _on_reach(reach: 'reaches.Reach', fn: collections.abc.Callable[..., typing.Any], *args: typing.Any,
+              deadline: 'acts.Deadline | None' = None) -> typing.Any:
     """Run one wire exchange on the reach's lock, handing its held session and its recorder to the
     wire. A `deadline` is tested at the take — once the lock is held, before the exchange."""
     import seam
 
-    def provider(sign_in, values):
+    def provider(sign_in: collections.abc.Callable[..., typing.Any], values: dict[str, typing.Any]) -> typing.Any:
         return reach.held_session(sign_in, dict(values, mint=mint_inputs()))
 
-    def run():
+    def run() -> dict[str, typing.Any] | tuple[typing.Any, dict[str, typing.Any] | None] | None:
         if deadline is not None and deadline.passed():
             raise DeadlinePassed()
         seam._SESSION.provider = provider
@@ -47,7 +56,7 @@ def _on_reach(reach, fn, *args, deadline=None):
     return reach.exchange(run)
 
 
-def _last_error(failures, key):
+def _last_error(failures: list[typing.Any], key: str) -> str:
     """THE REACH'S LAST ERROR IS THE CYCLE'S: the bare word `sign-in-floor` only when every
     failing read of the cycle met the floor, else the first failure, named."""
     if all(getattr(e, "cost", None) == "sign-in-floor" for e in failures):
@@ -56,12 +65,12 @@ def _last_error(failures, key):
     return f"{key}: {type(e).__name__}: {e}"
 
 
-def _stops_cycle(e):
+def _stops_cycle(e: typing.Any) -> bool:
     """A lockout or a refused token ends the cycle: nothing more is sent on the reach in it."""
     return getattr(e, "cost", None) in ("locked-out", "token-refused", "token-wait")
 
 
-def mint_inputs():
+def mint_inputs() -> tuple[collections.abc.Callable[..., typing.Any], str]:
     """THE MINT'S TWO INPUTS, READ BY THE OWNER: the OTP mailbox's read — a non-driver
     client in a module of its own — and the host's own name, the device name the mint enrols
     under. The alarm.com wire reads neither."""

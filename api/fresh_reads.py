@@ -2,6 +2,7 @@
 reach's floor the held reading is served, the floor named.
 """
 import time
+import typing
 
 import exchanges
 import held_readings
@@ -11,10 +12,15 @@ import reaches as _reaches
 
 import fault_log
 
+if typing.TYPE_CHECKING:
+    import acts
+    import reaches
+
+
 logger = fault_log.logger
 
 
-def _floor_holds(reach, device_key, now=None):
+def _floor_holds(reach: 'reaches.Reach', device_key: str, now: float | None = None) -> bool:
     floor = (owner.register_store_reaches().get(reach.key) or {}).get("min_period_seconds")
     if not floor:
         return False
@@ -27,7 +33,8 @@ def _floor_holds(reach, device_key, now=None):
     return (now or time.time()) - last < float(floor)
 
 
-def _fresh_read_sync(reach, driver, device, route, deadline=None, started=None):
+def _fresh_read_sync(reach: 'reaches.Reach', driver: dict[str, typing.Any], device: typing.Any, route: dict[str, typing.Any],
+                     deadline: 'acts.Deadline | None' = None, started: float | None = None) -> typing.Any:
     import calls
     import compose
     import gateway_members
@@ -78,13 +85,14 @@ def _fresh_read_sync(reach, driver, device, route, deadline=None, started=None):
     return st
 
 
-async def fresh_reading(device, route, floor=True, entered=False, deadline=None):
+async def fresh_reading(device: dict[str, typing.Any], route: dict[str, typing.Any], floor: bool = True,
+                        entered: bool = False, deadline: 'acts.Deadline | None' = None) -> tuple[typing.Any, dict[str, typing.Any]]:
     """One live read of `device` through `route`: an entry on the reach's queue (unless the
     caller already holds one), a pool token, one exchange. Inside the floor, the held reading
     with the floor named."""
     import refusals
     import register
-    rt = owner.runtime()
+    rt = owner.running()
     reach = rt.get(route.get("reach"))
     if reach is None:
         raise refusals.Refused("not-owner", f"{route.get('reach')} is not this instance's reach")
@@ -104,7 +112,7 @@ async def fresh_reading(device, route, floor=True, entered=False, deadline=None)
     return st, {"floor": False, "as_of": _reaches.now_iso(), "source": route["driver"]}
 
 
-def _admit(reach):
+def _admit(reach: 'reaches.Reach') -> None:
     import refusals
     if reach.waiting():
         # AN ACT OR A FRESH READ INSIDE THE HOUR IS REFUSED BY NAME, BEFORE THE WIRE.
@@ -119,7 +127,7 @@ def _admit(reach):
         raise refusals.Refused("busy", str(e)) from e
 
 
-async def fresh_state(device, floor=True):
+async def fresh_state(device: dict[str, typing.Any], floor: bool = True) -> dict[str, typing.Any]:
     """state(key, fresh=true): one queue entry on each reach that carries a field; a route
     that refuses answers its fields `unanswered` beside the other's; refused whole only when
     every route refuses."""
@@ -130,7 +138,7 @@ async def fresh_state(device, floor=True):
     routes = [r for r in device.get("routes") or [] if r.get("kind") == "direct"]
     refused, answered = [], 0
     for r in routes:
-        reach = owner.runtime().get(r.get("reach"))
+        reach = owner.running().get(r.get("reach"))
         if reach is None:
             continue
         tok = reach.tokens.get(device["key"])

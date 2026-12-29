@@ -1,37 +1,44 @@
 """The readings that one answer gives for many devices: a gateway's members, an account's listing, and the gateway row's own."""
 import time
+import typing
 
 import exchanges
 import reaches as _reaches
 
+if typing.TYPE_CHECKING:
+    import acts
+    import reaches
 
-def _devices_on(reach_key, rows):
+
+
+def _devices_on(reach_key: str, rows: list[dict[str, typing.Any]]) -> list[dict[str, typing.Any]]:
     return [d for d in rows if any(r.get("reach") == reach_key for r in d.get("routes") or [])]
 
 
-def _type_fields(type_name):
+def _type_fields(type_name: typing.Any) -> dict[str, dict[str, typing.Any]]:
     import register
     t = next((t for t in register.device_types() if t.get("type") == type_name), None) or {}
     return {f.get("field"): f for f in t.get("state") or []}
 
 
-def _take_members(reach, tmpl, deadline=None):
+def _take_members(reach: typing.Any, tmpl: str, deadline: 'acts.Deadline | None' = None) -> dict[str, typing.Any]:
     """One members read on the reach — the cycle's, or a fresh read's — held as the one copy."""
     import gateway_members
     value = exchanges._on_reach(reach, gateway_members.read_members, tmpl, deadline=deadline)
-    prev = reach.members
-    if prev is not None and prev["value"] == value:
+    held: dict[str, float | str | typing.Any] | None = reach.members
+    if held is not None and held["value"] == value:
         # THE SAME MEMBERS, RE-STAMPED IN PLACE: the composition's memo keys on the reading's
         # identity, so an unchanged gateway costs no recomposition.
-        prev.update(as_of=_reaches.now_iso(), at=time.time())
+        held.update(as_of=_reaches.now_iso(), at=time.time())
     else:
-        reach.members = {"value": value, "as_of": _reaches.now_iso(), "at": time.time(),
-                         "source": f"{reach.key}: members"}
+        held = reach.members = {"value": value, "as_of": _reaches.now_iso(), "at": time.time(),
+                                "source": f"{reach.key}: members"}
     reach.members_error = None
-    return reach.members
+    return held
 
 
-def _take_listing(reach, driver, devs, deadline=None):
+def _take_listing(reach: 'reaches.Reach', driver: dict[str, typing.Any], devs: list[dict[str, typing.Any]],
+                  deadline: 'acts.Deadline | None' = None) -> dict[str, dict[str, typing.Any]]:
     """One account listing on the reach: {gateway id: reading}. The reach keeps the house
     count its last listing spanned — what each later listing costs."""
     import calls
@@ -46,7 +53,8 @@ def _take_listing(reach, driver, devs, deadline=None):
     return got.get("readings") or {}
 
 
-def _from_listing(reach, device, route, listing):
+def _from_listing(reach: 'reaches.Reach', device: dict[str, typing.Any], route: dict[str, typing.Any],
+                  listing: dict[str, dict[str, typing.Any]] | Exception) -> None:
     """A device's reading is its row in the reach's listing."""
     key = (device["key"], route["driver"])
     if isinstance(listing, Exception):
@@ -67,7 +75,7 @@ def _from_listing(reach, device, route, listing):
     reach.last_answered[device["key"]] = time.time()
 
 
-def _from_members(reach, device, route):
+def _from_members(reach: typing.Any, device: dict[str, typing.Any], route: dict[str, typing.Any]) -> bool:
     """A member whose driver serves its reading from the members answer (the Enphase CTs): held
     from the reach's members reading, its as_of the reading's. True when so served."""
     import readings
@@ -88,7 +96,7 @@ def _from_members(reach, device, route):
     return True
 
 
-def _gateway_from_members(reach, device):
+def _gateway_from_members(reach: typing.Any, device: dict[str, typing.Any]) -> None:
     """THE GATEWAY ROW'S OWN FIELDS, counted from the members reading the reach holds: no request."""
     import readings
     if reach.members is None:
@@ -103,7 +111,7 @@ def _gateway_from_members(reach, device):
                 "error": None}
 
 
-def _lamps_from_members(reach, driver_name):
+def _lamps_from_members(reach: typing.Any, driver_name: str) -> None:
     """EVERY LAMP'S READING FROM THE MEMBERS READING, after a command to the whole bridge: no lamp
     is served as it was before the command until the cycle reaches it."""
     import compose
@@ -117,16 +125,17 @@ def _lamps_from_members(reach, driver_name):
                 "error": None}
 
 
-def _gateway_route(reach, device, drivers):
+def _gateway_route(reach: 'reaches.Reach', device: dict[str, typing.Any],
+                   drivers: dict[str, dict[str, typing.Any]]) -> tuple[dict[str, typing.Any] | None, dict[str, typing.Any]]:
     for r in device.get("routes") or []:
         drv = drivers.get(r.get("driver")) or {}
         if r.get("reach") == reach.key and any(c.get("verb") == "gateway"
                                                for c in drv.get("calls") or []):
             return r, drv
-    return None, None
+    return None, {}
 
 
-def _gateway_due(reach, device, route, started):
+def _gateway_due(reach: 'reaches.Reach', device: dict[str, typing.Any], route: dict[str, typing.Any], started: float) -> bool:
     """THE GATEWAY ROW'S OWN READ IS DUE: on every cycle where its driver declares no
     re-read interval; else while nothing is held, or the held reading is past its age, or the
     interval has run since the last ATTEMPT, answered or not — tested on the cycle's start."""
@@ -138,7 +147,7 @@ def _gateway_due(reach, device, route, started):
     if not held.get("state"):
         return True
     fields = _type_fields(device.get("type"))
-    ages = [f.get("max_age_seconds") for name, f in fields.items()
+    ages: list[float] = [f["max_age_seconds"] for name, f in fields.items()
             if name in held["state"] and isinstance(f.get("max_age_seconds"), (int, float))]
     if ages and started - held.get("at", 0) > min(ages):
         return True
@@ -146,7 +155,8 @@ def _gateway_due(reach, device, route, started):
     return last is None or started - last >= every
 
 
-def _gateway_read(reach, device, drivers, started, force=False):
+def _gateway_read(reach: 'reaches.Reach', device: dict[str, typing.Any], drivers: dict[str, dict[str, typing.Any]],
+                  started: float, force: bool = False) -> bool:
     """The gateway row's `gateway` read, when due — tested and its attempt stamped in the one lock
     take that sends it, with `started` (the cycle's start, or a fresh read's admission). The last
     attempt only moves forward; an answer stamps its fields' as_of with that same instant; a
@@ -156,7 +166,7 @@ def _gateway_read(reach, device, drivers, started, force=False):
     if route is None:
         return False
 
-    def take():
+    def take() -> dict[str, str] | None:
         if not force and not _gateway_due(reach, device, route, started):
             return None
         reach.gateway_attempts[device["key"]] = max(
@@ -173,7 +183,8 @@ def _gateway_read(reach, device, drivers, started, force=False):
     return True
 
 
-def _gateway_failed(reach, device, drivers, e):
+def _gateway_failed(reach: 'reaches.Reach', device: dict[str, typing.Any], drivers: dict[str, dict[str, typing.Any]],
+                    e: typing.Any) -> None:
     route, _drv = _gateway_route(reach, device, drivers)
     if route is not None:
         key = (device["key"], route["driver"])

@@ -44,7 +44,8 @@ FRONT_SOURCE = {"on": False}
 VALIDATION: dict[str, typing.Any] = {"refused": [], "graded_at": None, "error": None}
 
 
-def _inputs_key(include):
+def _inputs_key(include: tuple[bool, bool, bool, bool, bool]) -> tuple[int, int, int, tuple[bool, bool, bool, bool, bool],
+                tuple[typing.Any, ...]] | tuple[object, ...]:
     import estate_store
     parts = [id(register_store._held.rows), id(estate_store._held.rows),
              id(estate_store._leases_held.rows), include]
@@ -56,8 +57,9 @@ def _inputs_key(include):
     return tuple(parts)
 
 
-def _compose(include_shades=True, include_hue=True, include_lutron=True,
-             include_somfy=True, include_enphase=True, fresh=False, tolerate_unreachable=False):
+def _compose(include_shades: bool = True, include_hue: bool = True, include_lutron: bool = True,
+             include_somfy: bool = True, include_enphase: bool = True, fresh: bool = False,
+             tolerate_unreachable: bool = False) -> tuple[list[dict[str, typing.Any]], list[dict[str, typing.Any]]]:
     """(rows, lost) — every thing found, in every home, and per lost family its name and reason.
 
     `tolerate_unreachable` decides only what a caller is handed: the complete set refuses on a
@@ -90,7 +92,8 @@ def _compose(include_shades=True, include_hue=True, include_lutron=True,
     return rows, [{k: v for k, v in u.items() if k != "prefixes"} for u in lost]
 
 
-def _compose_fresh(include, tolerate_unreachable):
+def _compose_fresh(include: tuple[bool, bool, bool, bool, bool],
+                   tolerate_unreachable: bool) -> tuple[list[dict[str, typing.Any]], list[dict[str, typing.Any]]]:
     """The composition over the store's newest rows, for a save of the whole register. A hold
     older than a writer's rows composes without them, and the save then removes what was just
     written; a copy's rows would go over newer ones. So
@@ -111,7 +114,7 @@ def _compose_fresh(include, tolerate_unreachable):
     raise refusals.Unreachable("the store's rows were read again under each of three compositions")
 
 
-def _carried(lost):
+def _carried(lost: list[dict[str, typing.Any]]) -> list[dict[str, typing.Any]]:
     """Every store device row in a lost family's key spaces, rebuilt as the composition serves
     it — the exact inverse of `register_publish.flatten_device` — with its route rows and
     `$held: {family, reason}`. A family the store holds no rows of carries none. A family of
@@ -156,7 +159,7 @@ def _carried(lost):
     return out
 
 
-def _from_front():
+def _from_front() -> list[dict[str, typing.Any]]:
     import front
     try:
         rows = front.held_composition()
@@ -167,7 +170,7 @@ def _from_front():
                           r.get("routes") or []) for r in rows]
 
 
-def clear_compositions():
+def clear_compositions() -> None:
     """Forget the remembered answer and a one-shot process's members readings — for a caller
     that changed an input the memo is not keyed on (the suite)."""
     with _MEMO_LOCK:
@@ -355,7 +358,7 @@ def _compose_now(include_shades: bool = True, include_hue: bool = True,
     return sorted(out + _carried(theirs), key=_by_name), lost
 
 
-def _validate(rows):
+def _validate(rows: list[dict[str, typing.Any]]) -> None:
     """Grade the held store rows and the composed devices; record, never raise."""
     try:
         import register_validate
@@ -369,19 +372,19 @@ def _validate(rows):
         _log.warning("register: the validator did not run: %s", VALIDATION["error"])
 
 
-def devices(**kw):
+def devices(**kw: bool) -> typing.Any:
     """The complete register of devices: every composed row, and a lost family's rows from the
     store's last publish, each marked `$held`. A gateway that does not answer shrinks
     nothing and stops nothing; `devices_whole` names what is lost."""
     return _compose(**kw, tolerate_unreachable=False)[0]
 
 
-def devices_whole(**kw):
+def devices_whole(**kw: bool) -> tuple[list[dict[str, typing.Any]], list[dict[str, typing.Any]]]:
     """(devices, lost) — `devices()` and, per lost family, its name, reason and categories."""
     return _compose(**kw, tolerate_unreachable=False)
 
 
-def devices_partial(**kw):
+def devices_partial(**kw: bool) -> tuple[list[dict[str, typing.Any]], list[dict[str, typing.Any]]]:
     """(devices, unreachable) -- every device that CAN be composed, and what was lost, named.
 
     One gateway off the network must not take down the reading of every device in every house,
@@ -397,7 +400,7 @@ def devices_partial(**kw):
     return _compose(**kw, tolerate_unreachable=True)
 
 
-def everything():
+def everything() -> dict[str, list[dict[str, typing.Any]]]:
     """The whole register, in the shape schema.json describes.
 
     Ten kinds, and the unit is NOT the device. A thing is everything the program can sense,
@@ -433,7 +436,7 @@ def everything():
     }
 
 
-def derived_depths(devices):
+def derived_depths(devices: list[dict[str, typing.Any]]) -> dict[str, int]:
     """{reach: depth} — each reach's queue depth, derived: the count of composed
     devices with a route on it, plus one, so a rule may act on every device of a reach in one
     evaluation with one fresh read beside them. Computed from the composition it is handed and
@@ -445,7 +448,7 @@ def derived_depths(devices):
     return {reach: n + 1 for reach, n in count.items()}
 
 
-def depth_reports(devices, reach_rows):
+def depth_reports(devices: list[dict[str, typing.Any]], reach_rows: dict[str, dict[str, typing.Any]]) -> list[tuple[str, typing.Any, int]]:
     """[(reach, ceiling, derived)] for every reach whose declared ceiling lies below its derived
     depth — a fact about the vendor and a `busy` a rule will meet, never a broken row."""
     depths = derived_depths(devices)

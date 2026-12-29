@@ -26,10 +26,16 @@ A car can be connected for days without charging: connected, contactor open, ses
 Reporting either alone as "charging" would be wrong half the time.
 """
 
+import typing
+
 import refusals
 import seam
 import web_address
 import wire
+
+if typing.TYPE_CHECKING:
+    import wire_http
+
 
 # What `evse_state` means. Tesla publishes no table; these are the values this estate has
 # observed, and an unseen one is reported as its number rather than guessed at.
@@ -47,7 +53,7 @@ class CannotExpress(Exception):
     """A verb this hardware has no endpoint for."""
 
 
-def _get(w, address, path):
+def _get(w: 'wire_http.HttpWire', address: str, path: str) -> dict[str, typing.Any]:
     url = web_address.url("http", address, path)
     try:
         a = w.send("read", "GET", url)
@@ -64,7 +70,7 @@ def _get(w, address, path):
         raise WireError(f"{url} answered something that is not JSON") from e
 
 
-def read(w, address):
+def read(w: 'wire_http.HttpWire', address: str) -> dict[str, typing.Any]:
     """The charger's state, in the fields the register's type declares."""
     v = _get(w, address, "/api/1/vitals")
     life = _get(w, address, "/api/1/lifetime")
@@ -90,7 +96,7 @@ def read(w, address):
     }
 
 
-def _identity_held(w, address):
+def _identity_held(w: 'wire_http.HttpWire', address: str) -> dict[str, typing.Any]:
     """THE DRIVER CARRIES `model` AND `serial` FOR AN EV CHARGER, so its read serves them. Neither
     is on /vitals; /version has both, and neither changes while the wire is held, so /version is
     read once per held wire and per address. A /version that does not answer is not held and
@@ -105,7 +111,7 @@ def _identity_held(w, address):
     return held[address]
 
 
-def identity(w, address):
+def identity(w: 'wire_http.HttpWire', address: str) -> dict[str, str | None]:
     """Part number and serial, from /api/1/version on the same wire."""
     v = _get(w, address, "/api/1/version")
     return {"model": v.get("part_number"), "serial": v.get("serial_number"),
@@ -113,7 +119,7 @@ def identity(w, address):
             "source": f"GET http://{address}/api/1/version"}
 
 
-def arm(verb, address, values, **_):
+def arm(verb: str, address: str, values: dict[str, str], **_: object) -> tuple[int, dict[str, typing.Any]]:
     """The Wall Connector's local API. READ ONLY because the hardware has no write.
 
     No credentials are fetched here and none exist: the unit serves JSON on port 80 to

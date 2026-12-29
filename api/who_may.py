@@ -4,9 +4,11 @@ decided before the door's handler runs. A handler never asks who the caller is.
 A policy is a FastAPI dependency. It answers the admitted identity, or raises the refusal and writes its journal line.
 Its `asks` says in words what it asks of a caller; the home's list of doors is made from it.
 """
+import collections.abc
 import logging
 import os
 import time
+import typing
 
 import act as _act
 import actuator
@@ -47,19 +49,19 @@ class ActRequest(pydantic.BaseModel):
     deadline: float | None = None
 
 
-def refusal(e):
+def refusal(e: 'refusals.Refused') -> typing.Any:
     """A refusal is a 4xx that NAMES its reason from the register, never a bare 400. It is the
     act's outcome too: `accepted: false` with the refusal's name."""
     return fastapi.HTTPException(status_code=409, detail={"accepted": False, "reason": e.reason,
                                                           "detail": e.detail})
 
 
-def _refuse(reason, why):
+def _refuse(reason: str, why: str) -> typing.Any:
     return refusal(refusals.Refused(reason, why))
 
 
-def policy(asks):
-    def mark(fn):
+def policy(asks: str) -> collections.abc.Callable[..., typing.Any]:
+    def mark(fn: typing.Any) -> collections.abc.Callable[..., typing.Any]:
         fn.asks = asks
         return fn
     return mark
@@ -67,7 +69,7 @@ def policy(asks):
 
 # ── the identity, as the listener settled it ──────────────────────────────────────────────────
 
-def admitted_identity(request, x_client_identity):
+def admitted_identity(request: typing.Any, x_client_identity: str) -> str | None:
     """The identity the listener admitted this request as, or None: the entry's
     forwarded header, the logic peer as this instance's own name, nothing on the anonymous
     listener — where every header typed is ignored."""
@@ -75,7 +77,7 @@ def admitted_identity(request, x_client_identity):
                                  (os.environ.get("RAKHWALA_ENVIRONMENT") or "").strip())
 
 
-def require_identity(request, x_client_identity, verb=None, target=None):
+def require_identity(request: typing.Any, x_client_identity: str, verb: str | None = None, target: str | None = None) -> str:
     """The admitted identity, or the refusal `not-admitted`: an absent identity is
     refused at every identity family, on either listener, before any world is compared."""
     who = admitted_identity(request, x_client_identity)
@@ -91,12 +93,12 @@ def require_identity(request, x_client_identity, verb=None, target=None):
 # ── the policies ──────────────────────────────────────────────────────────────────────────────
 
 @policy(OPEN)
-async def anyone():
+async def anyone() -> None:
     """Every caller. The home's list says why each such door is open and what it discloses."""
 
 
 @policy(CERTIFICATE)
-async def watcher(request: fastapi.Request, x_client_identity: str = fastapi.Header(default="")):
+async def watcher(request: fastapi.Request, x_client_identity: str = fastapi.Header(default="")) -> str:
     """`monitoring`, the auditor, or this application itself (actuator.check_caller). It fails closed: 401 where nothing
     was presented, 403 where a certificate was and this door says no, so a caller that reads the code alone does not go
     looking for a fault in the edge."""
@@ -114,7 +116,7 @@ async def watcher(request: fastapi.Request, x_client_identity: str = fastapi.Hea
 
 
 @policy(CERTIFICATE)
-async def credentials(request: fastapi.Request, x_client_identity: str = fastapi.Header(default="")):
+async def credentials(request: fastapi.Request, x_client_identity: str = fastapi.Header(default="")) -> str:
     """`rakhwala@<own world>` alone: the rows are a map of where the secrets are."""
     identity = require_identity(request, x_client_identity)
     why = ownership.admit("credentials", identity)
@@ -124,7 +126,7 @@ async def credentials(request: fastapi.Request, x_client_identity: str = fastapi
 
 
 @policy(CERTIFICATE)
-async def recording(request: fastapi.Request, x_client_identity: str = fastapi.Header(default="")):
+async def recording(request: fastapi.Request, x_client_identity: str = fastapi.Header(default="")) -> str:
     """The owning agent from any world, this instance's own name from its own world."""
     identity = require_identity(request, x_client_identity)
     why = ownership.admit_recording(identity)
@@ -134,7 +136,7 @@ async def recording(request: fastapi.Request, x_client_identity: str = fastapi.H
     return identity
 
 
-def _held_arm_retired(fresh, held):
+def _held_arm_retired(fresh: bool, held: str) -> None:
     """The identity family serves the fresh read alone: `fresh=false` names the
     anonymous family that serves the held reading."""
     if not fresh:
@@ -142,7 +144,7 @@ def _held_arm_retired(fresh, held):
                                        f"reading is the anonymous {held}")
 
 
-def _fresh(request, x_client_identity, floor):
+def _fresh(request: typing.Any, x_client_identity: str, floor: str) -> str:
     """The fresh read, and with `floor=waived` the settle measurement after landing, which is admitted as an act is."""
     identity = require_identity(request, x_client_identity)
     waived = floor == "waived"
@@ -156,7 +158,7 @@ def _fresh(request, x_client_identity, floor):
 
 @policy(CERTIFICATE)
 async def fresh_read(request: fastapi.Request, fresh: bool = True, floor: str = "",
-                     x_client_identity: str = fastapi.Header(default="")):
+                     x_client_identity: str = fastapi.Header(default="")) -> str:
     """The fresh read by name. An instance that owns no reach answers `not-owner` before admission."""
     _held_arm_retired(fresh, "GET /v1/state/{device}")
     if not ownership.owned():
@@ -167,7 +169,7 @@ async def fresh_read(request: fastapi.Request, fresh: bool = True, floor: str = 
 
 @policy(CERTIFICATE)
 async def fresh_read_or_front(request: fastapi.Request, fresh: bool = True, floor: str = "",
-                              x_client_identity: str = fastapi.Header(default="")):
+                              x_client_identity: str = fastapi.Header(default="")) -> str | None:
     """The fresh read by key. AN INSTANCE THAT OWNS NO REACH ADMITS EVERY CALLER: it forwards to the front's same door
     with this instance's own pair, and the front decides."""
     _held_arm_retired(fresh, "GET /v1/state/by-key/{key}")
@@ -178,7 +180,7 @@ async def fresh_read_or_front(request: fastapi.Request, fresh: bool = True, floo
 
 @policy(CERTIFICATE_OR_PERSON)
 async def act(body: ActRequest, request: fastapi.Request, x_client_identity: str = fastapi.Header(default=""),
-              authorization: str = fastapi.Header(default="")):
+              authorization: str = fastapi.Header(default="")) -> str:
     """One act: a person by a bearer token, or this application in its own world."""
     request.state.received = time.monotonic()      # the act's deadline counts from here, admission included
     target = body.key or body.device
@@ -200,10 +202,10 @@ async def act(body: ActRequest, request: fastapi.Request, x_client_identity: str
             _act._journal_refusal("not-admitted", target, body.verb, str(e))
             raise _refuse("not-admitted", str(e))
     identity = require_identity(request, x_client_identity, verb=body.verb, target=target)
-    why = ownership.admit("act", identity)
-    if why:
-        _act._journal_refusal("wrong-world", target, body.verb, why)
-        raise _refuse("wrong-world", why)
+    wall = ownership.admit("act", identity)
+    if wall:
+        _act._journal_refusal("wrong-world", target, body.verb, wall)
+        raise _refuse("wrong-world", wall)
     return identity
 
 
@@ -213,7 +215,7 @@ class NoPolicy(Exception):
     """A door that does not say who may use it. The program does not start."""
 
 
-def every_door(app):
+def every_door(app: typing.Any) -> list[tuple[str, list[str], typing.Any]]:
     """[(path, methods, policy)] of every door, or NoPolicy naming the first that has none, has two, is declared
     twice (the first would answer, whatever the second says), or is a kind of route no policy can stand before (a mounted app,
     a plain route, a websocket)."""

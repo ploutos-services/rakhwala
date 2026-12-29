@@ -11,11 +11,13 @@ The login is three segments before the first query.
 The driver (`lutron.py`) says what to send and what to read up to; this module owns the socket,
 the login and every encoding of the credential.
 """
+import collections.abc
 import json
 import re
 import socket
 import threading
 import time
+import typing
 
 import wire
 
@@ -67,10 +69,10 @@ class MonitoringDisagrees(wire.WireFailure):
 class Connection:
     """One telnet connection: the login, then sends, each segment kept for the recording."""
 
-    def __init__(self, wire_, address, user, password):
+    def __init__(self, wire_: 'LutronWire', address: str, user: str, password: str) -> None:
         self.wire = wire_
         self.address = address
-        self.segments = []               # [sent, received]
+        self.segments: list[typing.Any] = []               # [sent, received]
         self.sock = None
         self.wire.secrets.add(user, "{user}")
         self.wire.secrets.add(password, "{password}")
@@ -100,7 +102,7 @@ class Connection:
             raise wire.SessionLost("this side closed the connection")
         return self.sock
 
-    def send(self, line, until=None, timeout=None):
+    def send(self, line: bytes | str, until: bytes | None = None, timeout: float | None = None) -> bytes:
         """Send one line; with `until`, read up to it and return what arrived."""
         if isinstance(line, str):
             line = line.encode()
@@ -114,12 +116,12 @@ class Connection:
             return b""
         return self._segment(line.decode(errors="replace"), until, timeout)
 
-    def _segment(self, sent, needle, timeout):
+    def _segment(self, sent: str | None, needle: bytes, timeout: float | None) -> bytes:
         buf = self.read_until(needle, timeout or TIMEOUTS["read"])
         self.segments.append([sent, buf.decode(errors="replace")])
         return buf
 
-    def read_until(self, needle, timeout):
+    def read_until(self, needle: bytes, timeout: float) -> bytes:
         """Read until `needle` appears. Lutron does not frame its replies: an answer can arrive
         interleaved with unsolicited lines, so the caller matches what it wanted out of the
         whole buffer."""
@@ -137,7 +139,7 @@ class Connection:
             buf += chunk
         return buf
 
-    def close(self):
+    def close(self) -> None:
         if self.sock is not None:
             try:
                 self.sock.close()
@@ -151,10 +153,10 @@ class Connection:
                      [{"sent": s(a) if a is not None else None, "received": s(b)}
                       for a, b in self.segments])
 
-    def __enter__(self):
+    def __enter__(self) -> typing.Self:
         return self
 
-    def __exit__(self, *_):
+    def __exit__(self, *_: object) -> None:
         self.close()
 
 
@@ -172,13 +174,13 @@ class HeldConnection:
 
     A socket error or the end of the stream is the session lost; a timeout is unanswered."""
 
-    def __init__(self, wire_, address, user, password):
+    def __init__(self, wire_: 'LutronWire', address: str, user: str, password: str) -> None:
         self.wire = wire_
         self.address = address
-        self.on_event = None             # (output id, level, arrival time) -> None
-        self.lines = []                  # (line, arrival time), the stream
+        self.on_event: collections.abc.Callable[..., typing.Any] | None = None             # (output id, level, arrival time) -> None
+        self.lines: list[typing.Any] = []                  # (line, arrival time), the stream
         self.cond = threading.Condition()
-        self.dead = None
+        self.dead: str | None = None
         self.sends = 0
         login = Connection(wire_, address, user, password)    # the login: one unit of its own
         sock, login.sock = login._open(), None
@@ -227,13 +229,13 @@ class HeldConnection:
         self.reader = threading.Thread(target=self._read, args=(sock,), daemon=True, name="lutron-reader")
         self.reader.start()
 
-    def _raw_send(self, line):
+    def _raw_send(self, line: str) -> None:
         sock = self.sock
         if sock is None:
             raise OSError("this side closed the connection")
         sock.sendall(line.encode() + b"\r\n")
 
-    def _read(self, sock):
+    def _read(self, sock: socket.socket) -> None:
         buf = b""
         while True:
             try:
@@ -259,15 +261,15 @@ class HeldConnection:
                     except Exception:   # never the reader
                         logger.exception("wire_telnet_lutron: read")
 
-    def _die(self, why):
+    def _die(self, why: str) -> None:
         with self.cond:
             self.dead = self.dead or why
             self.cond.notify_all()
 
-    def expired(self):
+    def expired(self) -> bool:
         return self.dead is not None
 
-    def query(self, line, pattern, cls="read"):
+    def query(self, line: str, pattern: str, cls: str = "read") -> re.Match[str]:
         """Send `line`; the first line after its mark matching `pattern` (a regex), as a match."""
         timeout = TIMEOUTS[cls]
         with self.cond:
@@ -304,7 +306,7 @@ class HeldConnection:
                     raise wire.SessionLost(self.dead)
                 self.cond.wait(left)
 
-    def send(self, line):
+    def send(self, line: str) -> None:
         """A write on the held connection: sent, and nothing waited for."""
         with self.cond:
             if self.dead:
@@ -317,14 +319,14 @@ class HeldConnection:
         self.sends += 1
         self._record(line, None)
 
-    def _record(self, sent, received):
+    def _record(self, sent: str, received: str | None) -> None:
         rec = self.wire.recorder
         if rec is not None:
             s = self.wire.secrets
             rec.keep(json.dumps([KIND, [s(sent)]], separators=(",", ":")),
                      [{"sent": s(sent), "received": s(received) if received else ""}])
 
-    def close(self):
+    def close(self) -> None:
         self._die("this side closed the connection")
         s, self.sock = getattr(self, "sock", None), None
         if s is not None:
@@ -336,20 +338,20 @@ class HeldConnection:
 
 
 class LutronWire:
-    def __init__(self, recorder=None):
+    def __init__(self, recorder: 'wire.Recorder | None' = None) -> None:
         self.recorder = recorder
         self.secrets = wire.Secrets()
         self.connections = 0
 
-    def connect(self, address, user, password):
+    def connect(self, address: str, user: str, password: str) -> 'Connection':
         return Connection(self, address, user, password)
 
-    def hold(self, address, user, password):
+    def hold(self, address: str, user: str, password: str) -> 'HeldConnection':
         return HeldConnection(self, address, user, password)
 
-    def close(self):
+    def close(self) -> None:
         pass
 
 
-def new(recorder=None):
+def new(recorder: 'wire.Recorder | None' = None) -> 'LutronWire':
     return LutronWire(recorder)

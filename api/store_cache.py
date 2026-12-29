@@ -32,9 +32,12 @@ request timeout. A period at or under the floor, or a budget over the ttl, is re
 name; `--check` prints the numbers and is red by name over the ceiling.
 """
 
+import collections.abc
+import logging
 import math
 import threading
 import time
+import typing
 
 import fault_log
 
@@ -54,9 +57,11 @@ class Held:
     Both belong to the module that owns the rows; this file is a policy, not a reader.
     """
 
-    def __init__(self, name, read, unavailable, log, ttl, budget, floor, ceiling,
-                 request_timeout, requests_per_attempt=1, slow_read=3.0, slow_table=5.0,
-                 reraise=False):
+    def __init__(self, name: str, read: collections.abc.Callable[..., typing.Any],
+                 unavailable: collections.abc.Callable[..., typing.Any] | type, log: logging.Logger, ttl: float,
+                 budget: float, floor: float, ceiling: int,
+                 request_timeout: float, requests_per_attempt: int = 1, slow_read: float = 3.0, slow_table: float = 5.0,
+                 reraise: bool = False) -> None:
         self.name = name
         self._read = read
         self._unavailable = unavailable
@@ -76,10 +81,10 @@ class Held:
 
     # ── the numbers ──────────────────────────────────────────────────────────────────────
     @property
-    def period(self):
+    def period(self) -> float:
         return self.ttl - self.budget - self.request_timeout
 
-    def numbers(self):
+    def numbers(self) -> dict[str, typing.Any]:
         """What `--check` prints for this hold."""
         period = self.period
         a_day = (math.ceil(86400 / period) * self.requests_per_attempt) if period > 0 else None
@@ -87,7 +92,7 @@ class Held:
                 "period": period, "requests_per_period": self.requests_per_attempt,
                 "requests_a_day": a_day, "ceiling": self.ceiling}
 
-    def problems(self):
+    def problems(self) -> list[str]:
         """Red by name: the start-time reds and the ceiling."""
         n, out = self.numbers(), []
         if self.budget > self.ttl:
@@ -101,20 +106,22 @@ class Held:
         return out
 
     # ── state ────────────────────────────────────────────────────────────────────────────
-    def clear(self):
+    def clear(self) -> None:
         with self._lock:
-            self.at, self.rows = 0.0, None
-            self.last_error, self.last_error_at, self.last_ok_at = None, 0.0, 0.0
+            self.at = 0.0
+            self.rows: typing.Any = None
+            self.last_error: Exception | None = None
+            self.last_error_at, self.last_ok_at = 0.0, 0.0
             self.attempt = 0
             self.generation = 0
             self.abandoned_landings = 0
-            self._flight = None            # (generation, started_at, done Event, box)
+            self._flight: typing.Any = None            # (generation, started_at, done Event, box)
             self._next_at = 0.0
             self._seeded_inf = False
-            self._thread = None
+            self._thread: typing.Any = None
             self._stop = False
 
-    def state(self):
+    def state(self) -> typing.Any:
         """What is held and what the last attempt did — a verdict, never the rows."""
         now = time.time()
         return {
@@ -131,12 +138,12 @@ class Held:
             "abandoned_landings": self.abandoned_landings,
         }
 
-    def warming_object(self):
+    def warming_object(self) -> dict[str, typing.Any]:
         """The `{hold, attempt, last_error}` object health and a 503 body carry."""
         return {"hold": self.name, "attempt": self.attempt,
                 "last_error": None if self.last_error is None else str(self.last_error)}
 
-    def hold(self, rows, at=None):
+    def hold(self, rows: typing.Any, at: float | None = None) -> None:
         """Put rows in hand without a read. With at=inf the hold never reads and starts no
         thread — the seeded-store tests' arm."""
         with self._lock:
@@ -146,11 +153,11 @@ class Held:
             self._landed.notify_all()
 
     # ── the flight ───────────────────────────────────────────────────────────────────────
-    def _timed(self, budget):
+    def _timed(self, budget: float) -> typing.Any:
         started = time.time()
         slow = []
 
-        def on_table(table, took):
+        def on_table(table: str, took: float) -> None:
             if took >= self.slow_table:
                 slow.append((table, took))
 
@@ -163,7 +170,7 @@ class Held:
                               ", ".join(f"{t} {s:.1f}s" for t, s in slow))
         return rows
 
-    def _fly(self, budget=None):
+    def _fly(self, budget: float | None = None) -> tuple[bool, typing.Any]:
         """Join the flight in progress, or start one; wait for it to land or its deadline.
 
         Returns (ok, error). One flight at a time: a second caller joins the first."""
@@ -195,7 +202,7 @@ class Held:
             return False, self.last_error
         return box.get("ok", False), box.get("error")
 
-    def _run_flight(self, flight, budget):
+    def _run_flight(self, flight: typing.Any, budget: float) -> None:
         _gen, started, done, box = flight
         try:
             rows = self._timed(budget)
@@ -225,7 +232,7 @@ class Held:
             done.set()
 
     # ── the loop ─────────────────────────────────────────────────────────────────────────
-    def start(self):
+    def start(self) -> bool:
         """Start the warm thread — the serving process's startup hook calls this, and nothing
         else does. A hold seeded at inf starts nothing."""
         with self._lock:
@@ -237,11 +244,11 @@ class Held:
             self._thread.start()
             return True
 
-    def stop(self):
+    def stop(self) -> None:
         with self._lock:
             self._stop = True
 
-    def _loop(self):
+    def _loop(self) -> None:
         while True:
             with self._lock:
                 if self._stop:
@@ -253,16 +260,16 @@ class Held:
             self._fly()
 
     @property
-    def started(self):
+    def started(self) -> bool:
         return self._thread is not None
 
     # ── reads ────────────────────────────────────────────────────────────────────────────
-    def _refuse(self, why):
+    def _refuse(self, why: typing.Any) -> None:
         if self.reraise and self.last_error is not None and why is self.last_error:
             raise why
         raise self._unavailable(why if isinstance(why, str) else str(why))
 
-    def get(self):
+    def get(self) -> typing.Any:
         """The held rows, at once. Nothing held: refused at once in a serving process; read
         once for its own caller in a one-shot one."""
         rows = self.rows
@@ -281,7 +288,7 @@ class Held:
             f"holds nothing yet: nothing held, attempt {self.attempt}"
             + (f" — {self.last_error}" if self.last_error else ""))
 
-    def fresh(self):
+    def fresh(self) -> typing.Any:
         """A fresh read: never the held rows. Joins the flight in progress or starts one."""
         if self._seeded_inf:
             return self.rows
@@ -292,7 +299,7 @@ class Held:
             raise self._unavailable(f"did not answer a fresh read: {err}")
         return self.rows
 
-    def newest(self, read):
+    def newest(self, read: collections.abc.Callable[..., typing.Any]) -> dict[str, list[dict[str, typing.Any]]] | None:
         """Rows got now by `read(budget)`, the caller's own read that takes no copy's answer, and
         held. A flight in progress began earlier and may bring a copy's rows, so its landing is
         dropped."""
@@ -316,7 +323,7 @@ class Held:
             self._landed.notify_all()
         return rows
 
-    def wait_until_held(self, budget=None):
+    def wait_until_held(self, budget: float | None = None) -> dict[str, list[dict[str, typing.Any]]]:
         """For a one-shot that calls a hold with nothing seeded: one flight, refused by name
         past the budget."""
         rows = self.rows

@@ -18,6 +18,7 @@ import socket
 import ssl
 import struct
 import sys
+import typing
 import urllib.parse
 
 import web_address
@@ -41,7 +42,7 @@ CLIENT_NAME = "rakhwala"     # the name the set paired; a token is the set's ans
 class SamsungWire(wire_http.HttpWire):
     """HttpWire, plus the set's remote key and its wake."""
 
-    def remote_key(self, cls, address, token, key):
+    def remote_key(self, cls: str, address: str, token: str, key: str) -> typing.Any:
         """One remote key over the set's websocket: connect with the paired name and token, read the
         set's first event, send the key. Returns the event name; raises Unanswered on no answer."""
         web_address.host(address)      # it goes into the Host line below
@@ -87,7 +88,7 @@ class SamsungWire(wire_http.HttpWire):
             except OSError:
                 pass   # the exchange is over; a set that is gone cannot be closed
 
-    def wake(self, cls, mac, address):
+    def wake(self, cls: str, mac: str, address: str) -> typing.Any:
         """One magic packet for `mac`, to the /24's broadcast and to the set's own address. UDP
         carries no answer: the door's read-back is the proof."""
         packet = b"\xff" * 6 + bytes.fromhex(mac.replace(":", "")) * 16
@@ -103,7 +104,7 @@ class SamsungWire(wire_http.HttpWire):
         return broadcast
 
 
-def _recv_text(s):
+def _recv_text(s: str | socket.socket) -> typing.Any:
     h = _exact(s, 2)
     n = h[1] & 127
     if n == 126:
@@ -113,7 +114,7 @@ def _recv_text(s):
     return _exact(s, n).decode("utf-8", "replace")
 
 
-def _exact(s, n):
+def _exact(s: typing.Any, n: int) -> typing.Any:
     b = b""
     while len(b) < n:
         got = s.recv(n - len(b))
@@ -123,7 +124,7 @@ def _exact(s, n):
     return b
 
 
-def _send_text(s, text):
+def _send_text(s: typing.Any, text: str) -> None:
     p = text.encode()
     mask = os.urandom(4)
     n = len(p)
@@ -132,5 +133,5 @@ def _send_text(s, text):
     s.sendall(head + mask + bytes(c ^ mask[i % 4] for i, c in enumerate(p)))
 
 
-def new(recorder=None):
+def new(recorder: 'wire.Recorder | None' = None) -> 'SamsungWire':
     return SamsungWire(sys.modules[__name__], recorder)

@@ -21,12 +21,14 @@ the queue's length, served on the health body and read by `api --check`.
 """
 
 import collections
+import collections.abc
 import datetime
 import functools
 import json
 import sys
 import threading
 import time
+import typing
 import urllib.parse
 import uuid
 
@@ -50,16 +52,16 @@ COLUMNS = ("ledger_ref", "at", "identity", "by", "device", "verb", "params", "ou
            "verified_by")
 
 
-def now():
+def now() -> typing.Any:
     return datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
 
 
-def mint():
+def mint() -> tuple[str, str]:
     """(ledger_ref, at) — minted by the door at acceptance, never by the store."""
     return uuid.uuid4().hex, now()
 
 
-def verified_by(result):
+def verified_by(result: dict[str, typing.Any]) -> str | None:
     """What verified the act: the verify read's as_of, `not-waited`, or None."""
     if result.get("verify_error") == "not-waited":
         return "not-waited"
@@ -68,7 +70,7 @@ def verified_by(result):
     return None
 
 
-def outcome_of(result):
+def outcome_of(result: dict[str, typing.Any]) -> dict[str, typing.Any]:
     """The outcome as the row keeps it — the door's own answer, minus the wire's raw payload,
     which can carry a vendor's echo of a credential-shaped value and proves nothing the verdict
     does not already say."""
@@ -77,7 +79,7 @@ def outcome_of(result):
     return {k: result.get(k) for k in keep if k in result}
 
 
-def row_for(result, ledger_ref, at, identity, by):
+def row_for(result: dict[str, typing.Any], ledger_ref: str, at: str, identity: str, by: str) -> dict[str, typing.Any]:
     return {
         "ledger_ref": ledger_ref,
         "at": at,
@@ -103,12 +105,12 @@ class StoreUnavailable(Exception):
 class RowsRefused(Exception):
     """These rows can never be kept: `rows`, [(row, why)]. Every other row of the call was saved."""
 
-    def __init__(self, rows):
+    def __init__(self, rows: list[tuple[dict[str, typing.Any], str]]) -> None:
         self.rows = rows
         super().__init__("; ".join(why for _row, why in rows[:3]))
 
 
-def give_up(refused):
+def give_up(refused: 'RowsRefused') -> int:
     """A refused row's one trace: whole on the journal, where someone can still import it."""
     for row, why in refused.rows:
         print(request_trace.prefix() + f"ledger-refused {why} " + json.dumps(row, sort_keys=True),
@@ -123,20 +125,20 @@ _BOUNDS = {"from.": ">=", "to.": "<="}
 class Store:
     """One table: its writer's save and its reader's get."""
 
-    def __init__(self, table, writes, reads=None, timeout=WRITE_TIMEOUT_SECONDS):
+    def __init__(self, table: str, writes: str, reads: str | None = None, timeout: int = WRITE_TIMEOUT_SECONDS) -> None:
         self.table = table
         self.writes = writes
         self.reads = reads or writes
-        self.timeout = timeout
+        self.timeout: typing.Any = timeout
 
-    def _asked(self, act, *a, **k):
+    def _asked(self, act: collections.abc.Callable[..., typing.Any], *a: typing.Any, **k: int | str) -> typing.Any:
         import environment
         try:
             return act(*a, **k)
         except (keep_wire.KeepError, environment.StoreWorldRefusal) as e:
             raise StoreUnavailable(str(e)) from e
 
-    def put(self, row, timeout=None):
+    def put(self, row: typing.Any, timeout: typing.Any = None) -> typing.Any:
         """Save one write-once row, or a list in one call. Raises RowsRefused, after the rest are
         saved, for the rows that can never be."""
         rows = row if isinstance(row, list) else [row]
@@ -144,12 +146,12 @@ class Store:
         if bad:
             raise RowsRefused(bad)
 
-    def put_day(self, row, timeout=None):
+    def put_day(self, row: dict[str, typing.Any], timeout: typing.Any = None) -> dict[str, typing.Any]:
         """Save one row of a table that changes, whole, over the one with its key."""
         return self._asked(keep.upsert, self.table, row, role=self.writes,
                            timeout=timeout or self.timeout)
 
-    def get(self, query, timeout=None):
+    def get(self, query: str, timeout: float | None = None) -> dict[str, typing.Any]:
         """{"data": rows, "total": how many are known of} for a query: `column=value`,
         `from.column=v`, `to.column=v`, `order` (comma between, `-` for descending), `limit`,
         `offset`."""
@@ -167,11 +169,12 @@ class Store:
         rows, more = self._asked(self._page, where, order, limit, skip, timeout or self.timeout)
         return {"data": rows, "total": skip + len(rows) + (1 if more else 0)}
 
-    def _page(self, where, order, limit, skip, timeout):
+    def _page(self, where: list[list[str]], order: list[str], limit: int, skip: int,
+              timeout: float) -> tuple[list[dict[str, typing.Any]], bool]:
         return keep.page(self.table, where, order, limit, skip, role=self.reads, timeout=timeout)
 
 
-def _cell_text(name, row):
+def _cell_text(name: str, row: dict[str, typing.Any]) -> str:
     return str(row.get(name) or "")
 
 
@@ -180,12 +183,12 @@ class _Devices(Store):
     over the row, so the rows are got whole and chosen from here. READ ONLY: a device is saved by
     `register_publish.py`, which grades it first."""
 
-    def put(self, row, timeout=None):
+    def put(self, row: typing.Any, timeout: typing.Any = None) -> typing.Any:
         raise StoreUnavailable(f"{self.table} is saved by the register alone")
 
     put_day = put
 
-    def _page(self, where, order, limit, skip, timeout):
+    def _page(self, where: list[list[str]], order: list[str], limit: int, skip: int, timeout: float) -> tuple[typing.Any, bool]:
         rows = keep.rows({"d": self.table}, role=self.reads, timeout=timeout)["d"]
         rows = [r for r in rows if all(str(r.get(c)) == v for c, _op, v in where)]
         for c in reversed(order):
@@ -215,7 +218,7 @@ DECISION_COLUMNS = ("rule", "at", "seq", "subject", "on", "readings", "decision"
                     "non_act", "reason", "complete", "alerted", "retry", "owed", "pays")
 
 
-def _put(row, timeout=WRITE_TIMEOUT_SECONDS):
+def _put(row: dict[str, typing.Any], timeout: int = WRITE_TIMEOUT_SECONDS) -> typing.Any:
     """The owner's command-ledger PUT."""
     return OWNER.put(row, timeout=timeout)
 
@@ -223,7 +226,7 @@ def _put(row, timeout=WRITE_TIMEOUT_SECONDS):
 PAGE = 1000
 
 
-def read_rows(timeout=WRITE_TIMEOUT_SECONDS, fetch=None):
+def read_rows(timeout: int = WRITE_TIMEOUT_SECONDS, fetch: typing.Any = None) -> list[typing.Any]:
     """Every row of the command ledger, in the order the acts were made — the read
     `command-check --report` makes. Raises StoreUnavailable by name; `fetch(query) -> body`
     replaces the store for the suite."""
@@ -241,12 +244,12 @@ def read_rows(timeout=WRITE_TIMEOUT_SECONDS, fetch=None):
 
 # THE READ-BACK'S ONE QUERY: `rule` and `subject` equal, the newest first. Two decisions of
 # one instant are told apart by `seq`. It asks for TWO rows so the answer can be checked.
-def newest_query(rule, subject):
+def newest_query(rule: str, subject: str) -> str:
     return urllib.parse.urlencode({"rule": rule, "subject": subject, "order": "-at,-seq",
                                    "limit": 2})
 
 
-def _decoded(row):
+def _decoded(row: dict[str, typing.Any]) -> dict[str, typing.Any]:
     for k in ("on", "readings", "decision", "owed", "pays"):
         v = row.get(k)
         if isinstance(v, str):
@@ -257,7 +260,8 @@ def _decoded(row):
     return row
 
 
-def read_newest(rule, subject, timeout=WRITE_TIMEOUT_SECONDS, store=None):
+def read_newest(rule: str, subject: str, timeout: float = WRITE_TIMEOUT_SECONDS, store: 'Store | None' = None) -> dict[str,
+                typing.Any] | None:
     """The newest decision row of one subject of one rule, or None where it has none.
 
     AN ANSWER THE STORE DID NOT FILTER IS REFUSED, never taken as memory: a row of another rule or
@@ -280,8 +284,9 @@ class Writer:
     """A ledger writer: a bounded queue, one thread, re-sent until each row lands. The owner's is
     `WRITER`; the logic makes its own with the logic's store and a depth of 100."""
 
-    def __init__(self, put=None, depth=QUEUE_DEPTH, retry_seconds=RETRY_SECONDS,
-                 name="command-ledger"):
+    def __init__(self, put: collections.abc.Callable[..., typing.Any] | None = None, depth: int = QUEUE_DEPTH,
+                 retry_seconds: int = RETRY_SECONDS,
+                 name: str = "command-ledger") -> None:
         self._put = put or _put
         self.name = name
         self.depth = depth
@@ -290,14 +295,14 @@ class Writer:
         self._cv = threading.Condition()
         self.lost = 0
         self.landed = 0
-        self.last_error = None
-        self._thread = None
+        self.last_error: str | None = None
+        self._thread: typing.Any = None
         # ONE SENDER AT A TIME. The thread and an exit's flush() both drain this queue; each took
         # the head row and sent it, so a row was written twice and the second copy could land
         # after flush() had returned: tests-arrive-rule counted one row more than was decided.
         self._send = threading.Lock()
 
-    def enqueue(self, row):
+    def enqueue(self, row: dict[str, typing.Any]) -> None:
         with self._cv:
             if len(self._q) >= self.depth:
                 oldest = self._q.popleft()
@@ -310,23 +315,23 @@ class Writer:
             self._cv.notify()
         self._start()
 
-    def behind(self):
+    def behind(self) -> int:
         with self._cv:
             return len(self._q)
 
-    def _start(self):
+    def _start(self) -> None:
         if self._thread is None or not self._thread.is_alive():
             self._thread = threading.Thread(target=self._run, name=self.name, daemon=True)
             self._thread.start()
 
-    def flush_once(self):
+    def flush_once(self) -> int:
         """Try every queued row once, in order; stop at the first the store does not take.
         Returns how many landed. The thread calls this; the suite calls it directly. A second
         caller waits for the first, so a row is sent by one of them and once."""
         with self._send:
             return self._flush_once()
 
-    def _flush_once(self):
+    def _flush_once(self) -> int:
         n = 0
         while True:
             with self._cv:
@@ -351,7 +356,7 @@ class Writer:
             self.last_error = None
             n += 1
 
-    def flush(self, budget, pause=1.0):
+    def flush(self, budget: float, pause: float = 1.0) -> list[dict[str, typing.Any]]:
         """Try until the queue is empty or `budget` seconds have passed — a logic process's exit
 . Returns the rows still queued: the caller journals them and names the count."""
         end = time.monotonic() + budget
@@ -361,11 +366,11 @@ class Writer:
                 return self.queued()
             time.sleep(min(pause, max(0.0, end - time.monotonic())))
 
-    def queued(self):
+    def queued(self) -> list[dict[str, typing.Any]]:
         with self._cv:
             return list(self._q)
 
-    def _run(self):
+    def _run(self) -> None:
         while True:
             self.flush_once()
             with self._cv:
@@ -374,7 +379,7 @@ class Writer:
                 else:
                     self._cv.wait()
 
-    def health(self):
+    def health(self) -> dict[str, typing.Any]:
         return {"ledger-behind": self.behind(), "ledger-lost": self.lost,
                 "ledger-error": self.last_error}
 
@@ -382,7 +387,7 @@ class Writer:
 WRITER = Writer()
 
 
-def record(dest, result, identity, by):
+def record(dest: str, result: dict[str, typing.Any], identity: str, by: str) -> dict[str, typing.Any]:
     """Mint, stamp the outcome, and queue the row where the selector said — the owner's ledger,
     `ownership.LEDGER`, the one destination. Returns the outcome."""
     ledger_ref, at = mint()
