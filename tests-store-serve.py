@@ -47,12 +47,8 @@ def reset():
 
 def with_reader(fn):
     """Swap the paging read for `fn` — the only thing these cases need to control."""
-    real = register_publish.read_rows
     register_publish.read_rows = fn
-    try:
-        return fn
-    finally:
-        pass
+    return fn
 
 
 def restore(real):

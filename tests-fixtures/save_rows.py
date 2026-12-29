@@ -43,7 +43,7 @@ def scenario(check):
 
     def command(text):
         r = subprocess.run([sys.executable, str(ROOT / "rakhwala.py"), "command-check", "--save-rows"],
-                           input=text, capture_output=True, text=True, timeout=120)
+                           input=text, capture_output=True, text=True, timeout=120, check=False)
         return r.returncode, r.stdout + r.stderr
 
     rc, out = command(journal)

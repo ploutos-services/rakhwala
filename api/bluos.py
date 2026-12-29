@@ -137,7 +137,7 @@ def set_volume(w, address, level):
     ownership.assert_may_write(f"bluos: set_volume level={level} at {address}")
     if not isinstance(level, (int, float)) or not 0 <= level <= 1:
         raise CannotExpress(f"volume is 0..1 in this register's language; got {level!r}")
-    level_on_wire = int(round(level * VOLUME_MAX))
+    level_on_wire = round(level * VOLUME_MAX)
     # ONE EXCHANGE: the door's verify is the read-back.
     _call(w, address, f"/Volume?level={level_on_wire}", cls="write")
     return {"volume": level}

@@ -1,18 +1,11 @@
 {
  "api/act.py": {
   "BLE001": 1,
-  "F841": 3,
-  "RUF059": 1,
   "silenced": 1
  },
  "api/actuator.py": {
   "BLE001": 7,
-  "ISC004": 2,
-  "PLW1510": 1,
   "silenced": 4
- },
- "api/bluos.py": {
-  "RUF046": 1
  },
  "api/catalog.py": {
   "BLE001": 1,
@@ -31,14 +24,8 @@
   "F401": 1,
   "silenced": 1
  },
- "api/estate_store.py": {
-  "UP031": 1
- },
  "api/grid.py": {
   "BLE001": 2
- },
- "api/lutron.py": {
-  "UP031": 5
  },
  "api/main.py": {
   "B025": 2,
@@ -47,7 +34,6 @@
  },
  "api/owner.py": {
   "BLE001": 10,
-  "RUF059": 3,
   "silenced": 10
  },
  "api/reaches.py": {
@@ -58,25 +44,16 @@
  "api/register.py": {
   "BLE001": 2,
   "F401": 1,
-  "UP031": 1,
   "silenced": 3
  },
  "api/register_publish.py": {
-  "B023": 2,
-  "ISC004": 9
+  "B023": 2
  },
  "api/register_snapshot.py": {
   "B023": 1
  },
- "api/register_validate.py": {
-  "ISC004": 6
- },
- "api/smarthq.py": {
-  "SIM118": 1
- },
  "api/store_cache.py": {
   "BLE001": 1,
-  "RUF059": 4,
   "silenced": 1
  },
  "api/tcc.py": {
@@ -92,21 +69,13 @@
   "S110": 1,
   "silenced": 2
  },
- "api/wire_https_tcc.py": {
-  "RUF059": 1
- },
  "api/wire_telnet_lutron.py": {
   "BLE001": 1,
   "S110": 1,
   "silenced": 1
  },
  "demo/run.py": {
-  "EXE001": 1,
-  "PLW1510": 1,
   "SIM115": 1
- },
- "demo/try.py": {
-  "EXE001": 1
  },
  "logic/alert.py": {
   "BLE001": 1,
@@ -114,7 +83,6 @@
  },
  "logic/arrive.py": {
   "BLE001": 4,
-  "ISC004": 1,
   "silenced": 4
  },
  "logic/clock.py": {
@@ -132,62 +100,16 @@
   "BLE001": 1,
   "silenced": 1
  },
- "logic/ups.py": {
-  "ISC004": 11
- },
  "rakhwala.py": {
   "BLE001": 25,
-  "F841": 1,
   "FURB162": 1,
-  "ISC004": 2,
-  "PLW1510": 2,
   "S110": 1,
   "SIM115": 1,
-  "UP031": 88,
   "silenced": 23
- },
- "run-tests.py": {
-  "EXE001": 1,
-  "PLW1510": 1
- },
- "tests-actuator-doors.py": {
-  "EXE001": 1
- },
- "tests-actuator-tree.py": {
-  "EXE001": 1
- },
- "tests-bluos-commands.py": {
-  "EXE001": 1
- },
- "tests-bluos-model.py": {
-  "EXE001": 1
- },
- "tests-boolean-params.py": {
-  "EXE001": 1
- },
- "tests-catalog-resolve.py": {
-  "EXE001": 1
- },
- "tests-check-mailbox.py": {
-  "EXE001": 1,
-  "PLW1510": 1
  },
  "tests-climate-commands.py": {
   "BLE001": 1,
-  "EXE001": 1,
   "silenced": 1
- },
- "tests-composition-field.py": {
-  "EXE001": 1
- },
- "tests-correction-doors.py": {
-  "EXE001": 1
- },
- "tests-corrections-partial.py": {
-  "EXE001": 1
- },
- "tests-dark-reach-row.py": {
-  "EXE001": 1
  },
  "tests-fixtures/khajana_stub.py": {
   "TRY004": 1
@@ -195,35 +117,11 @@
  "tests-fixtures/logic_rig.py": {
   "SIM118": 1
  },
- "tests-fixtures/save_rows.py": {
-  "PLW1510": 1
- },
- "tests-garage-fresh.py": {
-  "EXE001": 1
- },
- "tests-garage-once.py": {
-  "EXE001": 1
- },
- "tests-gate-every-write-primitive.py": {
-  "EXE001": 1
- },
- "tests-houses.py": {
-  "EXE001": 1
- },
  "tests-hue-all-off.py": {
   "BLE001": 1,
-  "EXE001": 1,
   "silenced": 1
  },
- "tests-identity-in-read.py": {
-  "EXE001": 1
- },
- "tests-integra.py": {
-  "EXE001": 1
- },
  "tests-latency-row.py": {
-  "EXE001": 1,
-  "PLW1510": 1,
   "RUF012": 1
  },
  "tests-lease-undecodable.py": {
@@ -231,98 +129,37 @@
  },
  "tests-miele-commands.py": {
   "BLE001": 1,
-  "EXE001": 1,
   "silenced": 1
- },
- "tests-miele-seed.py": {
-  "EXE001": 1
  },
  "tests-no-secret-in-output.py": {
   "BLE001": 1,
-  "EXE001": 1,
   "silenced": 1
  },
- "tests-pentair-commands.py": {
-  "EXE001": 1
- },
- "tests-person-act.py": {
-  "EXE001": 1
- },
- "tests-powerview-commands.py": {
-  "EXE001": 1,
-  "ISC004": 1
- },
  "tests-recorded-reads.py": {
-  "EXE001": 1,
   "RUF012": 1
- },
- "tests-recording-wire.py": {
-  "EXE001": 1
  },
  "tests-register-store.py": {
   "SIM115": 1
  },
- "tests-route-address.py": {
-  "EXE001": 1
- },
- "tests-route-host-names.py": {
-  "EXE001": 1
- },
- "tests-save-rows.py": {
-  "EXE001": 1
- },
- "tests-settings-folder.py": {
-  "EXE001": 1,
-  "PLW1510": 1
- },
  "tests-shades.py": {
-  "B023": 2,
-  "EXE001": 1
- },
- "tests-slow-request-log.py": {
-  "EXE001": 1
- },
- "tests-smarthq-commands.py": {
-  "EXE001": 1
+  "B023": 2
  },
  "tests-smartthings-rotation.py": {
   "SIM115": 14
  },
- "tests-solar-day.py": {
-  "EXE001": 1
- },
- "tests-store-serve.py": {
-  "EXE001": 1,
-  "F841": 1
- },
  "tests-sweep-degrade.py": {
-  "EXE001": 1,
   "S102": 1
  },
  "tests-sweep-to-store.py": {
   "S102": 1,
   "silenced": 1
  },
- "tests-tcc-wire.py": {
-  "EXE001": 1
- },
- "tests-tls-verify.py": {
-  "EXE001": 1
- },
- "tests-tuya-35.py": {
-  "EXE001": 1
- },
  "tests-tuya-commands.py": {
   "BLE001": 1,
-  "EXE001": 1,
   "silenced": 1
- },
- "tests-wire-dispatch.py": {
-  "EXE001": 1
  },
  "tests-writes-need-ownership.py": {
   "BLE001": 2,
-  "EXE001": 1,
   "silenced": 2
  },
  "verdict.py": {

@@ -708,9 +708,9 @@ def outstanding_corrections(corrections=None, stored=None, timeout=60):
                      if not {_norm_key(k): v for k, v in r.items()}.get("key")]
     for c in corrections:
         if c["table"] == "haEstateCredential" and c.get("door") == "row" and unkeyed_creds:
-            unmatched.append((c, f"REFUSED: the seed has not landed — {len(unkeyed_creds)} live "
+            unmatched.append((c, (f"REFUSED: the seed has not landed — {len(unkeyed_creds)} live "
                                  f"credential row(s) carry no key, and a keyed write would insert "
-                                 f"a twin beside them"))
+                                 f"a twin beside them")))
             continue
         rows = stored.get(c["table"]) or []
         match = c.get("match")
@@ -742,13 +742,13 @@ def outstanding_corrections(corrections=None, stored=None, timeout=60):
             # on every ground, before any write. A route row is a person's and is admitted.
             dkey = str((c.get("match") or {}).get("key") or c.get("key") or "")
             if c["table"] == "haDevice" and dkey.startswith(DISCOVERED_PREFIXES):
-                unmatched.append((c, f"REFUSED: {dkey} lies in a key space a composer "
-                                     f"discovers, and the next publish would revive it"))
+                unmatched.append((c, (f"REFUSED: {dkey} lies in a key space a composer "
+                                     f"discovers, and the next publish would revive it")))
                 continue
             if c["table"] == "haDevice" and dkey.startswith("mac:") \
                     and dkey[4:].upper() in swept:
-                unmatched.append((c, f"REFUSED: the sweep row of {dkey[4:]} is live, and the "
-                                     f"next publish would revive {dkey}"))
+                unmatched.append((c, (f"REFUSED: the sweep row of {dkey[4:]} is live, and the "
+                                     f"next publish would revive {dkey}")))
                 continue
             # A RETIRE WITH `while` is sent only while the live row holds those cells; a row
             # holding others is the post's, and the retire has landed.
@@ -770,8 +770,8 @@ def outstanding_corrections(corrections=None, stored=None, timeout=60):
             if not hits:
                 resolved.append(c)
             elif len(hits) > 1:
-                unmatched.append((c, f"{len(hits)} live rows in {c['table']} carry {addr} "
-                                     f"— this will not choose between them"))
+                unmatched.append((c, (f"{len(hits)} live rows in {c['table']} carry {addr} "
+                                     f"— this will not choose between them")))
             else:
                 outstanding.append((c, _key(c["table"], hits[0]), "live"))
                 if c["table"] in PERSON_TABLES and c.get("match"):
@@ -787,8 +787,8 @@ def outstanding_corrections(corrections=None, stored=None, timeout=60):
                 outstanding.append((c, None, "absent"))
                 continue
             if len(hits) > 1:
-                unmatched.append((c, f"{len(hits)} live rows in {c['table']} carry {addr} "
-                                     f"— this will not choose between them"))
+                unmatched.append((c, (f"{len(hits)} live rows in {c['table']} carry {addr} "
+                                     f"— this will not choose between them")))
                 continue
             row = {_norm_key(k): v for k, v in hits[0].items()}
             listed = row.get(_norm_key("curated_columns"))
@@ -803,9 +803,9 @@ def outstanding_corrections(corrections=None, stored=None, timeout=60):
             differ = [col for col, val in c["columns"].items()
                       if _norm_val(row.get(_norm_key(col))) != _norm_val(val)]
             if differ:
-                unmatched.append((c, f"the live row at {addr} is listed and differs on "
+                unmatched.append((c, (f"the live row at {addr} is listed and differs on "
                                      f"{', '.join(differ)} — a person's row is moved by a "
-                                     f"retire and a post, never written over"))
+                                     f"retire and a post, never written over")))
             else:
                 resolved.append(c)
             continue
@@ -816,22 +816,22 @@ def outstanding_corrections(corrections=None, stored=None, timeout=60):
             outstanding.append((c, None, "absent"))
             continue
         if not hits:
-            unmatched.append((c, f"no live row in {c['table']} carries {addr} "
-                                 f"({len(rows)} row(s) read)"))
+            unmatched.append((c, (f"no live row in {c['table']} carries {addr} "
+                                 f"({len(rows)} row(s) read)")))
             continue
         if len(hits) > 1:
             # NOT A GUESS. Two rows on one address is a store defect, and picking one would
             # write a correction into an arbitrary half of it. This is the arm that makes
             # `match` safe: a natural key someone declared too loosely reports itself here
             # instead of writing to whichever row sorted first.
-            unmatched.append((c, f"{len(hits)} live rows in {c['table']} carry {addr} "
-                                 f"— this will not choose between them"))
+            unmatched.append((c, (f"{len(hits)} live rows in {c['table']} carry {addr} "
+                                 f"— this will not choose between them")))
             continue
         row = {_norm_key(k): v for k, v in hits[0].items()}
         row_key = _key(c["table"], hits[0])
         if row_key is None:
-            unmatched.append((c, f"the row at {addr} has an empty cell in its key, so nothing "
-                                 f"can be written to it"))
+            unmatched.append((c, (f"the row at {addr} has an empty cell in its key, so nothing "
+                                 f"can be written to it")))
             continue
         wanted = c.get("columns") or {c["column"]: c["value"]}
         differs = {col: row.get(_norm_key(col)) for col, val in wanted.items()

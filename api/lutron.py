@@ -91,18 +91,18 @@ def fade_text(fade):
         raise CannotExpress(f"a fade of {fade} s is outside 0..{FADE_MAX} — the protocol's "
                             f"fade runs from 0 seconds to 4 hours.")
     if fade < 60:
-        return "%g" % round(fade, 2)
+        return f"{round(fade, 2):g}"
     if fade != int(fade):
         raise CannotExpress(f"a fade of {fade} s has no form on the wire: from a minute up the "
                             f"protocol takes whole seconds (HH:MM:SS).")
     fade = int(fade)
-    return "%02d:%02d:%02d" % (fade // 3600, fade % 3600 // 60, fade % 60)
+    return f"{int(fade // 3600):02}:{int(fade % 3600 // 60):02}:{int(fade % 60):02}"
 
 
 def _level_line(output_id, level, fade):
     if not 0 <= level <= 100:
         raise CannotExpress(f"{level} is outside 0..100 — a Lutron level is a percentage.")
-    line = "#OUTPUT,%d,%d,%s" % (output_id, SET_LEVEL, "%g" % level)
+    line = "#OUTPUT,{},{},{}".format(int(output_id), int(SET_LEVEL), f"{level:g}")
     return line if fade is None else f"{line},{fade_text(fade)}"
 
 
@@ -160,7 +160,7 @@ def ramp_held(conn, output_id, verb):
     """A raise, lower or stop on the held connection — the same arm as set_level_held."""
     import ownership
     ownership.assert_may_write(f"lutron: {verb} output_id={output_id} on the held connection")
-    conn.send("#OUTPUT,%d,%d" % (output_id, RAMPS[verb]))
+    conn.send(f"#OUTPUT,{int(output_id)},{int(RAMPS[verb])}")
     return {"sent": True}
 
 

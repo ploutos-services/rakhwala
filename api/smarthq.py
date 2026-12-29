@@ -145,7 +145,7 @@ def session(w, user, password):
             raise WireError(f"GE's sign-in page answered {r.status}")
         form = etree.HTML(r.text())
         post = {i.attrib["name"]: i.attrib["value"]
-                for i in form.xpath("//form[@id='frmsignin']//input") if "value" in i.keys()}
+                for i in form.xpath("//form[@id='frmsignin']//input") if i.get("value") is not None}
         post["username"] = user
         post["password"] = password
 

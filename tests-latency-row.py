@@ -84,7 +84,7 @@ def run_check(url):
     """`api --check` as a deploy runs it, with only the door replaced."""
     env = dict(os.environ, RAKHWALA_API_URL=url)
     p = subprocess.run([sys.executable, os.path.join(HERE, "rakhwala.py"), "api", "--check"],
-                       capture_output=True, text=True, env=env, cwd=HERE, timeout=300)
+                       capture_output=True, text=True, env=env, cwd=HERE, timeout=300, check=False)
     return p.stdout
 
 

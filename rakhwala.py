@@ -189,8 +189,8 @@ def _credential_row(name, hint):
         ownership.reset()
         if not ownership.owns(reach):
             return (f"env:{name}", True,
-                    f"not-owned — {reach} is not this instance's reach, so its credential is "
-                    f"not rendered here")
+                    (f"not-owned — {reach} is not this instance's reach, so its credential is "
+                    f"not rendered here"))
     ok = bool(os.environ.get(name))
     return (f"env:{name}", ok, "set" if ok else f"not set — {hint}")
 
@@ -227,17 +227,17 @@ Exit codes: 0 every CT derived; 2 a need is not set; 3 the store did not answer.
     if a.check:
         bad = []
         for n, v in needs:
-            print("%-4s env:%s" % ("ok" if v else "FAIL", n))
+            print("{!s:<4} env:{}".format("ok" if v else "FAIL", n))
             if not v:
                 bad.append("env:" + n)
         if missing:
-            print("\nstatus: degraded  missing: %s" % bad)
+            print(f"\nstatus: degraded  missing: {bad}")
             sys.exit(1)
         try:
             keys = solar_day.cts(stores)
-            print("ok   register:solar-ct  %d CT row(s): %s" % (len(keys), ", ".join(keys)))
+            print("ok   register:solar-ct  {} CT row(s): {}".format(len(keys), ", ".join(keys)))
         except (solar_day.NoCT, ledger.StoreUnavailable) as e:
-            print("FAIL register:solar-ct  %s" % e)
+            print(f"FAIL register:solar-ct  {e}")
             print("\nstatus: degraded  missing: ['register:solar-ct']")
             sys.exit(1)
         for key in keys:
@@ -247,33 +247,31 @@ Exit codes: 0 every CT derived; 2 a need is not set; 3 the store did not answer.
                                                          "limit": 1}, [])
                 prev = solar_day._one(stores.days, {"ct": ct, "order": "-day", "limit": 1}, [])
             except ledger.StoreUnavailable as e:
-                print("FAIL ct:%-18s %s" % (ct, e))
+                print(f"FAIL ct:{ct!s:<18} {e}")
                 bad.append("ct:" + ct)
                 continue
             if newest is None:
-                print("ok   ct:%-18s no history row yet — nothing to derive" % ct)
+                print(f"ok   ct:{ct!s:<18} no history row yet — nothing to derive")
                 continue
             through = solar_day.local_date(newest["as_of"], newest["tz"])
-            print("ok   ct:%-18s newest history %s (%s); %s" % (
+            print("ok   ct:{!s:<18} newest history {} ({}); {}".format(
                 ct, newest["as_of"], newest["tz"],
-                "newest day row %s" % str(prev["day"])[:10] if prev is not None else
+                "newest day row {}".format(str(prev["day"])[:10]) if prev is not None else
                 "no day row — the first span starts at its oldest history row"))
-            print("     ct:%-18s a run derives through %s"
-                  % (ct, (through - datetime.timedelta(days=1)).isoformat()))
-        print("\nstatus: %s" % ("ok" if not bad else "degraded  missing: %s" % bad))
+            print(f"     ct:{ct!s:<18} a run derives through {(through - datetime.timedelta(days=1)).isoformat()}")
+        print("\nstatus: %s" % ("ok" if not bad else f"degraded  missing: {bad}"))
         sys.exit(1 if bad else 0)
 
     if missing:
-        print("not configured: %s — declared in service.json, placed per ground; no defaults"
-              % ", ".join(missing), file=sys.stderr)
+        print("not configured: {} — declared in service.json, placed per ground; no defaults".format(", ".join(missing)), file=sys.stderr)
         sys.exit(2)
     try:
         keys = solar_day.cts(stores)
     except solar_day.NoCT as e:
-        print("not configured: %s" % e, file=sys.stderr)
+        print(f"not configured: {e}", file=sys.stderr)
         sys.exit(2)
     except ledger.StoreUnavailable as e:
-        print("inconclusive: %s" % e, file=sys.stderr)
+        print(f"inconclusive: {e}", file=sys.stderr)
         sys.exit(3)
     failed = []
     for key in keys:
@@ -281,7 +279,7 @@ Exit codes: 0 every CT derived; 2 a need is not set; 3 the store did not answer.
             _rows, said = solar_day.derive_ct(stores, key)
             print(said)
         except ledger.StoreUnavailable as e:
-            print("inconclusive: %s: %s" % (solar_day.ct_of(key), e), file=sys.stderr)
+            print(f"inconclusive: {solar_day.ct_of(key)}: {e}", file=sys.stderr)
             failed.append(key)
     sys.exit(3 if failed else 0)
 
@@ -523,7 +521,7 @@ Contract:
             list(pool.map(
                 lambda ip: subprocess.run(
                     ["ping", "-c1", "-W1", ip],
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
                 ),
                 hosts,
             ))
@@ -646,7 +644,7 @@ Contract:
         results.append(("path:ieee-oui-db", ok, OUI_CSV if ok else f"missing: {OUI_CSV}"))
 
         for canonical, binary in (("binary:iproute2", "ip"), ("binary:ping", "ping")):
-            found = subprocess.run(["which", binary], capture_output=True, text=True).stdout.strip()
+            found = subprocess.run(["which", binary], capture_output=True, text=True, check=False).stdout.strip()
             results.append((canonical, bool(found), found or f"missing: {binary}"))
 
         # The router lease door. Presence of each env by name; the wire is
@@ -675,10 +673,10 @@ Contract:
             # site IS handed in, the branch above asks for that site's three names BY NAME and
             # fails on each absence — which is the only ground where those names mean anything.
             results.append(("env:MIKROTIK_<SITE>_*", True,
-                            "NOT EXERCISED — which three names apply depends on the site, and "
+                            ("NOT EXERCISED — which three names apply depends on the site, and "
                             "no site is handed in here (see the SWEEP_SITE row above). On a "
                             "sweep ground the site arrives inline and each of its three names "
-                            "is checked and failed individually."))
+                            "is checked and failed individually.")))
             # Still non-empty, so the wire probe below is SKIPPED rather than run against a
             # site nobody named. It is a control-flow flag, not a verdict — the row above is
             # the verdict, and the first cut of this change dropped this line and would have
@@ -806,7 +804,8 @@ Contract:
 
 
     def main(argv):
-        ap = argparse.ArgumentParser()
+        ap = argparse.ArgumentParser(prog="rakhwala.py sweep", description=DOC,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
         ap.add_argument("--dry-run", action="store_true",
                         help="sweep and print this run's sightings; read and write no store")
         ap.add_argument("--check", action="store_true",
@@ -1010,11 +1009,10 @@ def dark_reach_row(address, port, refused, answered):
     device while `answered` other gateways answer from this ground (rc 3, never a rollback);
     this ground's network, and red, when none does."""
     if answered:
-        return True, True, ("%s does NOT answer on tcp/%d (%s) — a device, not this ground: %d "
-                            "other gateway(s) answer from here" % (address, port, refused,
-                                                                   answered))
-    return False, False, ("%s does NOT answer on tcp/%d (%s) — and no gateway answers from this "
-                          "ground, so its network is at fault" % (address, port, refused))
+        return True, True, (f"{address} does NOT answer on tcp/{int(port)} ({refused}) — a device, not this ground: {int(answered)} "
+                            "other gateway(s) answer from here")
+    return False, False, (f"{address} does NOT answer on tcp/{int(port)} ({refused}) — and no gateway answers from this "
+                          "ground, so its network is at fault")
 
 
 def cmd_api(argv):
@@ -1095,8 +1093,7 @@ def cmd_api(argv):
         # wrong reports this too, by name.
         _needs = []
         row("manifest:service.json", False,
-            "cannot be read (%s) — the lists below are derived from it, so there are none"
-            % e)
+            f"cannot be read ({e}) — the lists below are derived from it, so there are none")
     import ownership as _own
     import start as _start
     _own.reset()
@@ -1106,7 +1103,7 @@ def cmd_api(argv):
         _owned = frozenset()
     else:
         row("env:" + _own.OWNS_NEED, True,
-            "%d reach(es) owned%s" % (len(_owned), (": " + ", ".join(sorted(_owned)))
+            "{} reach(es) owned{}".format(len(_owned), (": " + ", ".join(sorted(_owned)))
                                       if _owned else " — this instance writes no device"))
     if _own.directory() is None and _own.error() and _own.DIRECTORY_NEED in (_own.error() or ""):
         row("env:" + _own.DIRECTORY_NEED, False, "NOT SET — " + _own.error())
@@ -1120,8 +1117,8 @@ def cmd_api(argv):
         value = os.environ.get(name, "")
         reach = r.get("reach")
         if reach and reach not in _owned:
-            row("env:" + name, True, "not-owned — %s is not this instance's reach, so its "
-                "credential is not rendered here" % reach)
+            row("env:" + name, True, f"not-owned — {reach} is not this instance's reach, so its "
+                "credential is not rendered here")
             continue
         shown = r.get("kind") in ("config", "service", "path", "mount")
         if r.get("required") is False:
@@ -1148,23 +1145,21 @@ def cmd_api(argv):
             _n = _h.numbers()
             _red = _h.problems()
             row("hold:" + _h.name, not _red,
-                "ttl %ss, budget %ss, floor %ss, period %ss, %s request(s) a period, %s a day "
-                "(ceiling %s)%s" % (_n["ttl"], _n["budget"], _n["floor"], _n["period"],
+                "ttl {}s, budget {}s, floor {}s, period {}s, {} request(s) a period, {} a day "
+                "(ceiling {}){}".format(_n["ttl"], _n["budget"], _n["floor"], _n["period"],
                                     _n["requests_per_period"], _n["requests_a_day"],
                                     _n["ceiling"], ("" if not _red else " — " + "; ".join(_red))))
     except Exception as e:                                        # noqa: BLE001
-        row("holds", False, "the hold numbers could not be read: %s: %s" % (type(e).__name__, e))
+        row("holds", False, f"the hold numbers could not be read: {type(e).__name__}: {e}")
     # THE ALARM.COM REACH'S CONSTANTS: the mint's deadline, the stream's bound and
     # the cancel limit beside the HTTP library's own socket close wait, which it must exceed.
     try:
         import wire_adc as _adc
         _wait = _adc.socket_close_wait()
         row("adc:stream", _wait is not None and _adc.STREAM_CANCEL_LIMIT_SECONDS > _wait,
-            "bound %ss, cancel limit %ss, socket close wait %ss (aiohttp), mint deadline %ss"
-            % (_adc.SOCKET_MAX_SECONDS, _adc.STREAM_CANCEL_LIMIT_SECONDS, _wait,
-               _adc.MINT_DEADLINE_SECONDS))
+            f"bound {_adc.SOCKET_MAX_SECONDS}s, cancel limit {_adc.STREAM_CANCEL_LIMIT_SECONDS}s, socket close wait {_wait}s (aiohttp), mint deadline {_adc.MINT_DEADLINE_SECONDS}s")
     except Exception as e:                                        # noqa: BLE001
-        row("adc:stream", False, "%s: %s" % (type(e).__name__, e))
+        row("adc:stream", False, f"{type(e).__name__}: {e}")
     # The numbers of the credentials' mirror, where the household has one.
     import homes
     _mirror = homes.own("mirror")
@@ -1182,15 +1177,12 @@ def cmd_api(argv):
             # rc 3, never a rollback.
             # A 4xx is Google refusing the credential, and stays a FAIL.
             if isinstance(e, urllib.error.HTTPError) and e.code < 500:
-                row("adc:mailbox", False, "the mailbox refused the credential: %s: %s"
-                    % (type(e).__name__, str(e)[:200]))
+                row("adc:mailbox", False, f"the mailbox refused the credential: {type(e).__name__}: {str(e)[:200]}")
             else:
                 inconclusive.append("adc:mailbox")
-                row("adc:mailbox", True, "the mailbox did not answer: %s: %s"
-                    % (type(e).__name__, str(e)[:200]))
+                row("adc:mailbox", True, f"the mailbox did not answer: {type(e).__name__}: {str(e)[:200]}")
         except Exception as e:                                    # noqa: BLE001
-            row("adc:mailbox", False, "the mailbox did not answer: %s: %s"
-                % (type(e).__name__, str(e)[:200]))
+            row("adc:mailbox", False, f"the mailbox did not answer: {type(e).__name__}: {str(e)[:200]}")
 
     # ---- 3. THE GATEWAYS. The register opens these on every composition.
     try:
@@ -1215,7 +1207,7 @@ def cmd_api(argv):
                 targets.append((kind, r["address"], port, r.get("driver")))
     except Exception as e:  # noqa: BLE001
         targets = []
-        row("register:overlay", False, "cannot read the gateways of homes.json — %s" % e)
+        row("register:overlay", False, f"cannot read the gateways of homes.json — {e}")
     # A DEVICE THAT DOES NOT ANSWER IS INCONCLUSIVE, NOT THE GROUND'S RED (the verdict's own
     # contract below: "a vendor or a device did not answer ... rc 3, never a rollback"). On
     # One hung gateway must not roll a deploy back.
@@ -1225,7 +1217,7 @@ def cmd_api(argv):
     for kind, address, port, driver in targets:
         try:
             with socket.create_connection((address, port), timeout=args.timeout):
-                row("reach:" + address, True, "%s answers on tcp/%d (%s)" % (address, port, kind))
+                row("reach:" + address, True, f"{address} answers on tcp/{int(port)} ({kind})")
             answered += 1
             continue
         except OSError as e:
@@ -1274,10 +1266,10 @@ def cmd_api(argv):
         import ceilings as _ceil
         for _kind, _info in _ceil.table().items():
             row("wire:" + _kind, True, ", ".join(
-                "%s %ss×%s" % (_c, _t, _n) for _c, (_t, _n) in _info["classes"].items())
-                + "; login term %ss" % _info["login"])
+                f"{_c} {_t}s×{_n}" for _c, (_t, _n) in _info["classes"].items())
+                + "; login term {}s".format(_info["login"]))
     except Exception as e:                                        # noqa: BLE001
-        row("wire:constants", False, "%s: %s" % (type(e).__name__, e))
+        row("wire:constants", False, f"{type(e).__name__}: {e}")
     base = (os.environ.get("RAKHWALA_API_URL") or "").rstrip("/")
     if not base:
         row("latency:doors", True,
@@ -1316,7 +1308,7 @@ def cmd_api(argv):
             # THE WARMING KEY, read as a key: every hold with nothing held.
             for _w in body.get("warming") or []:
                 row("warming:" + str(_w.get("hold")), True,
-                    "nothing held, attempt %s%s" % (_w.get("attempt"),
+                    "nothing held, attempt {}{}".format(_w.get("attempt"),
                                                   (" — " + str(_w.get("last_error"))[:160])
                                                   if _w.get("last_error") else ""))
             # EACH REACH'S MEASURED CYCLE BESIDE ITS PERIOD: a cycle longer than
@@ -1325,24 +1317,22 @@ def cmd_api(argv):
                 _c, _p = _r.get("cycle_seconds"), _r.get("period")
                 if _c is None:
                     row("reach:" + str(_r.get("reach")), True,
-                        "NOT EXERCISED — no measured cycle yet (%s)" % _r.get("state"))
+                        "NOT EXERCISED — no measured cycle yet ({})".format(_r.get("state")))
                     continue
                 row("reach:" + str(_r.get("reach")), _p is None or _c <= _p,
-                    "cycle %.1fs, period %s, %s, depth %s"
-                    % (_c, ("%ss" % _p) if _p is not None else "underived", _r.get("state"),
+                    "cycle {:.1f}s, period {}, {}, depth {}".format(_c, (f"{_p}s") if _p is not None else "underived", _r.get("state"),
                        _r.get("depth")))
                 for _k in _r.get("meta_unanswered") or []:
                     row("meta:" + _k, True, "its identity read has not answered; re-read on "
-                        "each answering cycle of %s until it does" % _r.get("reach"))
+                        "each answering cycle of {} until it does".format(_r.get("reach")))
                 _und = _r.get("undeclared") or {}
                 if _und:
                     row("undeclared:" + str(_r.get("reach")), True,
-                        "%d undeclared served key(s), dropped: %s"
-                        % (sum(len(v) for v in _und.values()),
+                        "{} undeclared served key(s), dropped: {}".format(int(sum(len(v) for v in _und.values())),
                            "; ".join(f"{t}: {', '.join(v)}" for t, v in _und.items())[:200]))
                 for _k in _r.get("asleep") or []:
-                    row("asleep:" + _k, True, "asleep — its LAN route went unanswered on %s, "
-                        "which a device that sleeps is not red for" % _r.get("reach"))
+                    row("asleep:" + _k, True, "asleep — its LAN route went unanswered on {}, "
+                        "which a device that sleeps is not red for".format(_r.get("reach")))
                 # THE REACH'S HISTORY WRITER: cycles waiting for the store,
                 # cycles a full queue dropped, and a `tz` past its age — the reach and since when.
                 if "history-behind" in _r:
@@ -1350,44 +1340,40 @@ def cmd_api(argv):
                     # yet: the queue is in memory, and a restart loses what it holds.
                     _hb, _hd = _r.get("history-behind") or 0, _r.get("history-depth-derived")
                     row("history:behind:" + str(_r.get("reach")), _hd is None or _hb <= _hd,
-                        "%s cycle(s) wait for the store, of %s the queue holds%s"
-                        % (_hb, _r.get("history-depth"),
+                        "{} cycle(s) wait for the store, of {} the queue holds{}".format(_hb, _r.get("history-depth"),
                            (" — " + str(_r.get("history-error"))[:200])
                            if _r.get("history-error") else ""))
                     _hl = _r.get("history-lost") or 0
                     row("history:lost:" + str(_r.get("reach")), not _hl,
-                        "none" if not _hl else "%s dropped: a cycle by a full queue, or a row "
-                        "the store refused (`ledger-refused` in the journal)" % _hl)
+                        "none" if not _hl else f"{_hl} dropped: a cycle by a full queue, or a row "
+                        "the store refused (`ledger-refused` in the journal)")
                     if _r.get("history-tz"):
                         row("history:tz:" + str(_r.get("reach")), False,
                             str(_r.get("history-tz"))[:240])
                 # EACH ACTION'S CEILINGS ON THE REACH: the span, the reach's ceiling with
                 # the fair lock's term per take, and `deadline`'s default — or absent, by name.
                 for _v, _c in (_r.get("ceilings") or {}).items():
-                    row("ceiling:%s:%s" % (_r.get("reach"), _v), True,
+                    row("ceiling:{}:{}".format(_r.get("reach"), _v), True,
                         "absent — the reach's listing has not landed, so an act sent with no "
                         "deadline is not dropped" if _c == "absent" else
-                        "span %ss, ceiling %ss (%s takes × depth %s × %ss), deadline default %ss"
-                        % (_c["span"], _c["ceiling"], _c["takes"], _r.get("depth"), _c["take"],
+                        "span {}s, ceiling {}s ({} takes × depth {} × {}s), deadline default {}s".format(_c["span"], _c["ceiling"], _c["takes"], _r.get("depth"), _c["take"],
                            _c["deadline_default"]))
                 if _r.get("token_wait_until"):
                     row("token-wait:" + str(_r.get("reach")), True,  # pragma: allowlist secret
-                        "a refused token or refresh: nothing is sent on the reach until %s"
-                        % _r.get("token_wait_until"))
+                        "a refused token or refresh: nothing is sent on the reach until {}".format(_r.get("token_wait_until")))
                     inconclusive.append("token-wait:" + str(_r.get("reach")))  # pragma: allowlist secret
                 if _r.get("sign_in_floor_until"):
                     row("sign-in-floor:" + str(_r.get("reach")), True,
-                        "a read met the sign-in floor; no sign-in is sent until %s"
-                        % _r.get("sign_in_floor_until"))
+                        "a read met the sign-in floor; no sign-in is sent until {}".format(_r.get("sign_in_floor_until")))
             # THE PORTAL'S KEPT LANDING: the last non-JSON answer the TCC wire met,
             # named by its path where it is neither the sign-in page nor an error page.
             _land = body.get("tcc_landing")
             if _land:
-                row("tcc:landing", True, "%s at %s — %s" % (_land.get("path"), _land.get("at"),
+                row("tcc:landing", True, "{} at {} — {}".format(_land.get("path"), _land.get("at"),
                                                            _land.get("kind")))
             if body.get("pool_tokens") is not None:
-                row("pool:tokens", True, "%s token(s): the derived depths plus one per store "
-                    "hold, no headroom" % body.get("pool_tokens"))
+                row("pool:tokens", True, "{} token(s): the derived depths plus one per store "
+                    "hold, no headroom".format(body.get("pool_tokens")))
             # WHAT THE STORE TOOK WHILE ITS DATABASE WAS AWAY AND COULD NOT KEEP AFTERWARDS: it was
             # answered `saved`, so nothing else would ever say it was not.
             import environment
@@ -1395,13 +1381,13 @@ def cmd_api(argv):
             try:
                 _cl = keep.clashed("api")
                 row("store:clashed", not _cl, "none" if not _cl else
-                    "%d held save(s) were not kept: %s" % (len(_cl), str(_cl[:3])[:300]))
+                    f"{len(_cl)} held save(s) were not kept: {str(_cl[:3])[:300]}")
             except (keep.KeepError, environment.StoreWorldRefusal) as _e:
-                row("store:clashed", True, "not asked — %s" % str(_e)[:200])
+                row("store:clashed", True, f"not asked — {str(_e)[:200]}")
             for _m in body.get("mirror") or []:
                 row("mirror:" + str(_m.get("reach")),
                     _m.get("verdict") not in ("local-only", "mismatch"),
-                    "%s (calls %s, pages %s)" % (_m.get("verdict"), _m.get("calls"),
+                    "{} (calls {}, pages {})".format(_m.get("verdict"), _m.get("calls"),
                                                  _m.get("pages")))
             # A NO-REACH INSTANCE'S FRONT: its composition doors are timed only
             # while `front: held`; otherwise they are NOT EXERCISED naming it, rc 3.
@@ -1419,7 +1405,7 @@ def cmd_api(argv):
             if comp == "failed":
                 inconclusive.append("composition")
             if body.get("another_servers"):
-                row("another-servers", True, "%s: %s" % (
+                row("another-servers", True, "{}: {}".format(
                     "gateways this server does not own",
                     ", ".join(x.get("reach", "?") for x in body["another_servers"])))
             row("composition", comp in ("held", "warming", "failed"),
@@ -1445,14 +1431,13 @@ def cmd_api(argv):
             # THE COMMAND LEDGER'S WRITER: accepted acts whose rows
             # wait for the store, and rows a full queue lost to the journal.
             if "ledger-behind" in body:
-                row("ledger:behind", True, "%s row(s) wait for the store%s"
-                    % (body.get("ledger-behind"),
+                row("ledger:behind", True, "{} row(s) wait for the store{}".format(body.get("ledger-behind"),
                        (" — " + str(body.get("ledger-error"))[:200])
                        if body.get("ledger-error") else ""))
                 lost = body.get("ledger-lost") or 0
                 row("ledger:lost", not lost,
-                    "none" if not lost else "%s row(s) lost to a full queue — each is written "
-                    "whole to the journal as `ledger-lost`, to be imported" % lost)
+                    "none" if not lost else f"{lost} row(s) lost to a full queue — each is written "
+                    "whole to the journal as `ledger-lost`, to be imported")
             if comp == "warming":
                 warming = "composition warming"
             elif comp == "failed":
@@ -1518,10 +1503,10 @@ def cmd_api(argv):
     bad = 0
     for name, ok, detail in rows:
         mark = "ok  " if ok and name not in inconclusive else ("INC " if ok else "FAIL")
-        print("%s  %-32s %s" % (mark, name, detail))
+        print(f"{mark}  {name!s:<32} {detail}")
         bad += 0 if ok else 1
     if bad:
-        print("\n%d prerequisite(s) unmet — this ground cannot serve the API half yet." % bad)
+        print(f"\n{int(bad)} prerequisite(s) unmet — this ground cannot serve the API half yet.")
     elif inconclusive:
         # THE CAUSE IS NAMED, the store beside a vendor or a device: a row the
         # validator refuses is the store behind the register job's corrections, not a subject
@@ -1776,12 +1761,12 @@ def cmd_register(argv):
         # the two can come apart.
         for k, v in (("KHAJANA_URL", os.environ.get("KHAJANA_URL")),
                      ("KHAJANA_KEY_JOBS", os.environ.get("KHAJANA_KEY_JOBS"))):   # pragma: allowlist secret
-            print("%-4s env:%s" % ("ok" if v else "FAIL", k))
+            print("{!s:<4} env:{}".format("ok" if v else "FAIL", k))
             if not v:
                 bad.append(k)
         try:
             _told = register_publish.store_usable()
-            print("%-4s store:kinds          %s" % (
+            print("{!s:<4} store:kinds          {}".format(
                 "ok" if not _told else "FAIL",
                 "the key is known, and every kind is described as schema.json declares it"
                 if not _told else f"{len(_told)} disagreement(s) — `register --publish` describes "
@@ -1791,11 +1776,11 @@ def cmd_register(argv):
             if _told:
                 bad.append("store:kinds")
         except register_publish.StoreRefused as e:
-            print("FAIL store:kinds          %s" % e)
+            print(f"FAIL store:kinds          {e}")
             bad.append("store:kinds")
         except Exception as e:  # noqa: BLE001 — a check names its failure, it does not die
             print("warn store:kinds          the store did not answer, so this says nothing "
-                  "about the key: %s" % e)
+                  f"about the key: {e}")
         # EACH TABLE IS READ ONCE. One paged read of
         # every table this check grades — the register's six, the eight information tables, the
         # sweep's two — held in the register and estate holds, so every grade below, the
@@ -1816,7 +1801,7 @@ def cmd_register(argv):
             estate_store._leases_held.hold({"sweep_leases": got[LEASE]})
             counts = {k: len(got[t]) for k, t in ALL.items()}
             empty = [n for n, c in counts.items() if not c]
-            print("%-4s store:read-back      %s" % ("ok" if not empty else "warn",
+            print("{!s:<4} store:read-back      {}".format("ok" if not empty else "warn",
                   ", ".join(f"{n} {c}" for n, c in counts.items())))
             if empty:
                 print(f"      the store answers but holds no rows for {', '.join(empty)} — "
@@ -1834,7 +1819,7 @@ def cmd_register(argv):
         try:
             _v = front.health()
             _comp = _v.get("composition")
-            print("%-4s front:composition   %s" % (
+            print("{!s:<4} front:composition   {}".format(
                 "ok" if _comp == "held" else "warn",
                 {"held": "held — the job would publish"
                          + (f"; {', '.join(x.get('gateway', '?') for x in _v['composition_lost'])}"
@@ -1861,7 +1846,7 @@ def cmd_register(argv):
                 print(f"warn compose:lost-family  {u.get('family')}: {str(u.get('reason'))[:120]} "
                       f"(fills {', '.join(u.get('types') or [])})")
             keyless = [r for r in sets["devices"] if not r.get("key")]
-            print("%-4s compose: %s" % ("FAIL" if keyless else "ok",
+            print("{!s:<4} compose: {}".format("FAIL" if keyless else "ok",
                   ", ".join(f"{k} {len(v)}" for k, v in sets.items())))
             if keyless:
                 bad.append("keyless-devices")
@@ -1870,7 +1855,7 @@ def cmd_register(argv):
                 print(f"warn  '{name}' carries key(s) the store has no column for: {keys} — "
                       f"a new register field needs a column in schema.json")
             refused = register_publish.reach_refusals(sets["routes"], set(register_store.reaches()))
-            print("%-4s reach               %s" % (
+            print("{!s:<4} reach               {}".format(
                 "ok" if not refused else "FAIL",
                 f"every one of {len(sets['routes'])} route(s) names a reach that has a row"
                 if not refused else f"{len(refused)} route(s) the publish would refuse"))
@@ -1905,7 +1890,7 @@ def cmd_register(argv):
                     _sets["devices"] = devices
                 _refused = register_validate.grade(_sets)
                 _names = register_validate.refused_names(_refused)
-                print("%-4s validator           %s" % (
+                print("{!s:<4} validator           {}".format(
                     "ok" if not _refused else "FAIL",
                     f"{sum(len(v) for v in _sets.values())} row(s) graded against schema.json; "
                     "none refused" if not _refused else
@@ -1920,7 +1905,7 @@ def cmd_register(argv):
                 _reaches = register_store.reaches(rows={"reach": stored.get("haReach") or []})
                 for _k, _p in register_validate.derived_periods(
                         _sets["device_types"], _sets["drivers"], devices, _reaches).items():
-                    print("ok   reach:period         %s: %s" % (_k, (
+                    print("ok   reach:period         {}: {}".format(_k, (
                         "no period — every field it carries is `meta`, so it never cycles"
                         if _p["period"] is None else
                         f"derived {_p['derived']:g}s, floor "
@@ -1948,7 +1933,7 @@ def cmd_register(argv):
             for d in devices:
                 if d.get("key") not in held_keys:
                     new_by_type.setdefault(d.get("type") or "(none)", []).append(d.get("name"))
-            print("%-4s store:not-yet-held   %s" % (
+            print("{!s:<4} store:not-yet-held   {}".format(
                 "ok", "every composed row is held" if not new_by_type else
                 ", ".join(f"{t} {len(v)}" for t, v in sorted(new_by_type.items()))
                 + " — rows a publish would newly serve"))
@@ -1969,10 +1954,10 @@ def cmd_register(argv):
             if stored is None:
                 raise register_publish.PublishError("the store did not answer — see above")
             if unreachable:
-                print("warn store:row-for-row    NOT COMPARED — %d gateway family(ies) did "
+                print(f"warn store:row-for-row    NOT COMPARED — {len(unreachable)} gateway family(ies) did "
                       "not answer, so this compose is partial and every device behind them "
                       "would read as a row the store invented. Named above as "
-                      "compose:lost-family." % len(unreachable))
+                      "compose:lost-family.")
                 raise _SkipComparison()
             five = {k: stored[t] for k, t in register_publish.SETS_TO_TABLE.items()}
             # ANOTHER SERVER'S ROWS ARE ITS OWN CHECK'S: here they are what the store held
@@ -1991,7 +1976,7 @@ def cmd_register(argv):
             probs, covered = register_publish.compare_rows(sets, five)
             drift = covered.pop("$drift", {})
             size = ", ".join(f"{n} {r} rows/{c} cells" for n, (r, c) in covered.items())
-            print("%-4s store:row-for-row    %s" % ("ok" if not probs else "FAIL", size))
+            print("{!s:<4} store:row-for-row    {}".format("ok" if not probs else "FAIL", size))
             for pr in probs[:20]:
                 print(f"      {pr}")
             if len(probs) > 20:
@@ -1999,13 +1984,11 @@ def cmd_register(argv):
             if probs:
                 bad.append("store:row-for-row")
             if drift:
-                print("      store is older than the sweep on %s — %s. Not a fault; the "
-                      "next publish closes it."
-                      % (", ".join(f"{k} x{v}" for k, v in sorted(drift.items())),
+                print("      store is older than the sweep on {} — {}. Not a fault; the "
+                      "next publish closes it.".format(", ".join(f"{k} x{v}" for k, v in sorted(drift.items())),
                          "discovered columns only"))
             sent_g, held_g = register_publish.gateway_id_coverage(sets, five)
-            print("%-4s store:gateway_id     composed %d route(s) carry one, store holds %d"
-                  % ("ok" if sent_g and sent_g == held_g else "FAIL", sent_g, held_g))
+            print("{!s:<4} store:gateway_id     composed {} route(s) carry one, store holds {}".format("ok" if sent_g and sent_g == held_g else "FAIL", int(sent_g), int(held_g)))
             if not (sent_g and sent_g == held_g):
                 bad.append("store:gateway_id")
         except _SkipComparison:
@@ -2031,7 +2014,7 @@ def cmd_register(argv):
             # genuinely hold no leases — but it is the shape the retirement bug made, so
             # it is called out rather than left for a reader to notice a number changed.
             mark = "ok  " if len(per) > 1 else "warn"
-            print("%-4s  store:by-site %-14s %s%s" % (
+            print("{!s:<4}  store:by-site {!s:<14} {}{}".format(
                 mark, name, ", ".join(f"{k} {v}" for k, v in sorted(per.items())),
                 "" if len(per) > 1 else
                 "  — ONE SITE ONLY. Either the other has nothing, or a whole-set write "
@@ -2049,8 +2032,7 @@ def cmd_register(argv):
             lag = register_snapshot.behind(snap, live)
             stamp_s = ("UNSTAMPED" if not stamp else
                        f"stamp {stamp.get('world')} {stamp.get('read_at')}")
-            print("%-4s snapshot              %s; %d row(s) differ from this store"
-                  % ("ok" if not lag else "warn", stamp_s, len(lag)))
+            print("{!s:<4} snapshot              {}; {} row(s) differ from this store".format("ok" if not lag else "warn", stamp_s, len(lag)))
             for t, k, what in lag[:20]:
                 print(f"      snapshot-behind {t} {'/'.join(str(x) for x in k)}: {what}")
             if len(lag) > 20:
@@ -2064,7 +2046,7 @@ def cmd_register(argv):
         unkeyed = [({register_publish._norm_key(k): v for k, v in r.items()}).get("item")
                    for r in (stored or {}).get("haEstateCredential") or []
                    if not ({register_publish._norm_key(k): v for k, v in r.items()}).get("key")]
-        print("%-4s store:credential-keys %s" % (
+        print("{!s:<4} store:credential-keys {}".format(
             "ok" if not unkeyed else "FAIL",
             "every live credential row carries its key" if not unkeyed else
             f"{len(unkeyed)} live row(s) carry no key — the seed has not landed: "
@@ -2087,7 +2069,7 @@ def cmd_register(argv):
                     claims.append("$excluded")
                 if len(claims) > 1:
                     twice.append(f"{n} <- {', '.join(claims)}")
-            print("%-4s classifier:disjoint  %s" % (
+            print("{!s:<4} classifier:disjoint  {}".format(
                 "ok" if not twice else "FAIL",
                 f"{len(names)} name(s), each claimed by at most one rule" if not twice
                 else f"{len(twice)} name(s) two rules claim"))
@@ -2096,7 +2078,7 @@ def cmd_register(argv):
             if twice:
                 bad.append("classifier:disjoint")
             uncl = sorted(d.get("name") for d in devices if d.get("type") == "unclassified")
-            print("%-4s classifier:unclassified %d%s" % (
+            print("{!s:<4} classifier:unclassified {}{}".format(
                 "ok" if not uncl else "warn", len(uncl),
                 (": " + ", ".join(uncl)) if uncl else ""))
             swept = register._sweep_rows()
@@ -2136,7 +2118,7 @@ def cmd_register(argv):
             with _cf.ThreadPoolExecutor(max_workers=8) as _pool:
                 answered = list(_pool.map(_resolves, named))
             dead = [f"{n}: {why}" for n, why in answered if why]
-            print("%-4s address:names        %s" % (
+            print("{!s:<4} address:names        {}".format(
                 "ok" if not dead else "FAIL",
                 f"{len(named)} named route address(es) resolve here" if not dead
                 else f"{len(dead)} of {len(named)} do not resolve on this ground"))
@@ -2151,7 +2133,7 @@ def cmd_register(argv):
                              and r.get("driver") not in register.DAEMON_ROUTED_DRIVERS
                              for r in d.get("routes") or [])
                       and not (d.get("network") or {}).get("ip")]
-            print("%-4s address:endpoints    %s" % (
+            print("{!s:<4} address:endpoints    {}".format(
                 "ok" if not unseen else "FAIL",
                 "every device that is its own endpoint has a lease or an observed ip"
                 if not unseen else "a device the last sweep did not see: " + ", ".join(unseen)))
@@ -2188,10 +2170,10 @@ def cmd_register(argv):
             unlisted = [k for k in fixture
                         if k in live_dev and not live_dev[k].get("curatedcolumns")]
             gone = [k for k in fixture if k not in live_dev]
-            print("%-4s seed:landing         %d fixture row(s): %d live and listed, %d live "
-                  "and unlisted, %d not live" % (
+            print("{!s:<4} seed:landing         {} fixture row(s): {} live and listed, {} live "
+                  "and unlisted, {} not live".format(
                       "ok" if not unlisted else "FAIL", len(fixture),
-                      len(fixture) - len(unlisted) - len(gone), len(unlisted), len(gone)))
+                      int(len(fixture) - len(unlisted) - len(gone)), len(unlisted), len(gone)))
             for k in unlisted[:20]:
                 print(f"      UNLISTED {k}")
             for k in gone[:20]:
@@ -2223,9 +2205,8 @@ def cmd_register(argv):
                           f"({c.get('ticket', 'no ticket')}) — delete this entry")
                 for c, why in unm:
                     print(f"      UNMATCHED   {_correction_name(c)} {register_publish.correction_address(c)} — {why}")
-                print("%-4s corrections         %d declared: %d outstanding, %d already "
-                      "landed, %d unmatched"
-                      % ("FAIL" if unm else ("warn" if out else "ok"),
+                print("{!s:<4} corrections         {} declared: {} outstanding, {} already "
+                      "landed, {} unmatched".format("FAIL" if unm else ("warn" if out else "ok"),
                          len(corrections), len(out), len(res), len(unm)))
                 if unm:
                     bad.append("corrections")
@@ -2237,13 +2218,13 @@ def cmd_register(argv):
         # dns, tcp, tls, first byte. An instrument; it reports and never fails the check.
         _phase_url = os.environ.get("KHAJANA_URL") or ""
         if _phase_url:
-            print("ok   store:phases        %s" % _store_phase_probe(
-                _phase_url.rstrip("/") + "/v1/health"))
+            print("ok   store:phases        {}".format(_store_phase_probe(
+                _phase_url.rstrip("/") + "/v1/health")))
 
         # WHAT THIS CHECK COST: its requests, counted where they are made, and its
         # duration, measured — never computed.
-        print("ok   check:cost          %d store request(s), %d front request(s), %.1fs" % (
-            register_publish.READS["requests"], front.READS["requests"],
+        print("ok   check:cost          {} store request(s), {} front request(s), {:.1f}s".format(
+            int(register_publish.READS["requests"]), int(front.READS["requests"]),
             _time.monotonic() - _started))
         # THE VERDICT LAST, BY NAME. The run door serves this output's TAIL, so a failing row and
         # its reasons printed early can be cut off — every red block is said again here, above the
@@ -2582,8 +2563,7 @@ Exit codes: 0 both steps passed; 1 a step failed (the step is named); 2 a need i
              ("KHAJANA_URL", os.environ.get("KHAJANA_URL")))
     missing = [n for n, v in needs if not v]
     if missing:
-        print("not configured: %s — declared in service.json, placed per ground; no defaults"
-              % ", ".join(missing))
+        print("not configured: {} — declared in service.json, placed per ground; no defaults".format(", ".join(missing)))
         sys.exit(2)
     failed = []
 
@@ -2593,11 +2573,10 @@ Exit codes: 0 both steps passed; 1 a step failed (the step is named); 2 a need i
         # The door answers {"devices": [...], ...} (api/main.py register_devices).
         rows = rows.get("devices") if isinstance(rows, dict) else rows
         ok = isinstance(rows, list) and len(rows) > 0
-        print("%-4s step 1 register: GET /v1/register/devices answered %d row(s)"
-              % ("ok" if ok else "FAIL", len(rows) if isinstance(rows, list) else 0))
+        print("{!s:<4} step 1 register: GET /v1/register/devices answered {} row(s)".format("ok" if ok else "FAIL", int(len(rows) if isinstance(rows, list) else 0)))
     except (door.Refused, door.Unreachable, door.NotConfigured) as e:
         ok = False
-        print("FAIL step 1 register: GET /v1/register/devices: %s" % str(e)[:300])
+        print(f"FAIL step 1 register: GET /v1/register/devices: {str(e)[:300]}")
     if not ok:
         failed.append("register")
 
@@ -2613,17 +2592,16 @@ Exit codes: 0 both steps passed; 1 a step failed (the step is named); 2 a need i
         stores.days.put_day(mine)
         back = solar_day._one(stores.days, {"ct": mine["ct"], "day": mine["day"], "limit": 1}, [])
         same = back is not None and all(str(back.get(k)) == str(mine[k]) for k in fields)
-        print("%-4s step 2 write: solar_day %s %s PUT back and read %s"
-              % ("ok" if same else "FAIL", mine["ct"], str(mine["day"])[:10],
+        print("{!s:<4} step 2 write: solar_day {} {} PUT back and read {}".format("ok" if same else "FAIL", mine["ct"], str(mine["day"])[:10],
                  "equal" if same else "DIFFERENT"))
         ok = same
     except ledger.StoreUnavailable as e:
         ok = False
-        print("FAIL step 2 write: %s" % str(e)[:300])
+        print(f"FAIL step 2 write: {str(e)[:300]}")
     if not ok:
         failed.append("write")
 
-    print("\nstatus: %s" % ("ok" if not failed else "red  failed: %s" % failed))
+    print("\nstatus: %s" % ("ok" if not failed else f"red  failed: {failed}"))
     sys.exit(1 if failed else 0)
 
 
@@ -2695,13 +2673,12 @@ def main():
         print(DOC_MAIN.strip())
         print("\nsubcommands:")
         for name, (_, blurb) in COMMANDS.items():
-            print("    %-8s %s" % (name, blurb))
+            print(f"    {name!s:<8} {blurb}")
         print("\nEach subcommand takes its own flags: rakhwala.py <subcommand> --help")
         sys.exit(0 if len(sys.argv) > 1 else 2)
     name = sys.argv[1]
     if name not in COMMANDS:
-        sys.exit("rakhwala.py: unknown subcommand %r — one of: %s"
-                 % (name, ", ".join(COMMANDS)))
+        sys.exit("rakhwala.py: unknown subcommand {!r} — one of: {}".format(name, ", ".join(COMMANDS)))
     # THE ROLE'S NEEDS, BEFORE ANYTHING RUNS. The role is the
     # manifest entry this argv derives; a check reports its own rows and is not refused here.
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "api"))

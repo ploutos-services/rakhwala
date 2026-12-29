@@ -25,7 +25,7 @@ def run(code, folder=None, args=()):
     if folder is not None:
         env["RAKHWALA_SETTINGS"] = str(folder)
     argv = [sys.executable, "-c", code] if code else [sys.executable, str(ROOT / "rakhwala.py"), *args]
-    return subprocess.run(argv, cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
+    return subprocess.run(argv, cwd=ROOT, env=env, capture_output=True, text=True, timeout=60, check=False)
 
 
 READS = """

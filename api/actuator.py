@@ -171,7 +171,7 @@ def _parse_identity(identity):
 def _git(*args):
     try:
         out = subprocess.run(
-            ["git", "-C", str(FOLDER), *args], capture_output=True, text=True, timeout=5
+            ["git", "-C", str(FOLDER), *args], capture_output=True, text=True, timeout=5, check=False
         )
         return out.stdout.strip() or None
     except Exception:
@@ -529,12 +529,12 @@ def _lease_notes():
     """
     seen = register.leases_state()
     if seen.get("error"):
-        return [f"the lease table did not answer, so every device is served with a null "
-                f"address: {_safe_detail(seen['error'])}"]
+        return [(f"the lease table did not answer, so every device is served with a null "
+                f"address: {_safe_detail(seen['error'])}")]
     if seen.get("held") and not seen.get("addresses"):
-        return ["the lease table answered with no addresses, so every device is served with "
+        return [("the lease table answered with no addresses, so every device is served with "
                 "a null address. The sweep rewrites ha_sweep_lease nightly; an empty table "
-                "means that write, or the read, lost the rows."]
+                "means that write, or the read, lost the rows.")]
     return []
 
 

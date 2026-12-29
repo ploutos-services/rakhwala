@@ -59,7 +59,7 @@ def mailbox_line(token_uri):
                        "refresh_token": "suite-rt", "token_uri": token_uri})  # pragma: allowlist secret
     env = dict(os.environ, ADC_OTP_GMAIL_JSON=blob)
     p = subprocess.run([sys.executable, str(REPO / "rakhwala.py"), "api", "--check"],
-                       capture_output=True, text=True, timeout=180, cwd=str(REPO), env=env)
+                       capture_output=True, text=True, timeout=180, cwd=str(REPO), env=env, check=False)
     lines = [ln for ln in p.stdout.splitlines() if " adc:mailbox " in ln + " "]
     return (lines[0] if lines else ""), p.stdout
 

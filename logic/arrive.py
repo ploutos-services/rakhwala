@@ -94,8 +94,8 @@ def darkness(readings, now=None):
         clock = _hms(cells["clock"]["value"]) + int(max(0.0, age))
         sunset, sunrise = _hms(cells["sunset"]["value"]), _hms(cells["sunrise"]["value"])
     except (TypeError, ValueError, AttributeError):
-        return None, (memory.NO_READING, f"{PROCESSOR}: the clock or a sun time is not "
-                                         f"HH:MM:SS"), cells
+        return None, (memory.NO_READING, (f"{PROCESSOR}: the clock or a sun time is not "
+                                         f"HH:MM:SS")), cells
     clock %= 86400
     dark = clock >= sunset or clock <= sunrise
     return dark, (f"processor clock {_fmt(clock)} (advanced {int(age)} s since its as_of), "

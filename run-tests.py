@@ -16,7 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parent
 def run(path):
     env = {k: v for k, v in os.environ.items() if k not in ("ALERTS_API_URL", "ALERT_IDENTITY_DIR")}
     try:
-        p = subprocess.run([sys.executable, path.name], cwd=ROOT, env=env, capture_output=True, text=True, timeout=180)
+        p = subprocess.run([sys.executable, path.name], cwd=ROOT, env=env, capture_output=True, text=True, timeout=180, check=False)
         return path.name, p.returncode, p.stdout + p.stderr
     except subprocess.TimeoutExpired:
         return path.name, "no end after 180 s", ""

@@ -82,7 +82,7 @@ def main():
             sys.exit("rakhwala did not start:\n" + log.read()[-3000:])
         print(f"rakhwala answers at http://{WHERE}/v1/register/devices", flush=True)
         if "--try" in sys.argv[1:]:
-            sys.exit(subprocess.run([sys.executable, str(ROOT / "demo" / "try.py")]).returncode)
+            sys.exit(subprocess.run([sys.executable, str(ROOT / "demo" / "try.py")], check=False).returncode)
         print("now, in another terminal: python3 demo/try.py     Ctrl-C ends it", flush=True)
         server.wait()
     except KeyboardInterrupt:

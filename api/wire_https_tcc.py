@@ -223,7 +223,7 @@ def last_landing():
     """The latest kept landing on any account this process holds, named; None when none."""
     if not LANDINGS:
         return None
-    acct, got = max(LANDINGS.items(), key=lambda kv: kv[1]["at"])
+    got = max(LANDINGS.values(), key=lambda v: v["at"])
     path = got["path"]
     kind = ("sign-in page" if path.rstrip("/") == SIGN_IN_PATH or got.get("status") == 401 else
             "error page" if path.startswith(ERROR_PATH) else "UNKNOWN PATH")

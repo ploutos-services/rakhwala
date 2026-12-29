@@ -68,15 +68,15 @@ def judge_two_doors(cells):
     status = got["status"][1] if not nut_dark else None
     if nut_dark:
         src = (cells.get("status") or {}).get("source")
-        reasons.append(("no-data:tcp-nut", f"NO DATA over USB — {src or 'no reading held'}. "
+        reasons.append(("no-data:tcp-nut", (f"NO DATA over USB — {src or 'no reading held'}. "
                                            f"The NUT driver is dead, the USB cable is out or upsd "
-                                           f"is not answering; this is not health"))
+                                           f"is not answering; this is not health")))
     charge = _num(got["charge_percent"][1]) if got["charge_percent"][0] else None
     if not nut_dark:
         alarm = got["alarm"][1] if got["alarm"][0] else None
         if alarm:
-            reasons.append(("alarm", f"the UPS alarm is set — {alarm} (red on its own, whatever "
-                                     f"the status says; status is {status})"))
+            reasons.append(("alarm", (f"the UPS alarm is set — {alarm} (red on its own, whatever "
+                                     f"the status says; status is {status})")))
         if "ON_BATTERY" in status:
             reasons.append(("on-battery", f"on battery — status {status}"))
         if "LOW_BATTERY" in status:
@@ -86,8 +86,8 @@ def judge_two_doors(cells):
         if charge is None:
             reasons.append(("no-data:tcp-nut", "NO DATA — no battery charge in the reading"))
         elif charge < CHARGE_FLOOR and "ON_BATTERY" not in status:
-            reasons.append(("charge", f"battery charge {charge:g}% while on line (floor "
-                                      f"{CHARGE_FLOOR}%) — battery fault or deep drain"))
+            reasons.append(("charge", (f"battery charge {charge:g}% while on line (floor "
+                                      f"{CHARGE_FLOOR}%) — battery fault or deep drain")))
     watt_dark = not (got["runtime_minutes"][0] and got["battery_health"][0]
                      and got["mains_lost"][0])
     if watt_dark:
@@ -95,9 +95,9 @@ def judge_two_doors(cells):
                     ("runtime_minutes", "battery_health", "mains_lost")
                     if not got[f][0]), None)
         reasons.append(("no-data:telnet-wattbox",
-                        f"NO DATA from the WattBox — {src or 'no reading held'}. Runtime and "
+                        (f"NO DATA from the WattBox — {src or 'no reading held'}. Runtime and "
                         f"battery health are unread; the USB door reports no runtime on this "
-                        f"unit"))
+                        f"unit")))
     else:
         runtime, health = _num(got["runtime_minutes"][1]), got["battery_health"][1]
         on_battery = status is not None and "ON_BATTERY" in status
@@ -113,8 +113,8 @@ def judge_two_doors(cells):
                 f"WattBox health {health}" if health is not None and health != "Good" else None)
                 if w]
             if corroborated:
-                reasons.append(("runtime", f"runtime {runtime:g} min left (floor {RUNTIME_FLOOR} "
-                                           f"min) — corroborated by {', '.join(corroborated)}"))
+                reasons.append(("runtime", (f"runtime {runtime:g} min left (floor {RUNTIME_FLOOR} "
+                                           f"min) — corroborated by {', '.join(corroborated)}")))
             else:
                 notes.append(f"runtime read {runtime:g} min (floor {RUNTIME_FLOOR}) is NOT "
                              f"CREDIBLE and was not alarmed: the same reading has status "
@@ -125,11 +125,11 @@ def judge_two_doors(cells):
         # behind the UPS.
         lost = got["mains_lost"][1]
         if lost is False and on_battery:
-            reasons.append(("disagree", "the two doors DISAGREE — USB says on battery, the WattBox "
-                                        "says mains present"))
+            reasons.append(("disagree", ("the two doors DISAGREE — USB says on battery, the WattBox "
+                                        "says mains present")))
         if lost is True and status is not None and "ONLINE" in status and not on_battery:
-            reasons.append(("disagree", "the two doors DISAGREE — the WattBox says mains lost, "
-                                        "USB says on line"))
+            reasons.append(("disagree", ("the two doors DISAGREE — the WattBox says mains lost, "
+                                        "USB says on line")))
     return ("BAD" if reasons else "OK"), reasons, notes
 
 
@@ -141,15 +141,15 @@ def judge_one_door(cells):
     got = {f: _value(cells.get(f)) for f in ONE_DOOR}
     if not got["status"][0] or got["status"][1] is None:
         src = (cells.get("status") or {}).get("source")
-        return "BAD", [(dark, f"NO DATA from upsd — {src or 'no reading held'}. The NUT driver is "
+        return "BAD", [(dark, (f"NO DATA from upsd — {src or 'no reading held'}. The NUT driver is "
                               f"dead, the USB cable is out or upsd is not answering; this is not "
-                              f"health")], []
+                              f"health"))], []
     status = got["status"][1]
     on_battery = "ON_BATTERY" in status
     alarm = got["alarm"][1] if got["alarm"][0] else None
     if alarm:
-        reasons.append(("alarm", f"the UPS alarm is set — {alarm} (red on its own, whatever the "
-                                 f"status says; status is {status})"))
+        reasons.append(("alarm", (f"the UPS alarm is set — {alarm} (red on its own, whatever the "
+                                 f"status says; status is {status})")))
     if on_battery:
         reasons.append(("on-battery", f"on battery — status {status}"))
     if "LOW_BATTERY" in status:
@@ -160,8 +160,8 @@ def judge_one_door(cells):
     if charge is None:
         reasons.append((dark, "NO DATA — no battery charge in the reading"))
     elif charge < CHARGE_FLOOR and not on_battery:
-        reasons.append(("charge", f"battery charge {charge:g}% while on line (floor "
-                                  f"{CHARGE_FLOOR}%) — battery fault or deep drain"))
+        reasons.append(("charge", (f"battery charge {charge:g}% while on line (floor "
+                                  f"{CHARGE_FLOOR}%) — battery fault or deep drain")))
     runtime = _num(got["runtime_minutes"][1]) if got["runtime_minutes"][0] else None
     if runtime is None:
         reasons.append((dark, "NO DATA — no runtime in the reading"))
@@ -172,8 +172,8 @@ def judge_one_door(cells):
             f"battery charge {charge:g}%" if charge is not None and charge < CHARGE_FLOOR
             else None) if w]
         if corroborated:
-            reasons.append(("runtime", f"runtime {runtime:g} min left (floor {RUNTIME_FLOOR} "
-                                       f"min) — corroborated by {', '.join(corroborated)}"))
+            reasons.append(("runtime", (f"runtime {runtime:g} min left (floor {RUNTIME_FLOOR} "
+                                       f"min) — corroborated by {', '.join(corroborated)}")))
         else:
             notes.append(f"runtime read {runtime:g} min (floor {RUNTIME_FLOOR}) is NOT CREDIBLE "
                          f"and was not alarmed: the same reading has status {status} and battery "

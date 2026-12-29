@@ -338,9 +338,8 @@ def item_types_excluded(fresh=False):
         if r.get("type") == estate_publish.ITEM_TYPES_EXCLUDED_KEY:
             return {"note": r.get("note"), "match": r.get("match") or []}
     raise NotInStore(
-        "the store holds no '%s' row, so the classifier's exclusion list is not in it — "
-        "and an empty exclusion list and a missing one are different facts."
-        % estate_publish.ITEM_TYPES_EXCLUDED_KEY)
+        f"the store holds no '{estate_publish.ITEM_TYPES_EXCLUDED_KEY}' row, so the classifier's exclusion list is not in it — "
+        "and an empty exclusion list and a missing one are different facts.")
 
 
 def counts(fresh=False):

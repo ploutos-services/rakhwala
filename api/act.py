@@ -474,7 +474,6 @@ def _adc(verb, address, values, **_):
     a driver's job is to reach the device, not to hold a rule somebody could bypass by calling
     the driver directly."""
     w = wire_kind("adc")
-    user, password, cookie = values["user"], values["password"], values["cookie"]
     door = values["gateway_id"]
     kind = values.get("type")
     held = values.get("session")
@@ -1919,7 +1918,7 @@ def prepare(device_name, verb, params=None, route_kind=None, confirm=False, devi
     if device is None:
         device = register.find_device(device_name)
     register.refuse_elsewhere(device)
-    dtype, action = register.find_action(device, verb)
+    _, action = register.find_action(device, verb)
     values = register.check_params(action, params)
     register.check_preconditions(device, action)
 

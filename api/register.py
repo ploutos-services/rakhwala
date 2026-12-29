@@ -1521,7 +1521,7 @@ def _compose_now(include_shades=True, include_hue=True, include_lutron=True,
     _total = sum(s for _, s in _t_family)
     if _total > 1.0:
         _log.warning("register: composed in %.1fs — %s", _total,
-                     ", ".join("%s %.1fs" % (f, s) for f, s in _t_family))
+                     ", ".join(f"{f} {s:.1f}s" for f, s in _t_family))
 
     # EVERY ROW SAYS WHY IT HAS NO MODEL OR NO SERIAL. Composed here, once,
     # rather than in each of the six family builders above: the rule is about the finished

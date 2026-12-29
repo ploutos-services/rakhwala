@@ -110,8 +110,8 @@ check("the gateway's err 0 is accepted", powerview.accepted(status, payload) == 
 
 for label, s, reason, words in (
         ("a shade with no vanes", DOOR_SHADE, "driver-cannot", "Door Shade reports capabilities 0"),
-        ("an open TiltOnClosed shade", OPEN_BATH, "precondition-unmet", "Bath Shade tilts only "
-                                                                         "while closed")):
+        ("an open TiltOnClosed shade", OPEN_BATH, "precondition-unmet", ("Bath Shade tilts only "
+                                                                         "while closed"))):
     w = Gateway([s])
     try:
         http(w, "set_tilt", {"gateway_id": s["id"], "tilt": 0.5})

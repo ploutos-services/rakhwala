@@ -178,7 +178,7 @@ class Held:
                 self._flight = flight
                 threading.Thread(target=self._run_flight, args=(flight, budget), daemon=True,
                                  name=f"{self.name}-flight-{self.generation}").start()
-        gen, started, done, box = flight
+        _gen, started, done, box = flight
         if not done.wait(max(0.0, started + budget - time.time())):
             with self._lock:
                 if self._flight is flight:
@@ -195,7 +195,7 @@ class Held:
         return box.get("ok", False), box.get("error")
 
     def _run_flight(self, flight, budget):
-        gen, started, done, box = flight
+        _gen, started, done, box = flight
         try:
             rows = self._timed(budget)
             err = None
@@ -269,7 +269,7 @@ class Held:
         if self._seeded_inf:
             return rows
         if not self.started and not SERVING["on"]:
-            ok, err = self._fly()
+            _ok, err = self._fly()
             if self.rows is not None:
                 return self.rows
             if self.reraise and err is not None:
@@ -318,7 +318,7 @@ class Held:
         past the budget."""
         if self.rows is not None:
             return self.rows
-        ok, err = self._fly(budget)
+        _ok, err = self._fly(budget)
         if self.rows is None:
             raise self._unavailable(f"was not held within {budget or self.budget}s: {err}")
         return self.rows

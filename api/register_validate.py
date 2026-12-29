@@ -143,9 +143,9 @@ def param_refusals(device_types):
             for p in a.get("params") or []:
                 if p.get("name") in refused:
                     out.append((f"type:{t.get('type')}",
-                                f"action {a.get('verb')!r}: param {p.get('name')!r} is a name the "
+                                (f"action {a.get('verb')!r}: param {p.get('name')!r} is a name the "
                                 f"door writes over a param — `reading` or a key `_wire_values` "
-                                f"fills"))
+                                f"fills")))
     return out
 
 
@@ -166,8 +166,8 @@ def template_refusals(drivers, device_types):
                              - inputs)
             if outside:
                 out.append((f"driver:{d.get('driver')}",
-                            f"call {c.get('verb')!r} names {', '.join('{' + o + '}' for o in outside)}"
-                            f", outside the driver's inputs ({', '.join(sorted(inputs))})"))
+                            (f"call {c.get('verb')!r} names {', '.join('{' + o + '}' for o in outside)}"
+                            f", outside the driver's inputs ({', '.join(sorted(inputs))})")))
     return out
 
 
@@ -226,19 +226,19 @@ def requires_refusals(device_types, devices=None):
                 name = f"type:{t.get('type')}"
                 target = t.get("type") if r.get("device") == "self" else r.get("device")
                 if target not in by_type:
-                    out.append((name, f"action {a.get('verb')!r} requires device "
-                                      f"{r.get('device')!r}, which is neither `self` nor a type"))
+                    out.append((name, (f"action {a.get('verb')!r} requires device "
+                                      f"{r.get('device')!r}, which is neither `self` nor a type")))
                     continue
                 fields = {f.get("field"): f for f in by_type[target].get("state") or []}
                 field = fields.get(r.get("field"))
                 if field is None:
-                    out.append((name, f"action {a.get('verb')!r} requires {target}."
-                                      f"{r.get('field')}, a field {target} does not declare"))
+                    out.append((name, (f"action {a.get('verb')!r} requires {target}."
+                                      f"{r.get('field')}, a field {target} does not declare")))
                     continue
                 if not _in_range(field, r.get("equals")):
-                    out.append((name, f"action {a.get('verb')!r} requires {target}."
+                    out.append((name, (f"action {a.get('verb')!r} requires {target}."
                                       f"{r.get('field')} == {r.get('equals')!r}, outside its range "
-                                      f"{field.get('range')!r}"))
+                                      f"{field.get('range')!r}")))
                 if r.get("device") == "self" or devices is None:
                     continue
                 for d in devices:
@@ -248,9 +248,9 @@ def requires_refusals(device_types, devices=None):
                     found = [x for x in devices if x.get("type") == target
                              and any(rt.get("reach") == reach for rt in x.get("routes") or [])]
                     if len(found) != 1:
-                        out.append((name, f"action {a.get('verb')!r} requires a {target} on "
+                        out.append((name, (f"action {a.get('verb')!r} requires a {target} on "
                                           f"{reach} for {d.get('name')!r}, and that reach holds "
-                                          f"{len(found)}"))
+                                          f"{len(found)}")))
     return out
 
 

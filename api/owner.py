@@ -953,7 +953,7 @@ def _fresh_read_sync(reach, driver, device, route, deadline=None, started=None):
                     _from_listing(reach, d, r, listing)
         return (reach.readings.get((device["key"], route["driver"])) or {}).get("state")
     if tmpl:
-        served, serves = act.member_reading(route["driver"], None, device["key"])
+        _, serves = act.member_reading(route["driver"], None, device["key"])
         if serves:
             # A MEMBER SERVED FROM THE MEMBERS ANSWER: its fresh read is one members read.
             got = _take_members(reach, tmpl, deadline)
@@ -1028,7 +1028,7 @@ async def fresh_state(device, floor=True):
             async with tok:
                 pass
         try:
-            st, how = await fresh_reading(device, r, floor=floor)
+            await fresh_reading(device, r, floor=floor)
             answered += 1
         except register.Refused as e:
             refusals.append(e)
