@@ -134,6 +134,8 @@ class Session:
                                    f"the held connection is dropped") from e
 
     def _ask(self, code, payload, expect, login=False):
+        if self.sock is None:
+            raise OSError("this side closed the connection")
         self.sock.sendall(struct.pack("<HHI", 0, code, len(payload)) + payload)
         self.messages += 1
         strays = []

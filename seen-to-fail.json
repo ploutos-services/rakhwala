@@ -77,6 +77,13 @@
   "red": "release posts run_schedule to the zone's run-mode action"
  },
  {
+  "test": "tests-closed-connection.py",
+  "file": "api/wire_telnet_lutron.py",
+  "from": "        self._die(\"this side closed the connection\")\n",
+  "to": "        pass\n",
+  "red": "Lutron: closed, it is expired at once"
+ },
+ {
   "test": "tests-command-check.py",
   "file": "logic/command_check.py",
   "from": "    if never and not list_never:\n",

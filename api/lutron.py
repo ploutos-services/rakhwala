@@ -229,7 +229,9 @@ def members(w, address):
             area_of[out.get("IntegrationID")] = area.get("Name")
     outputs = []
     for out in root.iter("Output"):
-        iid = out.get("IntegrationID")
+        iid = out.get("IntegrationID") or ""
+        if not iid.isdecimal():
+            raise wire.Unanswered(f"{url} reports an output with no number: {iid[:40]!r}")
         outputs.append({
             "id": int(iid),
             "name": out.get("Name"),

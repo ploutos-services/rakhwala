@@ -222,13 +222,16 @@ class HeldConnection:
         self.reader.start()
 
     def _raw_send(self, line):
-        self.sock.sendall(line.encode() + b"\r\n")
+        sock = self.sock
+        if sock is None:
+            raise OSError("this side closed the connection")
+        sock.sendall(line.encode() + b"\r\n")
 
     def _read(self):
-        buf = b""
+        sock, buf = self.sock, b""       # its own: `close` takes the connection's away
         while True:
             try:
-                chunk = self.sock.recv(4096)
+                chunk = sock.recv(4096)
             except OSError as e:
                 return self._die(f"the processor at {self.address}: {e}")
             if not chunk:
@@ -252,7 +255,7 @@ class HeldConnection:
 
     def _die(self, why):
         with self.cond:
-            self.dead = why
+            self.dead = self.dead or why
             self.cond.notify_all()
 
     def expired(self):
@@ -316,6 +319,7 @@ class HeldConnection:
                      [{"sent": s(sent), "received": s(received) if received else ""}])
 
     def close(self):
+        self._die("this side closed the connection")
         s, self.sock = getattr(self, "sock", None), None
         if s is not None:
             try:
