@@ -586,24 +586,18 @@ Contract:
     def single_run():
         """One sweep at a time per clone. A second run exits rather than queues."""
         path = os.path.join(REPO, ".sweep.lock")
-        lock = open(path, "w")
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            lock.close()
-            sys.exit("another sweep is running in this clone — exiting")
-        try:
-            yield
-        finally:
-            # Remove it, do not merely unlock it. Left behind it is an untracked
-            # file in a git clone, and one `git add -A` from being committed -- which is exactly
-            # happens. .gitignore is the belt.
-            fcntl.flock(lock, fcntl.LOCK_UN)
-            lock.close()
+        with open(path, "w") as lock:
             try:
-                os.unlink(path)
-            except FileNotFoundError:
-                pass
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                sys.exit("another sweep is running in this clone — exiting")
+            try:
+                yield
+            finally:
+                # Removed and not only unlocked: left behind it is an untracked file in a git clone.
+                fcntl.flock(lock, fcntl.LOCK_UN)
+                with contextlib.suppress(FileNotFoundError):
+                    os.unlink(path)
 
 
     def check():
@@ -1580,7 +1574,7 @@ WHEN IT RUNS. On the front's ground, from one schedule after the last of the hom
             if not v:
                 continue
             try:
-                vals.append(datetime.datetime.fromisoformat(str(v).replace("Z", "+00:00")))
+                vals.append(datetime.datetime.fromisoformat(str(v)))
             except ValueError:
                 continue
         return max(vals) if vals else None

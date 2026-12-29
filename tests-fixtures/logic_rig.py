@@ -148,7 +148,7 @@ class _SocketHandler(_Handler):
         if self.path != "/v1/act":
             return self._send(404, {"detail": "no"})
         body = self._body()
-        rig.acts.append({"body": body, "headers": sorted(k.lower() for k in self.headers.keys()),
+        rig.acts.append({"body": body, "headers": sorted(k.lower() for k in self.headers),
                          "identity": self.headers.get("X-Client-Identity")})
         key, verb = body.get("key"), body.get("verb")
         got = rig.answer(key, verb, body)

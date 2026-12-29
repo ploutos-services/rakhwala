@@ -145,7 +145,7 @@ def behind(snapshot, store, decl=None):
         key = key_of(t, decl)
         cols = columns(t, decl)
 
-        def by_key(rows):
+        def by_key(rows, key=key):
             return {tuple(_canon(r.get(k)) for k in key): r for r in rows}
 
         a, b = by_key(snapshot.get(t) or []), by_key(store.get(t) or [])

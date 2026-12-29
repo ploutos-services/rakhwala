@@ -41,13 +41,13 @@ class Refusal(Exception):
 
 class TCC:
     BASE = "https://mytotalconnectcomfort.com"
-    HOLD = ["schedule", "temporary", "permanent"]
-    MODES = ["emheat", "heat", "off", "cool", "auto", "auto"]
+    HOLD = ("schedule", "temporary", "permanent")
+    MODES = ("emheat", "heat", "off", "cool", "auto", "auto")
     # FanMode on the wire is an index into these; fanData's four `fanMode…Allowed` flags, in the
     # same order, say which the thermostat offers.
-    FAN = ["auto", "on", "circulate", "follow_schedule"]
-    FAN_ALLOWED = ["fanModeAutoAllowed", "fanModeOnAllowed", "fanModeCirculateAllowed",
-                   "fanModeFollowScheduleAllowed"]
+    FAN = ("auto", "on", "circulate", "follow_schedule")
+    FAN_ALLOWED = ("fanModeAutoAllowed", "fanModeOnAllowed", "fanModeCirculateAllowed",
+                   "fanModeFollowScheduleAllowed")
 
     def __init__(self, user, password, w):
         """`w` is the kind's wire (`wire_https_tcc.py`), handed in — the session and its arm."""

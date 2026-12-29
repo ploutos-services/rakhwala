@@ -20,6 +20,7 @@ import subprocess
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from typing import ClassVar
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FAILURES = []
@@ -42,7 +43,7 @@ class Door(BaseHTTPRequestHandler):
     warming = False
     failed = False
     slow_seconds = 0.0
-    seen = []
+    seen: ClassVar[list] = []
 
     def do_GET(self):
         Door.seen.append(self.path)

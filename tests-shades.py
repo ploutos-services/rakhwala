@@ -123,7 +123,7 @@ for answer, label in (((409, "busy"), "refused"), ({"accepted": True, "verified"
     door.readings = {"powerview:1": shade(0.5)}
     calls = {"n": 0}
 
-    def scripted(key, verb, body, _a=answer):
+    def scripted(key, verb, body, _a=answer, calls=calls):
         calls["n"] += 1
         if calls["n"] == 1:
             return {"accepted": True, "verified": True}

@@ -25,6 +25,7 @@ import sys
 import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from typing import ClassVar
 
 sys.path.insert(0, "api")
 
@@ -80,7 +81,7 @@ BY_NAME = {r["name"]: r for r in SAMPLE["readings"]}
 class Replay(BaseHTTPRequestHandler):
     """The recording, stood up as the front's door the read path speaks to."""
 
-    served = []
+    served: ClassVar[list] = []
 
     def do_GET(self):
         Replay.served.append(self.path)

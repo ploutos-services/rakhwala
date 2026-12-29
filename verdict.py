@@ -25,6 +25,7 @@ def verdict(key, said, detail=""):
     """
     import hashlib
     import os
+    import pathlib
 
     d = os.environ.get("RAKHWALA_VERDICT_DIR")
     if not d or not os.path.isdir(d):
@@ -42,7 +43,7 @@ def verdict(key, said, detail=""):
     path = os.path.join(d, key + ".verdict")
     prev = ""
     if os.path.exists(path):
-        prev = open(path).read().strip()
+        prev = pathlib.Path(path).read_text().strip()
     now = said if said == "OK" else f"BAD: {detail}"
 
     def hashed(line):

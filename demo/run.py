@@ -62,8 +62,8 @@ def main():
                "RAKHWALA_API_SOCKET": str(folder / "socket"), "RAKHWALA_SOCKET_GROUP": grp.getgrgid(os.getgid()).gr_name,
                "RAKHWALA_ENTRY_IDENTITY": "proxy", "RAKHWALA_ENTRY_CA": str(folder / "ca.pem"), "ESTATE_IDENTITY_DIR": str(folder),
                "RAKHWALA_OIDC_ISSUER": home.issuer, "HUE_KEY": house.KEY}
-        log = open(folder / "log", "w+")
-        server = subprocess.Popen([sys.executable, str(ROOT / "rakhwala.py"), "api"], env=env, stdout=log, stderr=log)
+        with open(folder / "log", "w") as log:
+            server = subprocess.Popen([sys.executable, str(ROOT / "rakhwala.py"), "api"], env=env, stdout=log, stderr=log)
         for _ in range(300):
             try:
                 with urllib.request.urlopen(f"http://{WHERE}/actuator/health", timeout=5) as r:
@@ -78,8 +78,7 @@ def main():
         else:
             server.terminate()
         if server.poll() is not None:
-            log.seek(0)
-            sys.exit("rakhwala did not start:\n" + log.read()[-3000:])
+            sys.exit("rakhwala did not start:\n" + (folder / "log").read_text()[-3000:])
         print(f"rakhwala answers at http://{WHERE}/v1/register/devices", flush=True)
         if "--try" in sys.argv[1:]:
             sys.exit(subprocess.run([sys.executable, str(ROOT / "demo" / "try.py")], check=False).returncode)

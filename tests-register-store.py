@@ -62,7 +62,7 @@ if not os.path.exists(EXPORT):
           "from. The curated-file cases below still grade.")
     exp = None
 else:
-    exp = json.load(open(EXPORT))
+    exp = json.loads(pathlib.Path(EXPORT).read_text())
 
 # THE SNAPSHOT IS THE STORE'S OWN ROWS, so the reader is graded against them directly: served the way
 # the door serves them, read back through register_store, and flattened again by the publisher —

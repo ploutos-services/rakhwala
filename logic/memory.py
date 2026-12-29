@@ -127,7 +127,7 @@ def parse_at(s):
     if not s:
         return None
     try:
-        t = datetime.datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+        t = datetime.datetime.fromisoformat(str(s))
     except ValueError:
         return None
     if t.tzinfo is None:

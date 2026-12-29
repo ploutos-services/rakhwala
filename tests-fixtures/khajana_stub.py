@@ -79,7 +79,7 @@ def _form(kind, field, ty, v, asked=False):
     if ty == "whole" or ty.startswith("number"):
         try:
             if isinstance(v, bool):
-                raise ValueError
+                raise TypeError
             v = _plain(float(v)) if not isinstance(v, int) else v
             if ty.startswith("number(") and not asked:
                 v = _plain(round(v, int(ty[7:-1])))

@@ -345,7 +345,7 @@ def compare_rows(sets, stored, identity=None, curated=None):
             problems.append(f"'{name}': the store returned no rows at all to compare")
             continue
         ident = identity[name]
-        def keyof(row):
+        def keyof(row, ident=ident):
             g = {_norm_key(k): v for k, v in row.items()}
             return tuple(_norm_val(g.get(_norm_key(c))) for c in ident)
         have = {}
@@ -715,7 +715,7 @@ def outstanding_corrections(corrections=None, stored=None, timeout=60):
         rows = stored.get(c["table"]) or []
         match = c.get("match")
         if match:
-            def _at(m):
+            def _at(m, rows=rows):
                 want = {_norm_key(k): _norm_val(v) for k, v in m.items()}
                 return [r for r in rows
                         if all(_norm_val({_norm_key(k): v for k, v in r.items()}.get(col)) == val

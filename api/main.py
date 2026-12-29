@@ -347,14 +347,6 @@ async def register_all():
         return register.everything()
     except (register.Unreachable, register.NotConfigured) as e:
         return _composition_503(e)
-    except register.Unreachable as e:
-        # everything() composes devices(), and nothing else catches the refusal it is designed
-        # to raise: uncaught, an unreachable gateway is a bare, untyped 500 that reads as "the
-        # service is broken". /v1/register/devices names the same cause as a 503. Same cause,
-        # same answer.
-        raise fastapi.HTTPException(status_code=503, detail=str(e))
-    except register.NotConfigured as e:
-        raise fastapi.HTTPException(status_code=503, detail=str(e))
 
 
 @app.get("/v1/register/schema")
