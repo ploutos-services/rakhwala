@@ -34,7 +34,7 @@ class Rows:
             # validator refuses is the store behind the register job's corrections, not a subject
             # that did not answer.
             print("\nINCONCLUSIVE: " + ", ".join(self.inconclusive) + " — the ground and the code are "
-                  "fine; a vendor or a device did not answer, or the store holds a row the "
+                  "fine; a vendor or a device did not answer, a kept certificate ends within 60 days, or the store holds a row the "
                   "validator refuses until the register job's corrections land (rc 3, never a "
                   "rollback)")
         else:

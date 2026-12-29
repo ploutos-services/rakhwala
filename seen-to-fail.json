@@ -473,9 +473,9 @@
  {
   "test": "tests-tls-verify.py",
   "file": "api/wire_http.py",
-  "from": "        if not self._verifies(url):\n",
-  "to": "        if not (not self._verifies(url)):\n",
-  "red": "the gateway's request carries the unchecked context, the cloud's carries none of its own"
+  "from": "        if self._own_box(url):\n",
+  "to": "        if False:\n",
+  "red": "the box with the kept certificate is answered"
  },
  {
   "test": "tests-tuya-35.py",
@@ -683,5 +683,12 @@
    "who may write to a device",
    "refuses"
   ]
+ },
+ {
+  "test": "tests-store-key-sealed.py",
+  "file": "api/keep_wire.py",
+  "from": "    if not sealed(url):\n",
+  "to": "    if False:\n",
+  "red": "http://192.0.2.7 is refused before anything is sent"
  }
 ]

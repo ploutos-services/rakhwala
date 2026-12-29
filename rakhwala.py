@@ -109,7 +109,14 @@ def cmd_proof(argv: list[str]) -> None:
     proof.run(argv)
 
 
+def cmd_certificate(argv: list[str]) -> None:
+    """What a box in the house shows, for the home to keep."""
+    from commands import certificate
+    certificate.run(argv)
+
+
 COMMANDS = {
+    "certificate": (cmd_certificate, "print the certificate a box in the house shows, to keep it"),
     "solar-day": (cmd_solar_day, "derive each CT's solar_day rows from history"),
     "proof":    (cmd_proof,    "users can work: the register at its own door, a write read back"),
     "identity": (cmd_identity, "ask every reachable device what model and serial it is"),

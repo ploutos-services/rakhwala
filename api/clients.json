@@ -120,6 +120,12 @@
    "function": "<module>",
    "class": "non-driver client",
    "why": "it names the library's error class, and calls nobody"
+  },
+  {
+   "module": "api/own_certificate.py",
+   "function": "<module>",
+   "class": "non-driver client",
+   "why": "it makes the TLS context the wires use, and for a person's command reads what a box shows"
   }
  ]
 }

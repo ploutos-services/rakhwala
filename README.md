@@ -98,6 +98,10 @@ then stays as it came, and an update is a `git pull`.
 
 Commands and rules of your own go in a folder `ours` there: its `COMMANDS` join rakhwala's.
 
+A TaHoma or an Enphase gateway shows a certificate that no authority signed for you. rakhwala speaks to it only when you keep that certificate: on the
+house's own network, `python3 rakhwala.py certificate <host> <port>` prints it (TaHoma 8443, Enphase 443); put it in `certificates/https-tahoma.pem` or
+`certificates/http-enphase.pem` of that folder. A gateway that later shows another one is refused, and the reason says so.
+
 **The programs:**
 
     python3 rakhwala.py api                    the server

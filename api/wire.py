@@ -59,6 +59,10 @@ class Unanswered(WireFailure):
     cost = "unanswered"
 
 
+class Unrecognised(Unanswered):
+    """The box shows no certificate this home keeps, or the home keeps none for it: nothing was sent."""
+
+
 class SessionLost(WireFailure):
     """The kind's declared lost-session answer. The owner drops the held session."""
 

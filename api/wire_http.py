@@ -13,6 +13,7 @@ Neither holds a session: one request per exchange.
 import collections.abc
 import http.cookiejar
 import json as _json
+import ssl
 import sys
 import time
 import types
@@ -21,6 +22,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import own_certificate
 import wire
 
 import fault_log
@@ -149,22 +151,19 @@ class HttpWire:
 
     # THE TWO PREPARERS: the standard library's, and `requests` for a kind whose vendor edge
     # refuses the standard library's client fingerprint. The kind's module names which.
-    def _verifies(self, url: str) -> bool:
-        """Whether the certificate at `url` is checked: always, but for the box in the house a kind
-        names by TLS_VERIFY = False; its vendor's own hosts, TLS_VERIFY_HOSTS, are checked still."""
-        if getattr(self.kind, "TLS_VERIFY", True):
-            return True
-        return urllib.parse.urlsplit(url).hostname in getattr(self.kind, "TLS_VERIFY_HOSTS", ())
+    def _own_box(self, url: str) -> bool:
+        """Whether the box at `url` is known by the certificate this home keeps (own_certificate.py): on a kind that says
+        OWN_CERTIFICATE, but for its vendor's own hosts, VENDOR_HOSTS. Every other is known by the usual authorities."""
+        return getattr(self.kind, "OWN_CERTIFICATE", False) \
+            and urllib.parse.urlsplit(url).hostname not in getattr(self.kind, "VENDOR_HOSTS", ())
 
     def _send_urllib(self, method: str, url: str, hdrs: dict[str, typing.Any], body: bytes | None, timeout: int,
                      redirects: bool) -> 'wire.Answer':
         handlers: list[urllib.request.BaseHandler] = [urllib.request.HTTPCookieProcessor(self.jar)]
-        if not self._verifies(url):
-            import ssl
-            ctx = ssl.create_default_context()
-            ctx.check_hostname = False
-            ctx.verify_mode = ssl.CERT_NONE
-            handlers.append(urllib.request.HTTPSHandler(context=ctx))
+        if self._own_box(url):
+            if not url.startswith("https://"):
+                raise wire.Unrecognised(f"{self.safe(url)} is not https, and a {self.kind.KIND} box is known by its certificate: nothing was sent")
+            handlers.append(urllib.request.HTTPSHandler(context=own_certificate.context(self.kind.KIND)))
         if not redirects:
             handlers.append(_NoRedirect())
         opener = urllib.request.build_opener(*handlers)
@@ -181,7 +180,12 @@ class HttpWire:
                 raw = b""
             return wire.Answer(e.code, {k.lower(): v for k, v in (e.headers or {}).items()},
                                raw, getattr(e, "url", None) or url)
-        except (urllib.error.URLError, OSError, TimeoutError) as e:
+        except urllib.error.URLError as e:
+            if isinstance(e.reason, ssl.SSLCertVerificationError):
+                raise wire.Unrecognised(f"{self.safe(url)} shows another certificate than the one this home keeps, or one no authority "
+                                        f"signed ({e.reason.verify_message}): nothing was sent") from e
+            raise wire.Unanswered(f"{self.safe(url)} did not answer: {_reason(e)}") from e
+        except OSError as e:
             raise wire.Unanswered(f"{self.safe(url)} did not answer: {_reason(e)}") from e
 
     def _send_requests(self, method: str, url: str, hdrs: dict[str, str], body: typing.Any, timeout: int, redirects: bool) -> typing.Any:
@@ -196,8 +200,7 @@ class HttpWire:
                 self._requests.cookies.set(name, value, domain=domain, path=path)
         try:
             r = self._requests.request(method, url, headers=hdrs, data=body, timeout=timeout,
-                                       allow_redirects=redirects,
-                                       verify=self._verifies(url))
+                                       allow_redirects=redirects)
         except Exception as e:
             logger.exception("wire_http: send_requests")
             raise wire.Unanswered(f"{self.safe(url)} did not answer: {type(e).__name__}") from e

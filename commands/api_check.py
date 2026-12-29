@@ -44,6 +44,7 @@ def run(timeout: float) -> typing.NoReturn:
     alarm_portal(rows)
     mailbox(rows)
     gateways(rows, timeout)
+    certificates(rows)
     libraries(rows)
     constants(rows)
     from commands import api_check_health
@@ -238,6 +239,27 @@ def dark_reach_row(address: str, port: int, refused: OSError, answered: int) -> 
                             "other gateway(s) answer from here")
     return False, False, (f"{address} does NOT answer on tcp/{int(port)} ({refused}) — and no gateway answers from this "
                           "ground, so its network is at fault")
+
+
+def certificates(rows: Rows) -> None:
+    """The kept certificate of each kind of box this server speaks to, and its end (own_certificate.py)."""
+    import datetime
+
+    import own_certificate
+    import register_store
+    import seam
+    try:
+        wires = {r["driver"]: r["wire"] for r in register_store.drivers()}
+        kinds = {wires[r["driver"]] for spec in homes.TEMPLATES.values() for r in spec.get("routes", [])
+                 if r.get("driver") in wires and ownership.owns(r.get("reach"))}
+        for kind in sorted(k for k in kinds if getattr(seam.wire_kind(k), "OWN_CERTIFICATE", False)):
+            ok, undecided, detail = own_certificate.verdict(kind, datetime.datetime.now(datetime.UTC))
+            if undecided:
+                rows.inconclusive.append("certificate:" + kind)
+            rows.row("certificate:" + kind, ok, detail)
+    except Exception as e:
+        logger.exception("api_check: certificates")
+        rows.row("certificates", False, f"not read: {type(e).__name__}: {e}")
 
 
 def libraries(rows: Rows) -> None:

@@ -7,6 +7,7 @@ import os
 import ssl
 import typing
 import urllib.error
+import urllib.parse
 import urllib.request
 
 MOVE_KEY = ""       # handed to move-to-khajana.py for the move alone, and declared nowhere
@@ -57,6 +58,19 @@ def _key(role: str) -> tuple[str, str]:
     raise ValueError(f"{role} is no role of rakhwala's")
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect is an answer, never followed: urllib would carry the key to wherever it points."""
+
+    def redirect_request(self, req: typing.Any, fp: typing.Any, code: int, msg: str, headers: typing.Any, newurl: str) -> None:
+        return None
+
+
+def sealed(url: str) -> bool:
+    """Whether a key may travel to `url`: over https, or without leaving this machine."""
+    at = urllib.parse.urlsplit(url)
+    return bool(at.hostname) and (at.scheme == "https" or at.scheme == "http" and at.hostname in ("127.0.0.1", "localhost", "::1"))
+
+
 def missing(role: str) -> list[str]:
     """The names this role needs and this ground does not hold."""
     name, key = _key(role)
@@ -76,17 +90,17 @@ def ask(method: str, path: str, body: dict[str, typing.Any] | None = None, role:
         raise environment.StoreWorldRefusal(why)
     import request_trace
     url = os.environ["KHAJANA_URL"].rstrip("/")
-    if not url.startswith(("http://", "https://")):
-        raise NotConfigured(f"KHAJANA_URL is {url!r}, which is no address")
+    if not sealed(url):
+        raise NotConfigured(f"KHAJANA_URL is {url!r}: the key is sent to an https address, or to this machine, and nowhere else")
     req = urllib.request.Request(
         f"{url}{path}", method=method,
         data=None if body is None else json.dumps(body, ensure_ascii=False, allow_nan=False).encode(),
         headers={"Content-Type": "application/json", "X-Khajana-Key": _key(role)[1],
                  **request_trace.headers()})
     READS["requests"] += 1
-    context = ssl.create_default_context() if url.startswith("https:") else None
+    opener = urllib.request.build_opener(_NoRedirect, urllib.request.HTTPSHandler(context=ssl.create_default_context()))
     try:
-        with urllib.request.urlopen(req, timeout=timeout, context=context) as r:
+        with opener.open(req, timeout=timeout) as r:
             return json.loads(r.read().decode() or "{}")
     except urllib.error.HTTPError as e:
         raw = e.read().decode(errors="replace")
