@@ -690,5 +690,12 @@
   "from": "    if not sealed(url):\n",
   "to": "    if False:\n",
   "red": "http://192.0.2.7 is refused before anything is sent"
+ },
+ {
+  "test": "tests-web-address.py",
+  "file": "api/web_address.py",
+  "from": "not given.startswith(base + \"/\")",
+  "to": "False",
+  "red": "'https://w.example/a' is not"
  }
 ]

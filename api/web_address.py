@@ -7,6 +7,7 @@ vendor's answer) fills a named place in a template that the code or a driver's r
 A value that cannot stand there is BadAddress: unanswered, like a box that is not there, and nothing is sent.
 """
 import re
+import typing
 import urllib.parse
 
 import wire
@@ -54,6 +55,13 @@ def given_path(text: str | None) -> str:
     if not isinstance(text, str) or not _WORDS.fullmatch(text) or {".", ".."} & set(text.split("/")):
         raise BadAddress(f"{text!r} is no path to a device, so nothing was sent")
     return text
+
+
+def on_host(base: str, given: typing.Any) -> str:
+    """A whole address a vendor's own answer gave, as it is, when it is on the host of `base`: our key goes to no other."""
+    if not isinstance(given, str) or not given.startswith(base + "/") or not _LOCATION.fullmatch(given[len(base):]):
+        raise BadAddress(f"the answer points away from {base}, so nothing was sent")
+    return given
 
 
 def follow(base: str, location: str | None) -> str:

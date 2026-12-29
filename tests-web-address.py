@@ -36,6 +36,11 @@ def refused(fn, *a, **k):
         return isinstance(e, wa.BadAddress)
 
 
+print("a whole address from the vendor's answer")
+V = "https://v.example"
+check("one on the vendor's own host is used as it is", wa.on_host(V, V + "/mobile/houses/1?a=b") == V + "/mobile/houses/1?a=b")
+for bad in ("https://w.example/a", "http://v.example/a", V + ".w.example/a", V + "@w.example/a", V + ":8443/a", V, V + "//w.example", V + "/a b", "/a", None, 7):
+    check(f"{bad!r} is not", refused(wa.on_host, V, bad))
 print("a host")
 for good in ("192.0.2.7", "192.0.2.7:8080", "lamps.home.example", "wattbox-fl.fl.example", "a_b.example"):
     check(f"{good} is one", wa.host(good) == good)

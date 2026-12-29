@@ -22,6 +22,7 @@ import typing
 
 import refusals
 import seam
+import web_address
 import wire
 
 if typing.TYPE_CHECKING:
@@ -66,7 +67,7 @@ def _headers(w: 'wire_http.HttpWire', mobile_id: int | str, api_key: str) -> Non
 
 def _get(w: 'wire_http.HttpWire', cls: str, url: str) -> dict[str, dict[str, typing.Any]]:
     try:
-        a = w.send(cls, "GET", url)
+        a = w.send(cls, "GET", web_address.on_host(BASE, url))
     except wire.Unanswered as e:
         raise WireError(f"{w.safe(url)} did not answer: {e}") from e
     if a.status in (401, 403):
@@ -224,7 +225,7 @@ def set_mode(w: 'wire_http.HttpWire', item: dict[str, typing.Any], mode: str) ->
             "reports the actions it will accept and they change with the device's state; "
             "a url built by hand here would 404 and read like an outage.")
     try:
-        a = w.send("write", "POST", href, json={"value": mode})
+        a = w.send("write", "POST", web_address.on_host(BASE, href), json={"value": mode})
     except wire.Unanswered as e:
         raise WireError(f"the mode change did not reach mynexia.com: {e}") from e
     if a.status in (401, 403):
@@ -247,7 +248,7 @@ def _post(w: 'wire_http.HttpWire', feature: typing.Any, action_name: str, body: 
             f"actions it will accept and they change with the device's state; a url built by "
             f"hand here would 404 and read like an outage.")
     try:
-        a = w.send("write", "POST", href, json=body)
+        a = w.send("write", "POST", web_address.on_host(BASE, href), json=body)
     except wire.Unanswered as e:
         raise WireError(f"{what} did not reach mynexia.com: {e}") from e
     if a.status in (401, 403):
