@@ -30,11 +30,11 @@ def run(code, folder=None, args=()):
 
 READS = """
 import sys; sys.path.insert(0, "api")
-import json, homes, start, entry, actuator, liveness, register_publish, register_snapshot
+import json, homes, start, entry, actuator, liveness, corrections_declared, register_snapshot, standing
 from logic import settings
 print(json.dumps({"homes": homes.NAMES, "own": bool(homes.own("hello")), "nobody": homes.own("absent") is None,
   "listed": sorted(homes.listed()["devices"]), "rules": str(settings.PATH), "start": str(start.MANIFEST),
-  "entry": str(entry.MANIFEST), "actuator": str(actuator.MANIFEST), "corrections": str(register_publish._CORRECTIONS_PATH),
+  "entry": str(entry.MANIFEST), "actuator": str(standing.MANIFEST), "corrections": str(corrections_declared._CORRECTIONS_PATH),
   "snapshots": str(register_snapshot.DIR), "running": actuator.RUNNING_COMMIT, "code": liveness.CODE_COMMIT,
   "alive": liveness._commit()}))
 """

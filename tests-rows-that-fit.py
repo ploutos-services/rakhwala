@@ -16,6 +16,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(ROOT / "api"), str(ROOT / "tests-fixtures")]
 
+import corrections
 import estate_publish
 import keep
 import keep_wire
@@ -287,7 +288,7 @@ def name(n):
 
 
 done = []
-said = why(lambda: rp.apply_corrections(
+said = why(lambda: corrections.apply_corrections(
     [name("one"), name(3), ({"table": "haDevice", "key": "mac:four", "column": "model", "value": "m"}, {}, None),
      *route("mac:AA", "a b"), *route("mac:BB", "b.example.org"), name("two")], done=done))
 check("a refused one and the retire that makes room for it are not sent, the others are",
@@ -301,24 +302,24 @@ def _away(**k):
     raise keep_wire.Away("the store does not answer")
 
 
-said = why(lambda: rp.apply_corrections([name("one"), name(3)]))
+said = why(lambda: corrections.apply_corrections([name("one"), name(3)]))
 check("a store that does not answer stops the list, and a refused one is still named",
       ("does not answer" in said, "mac:3" in said), (True, True))
 rp.patch_row, rp.retire_row, rp.insert_row = real
 
 print("\nno other module saves a table that has a shape")
-# keep.py's writers, and who may call each: a new caller is added here with its table's reason.
+# The writers of keep.py and keep_said.py, and who may call each: a new caller is added here with its table's reason.
 MAY = {"api/register_publish.py", "api/ledger.py"}
 WRITERS = {"save", "_put", "upsert", "insert", "publish", "said_by_person", "retire", "once"}
 
 
 def calls(source):
     return {n.attr for n in ast.walk(ast.parse(source)) if isinstance(n, ast.Attribute)
-            and isinstance(n.value, ast.Name) and n.value.id == "keep" and n.attr in WRITERS}
+            and isinstance(n.value, ast.Name) and n.value.id in ("keep", "keep_said") and n.attr in WRITERS}
 
 
 found = {str(p.relative_to(ROOT)) for d in ("api", "logic", ".") for p in (ROOT / d).glob("*.py")
-         if not p.name.startswith("tests-") and calls(p.read_text())}
+         if not p.name.startswith(("tests-", "keep_")) and calls(p.read_text())}
 check("the callers of the store's writers", found, MAY)
 check("the scan sees a call", calls("import keep\nkeep.upsert('haReach', {})"), {"upsert"})
 import ledger

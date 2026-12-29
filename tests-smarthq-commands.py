@@ -226,10 +226,10 @@ own([REACH])
 
 print("\nthe register's rows")
 sys.path.insert(0, "tests-fixtures")
-import register_publish
+import corrections_declared
 import shipped
 
-rows = (register_publish.declared_corrections() + shipped.shipped_rows())
+rows = (corrections_declared.declared_corrections() + shipped.shipped_rows())
 oven = next(x for x in rows if x["table"] == "haDeviceType" and x.get("door") == "row"
             and x["match"].get("type") == "oven")["columns"]
 actions = {a["verb"]: a for a in oven["actions"]}

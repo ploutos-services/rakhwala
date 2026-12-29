@@ -15,7 +15,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "api"))
-import actuator
+import standing
 
 failures = []
 
@@ -32,10 +32,10 @@ def git(root, *args):
 
 
 with tempfile.TemporaryDirectory() as tmp:
-    # actuator._git runs against FOLDER — the repository root of the deployed tree.
+    # standing._git runs against FOLDER — the repository root of the deployed tree.
     root = pathlib.Path(tmp) / "tree"
     (root / "api").mkdir(parents=True)
-    actuator.FOLDER = root
+    standing.FOLDER = root
     git(root.parent, "init", "-q", "tree")
     git(root, "config", "user.email", "t@t")
     git(root, "config", "user.name", "t")
@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory() as tmp:
     git(root, "add", "shipped.py")
     git(root, "commit", "-qm", "the commit the door names")
 
-    st = actuator._tree_state()
+    st = standing._tree_state()
     check("a tree that IS its commit reports dirty false", st["dirty"] is False, json.dumps(st))
 
     # RESIDUE is the normal state of every deployed tree: bytecode and a rendered environment file
@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (root / "__pycache__").mkdir()
     (root / "__pycache__" / "shipped.cpython-313.pyc").write_bytes(b"\x00")
     (root / ".env").write_text("A=1\n")
-    st = actuator._tree_state()
+    st = standing._tree_state()
     check("build residue is NOT dirt, and is counted beside it",
           st["dirty"] is False and st["untracked_count"] == 2, json.dumps(st))
 
@@ -59,7 +59,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # invalidates every verdict taken against it — and the path is named so the next reader can act
     # on it without a shell on the server.
     (root / "shipped.py").write_text("x = 2\n")
-    st = actuator._tree_state()
+    st = standing._tree_state()
     check("a modified tracked file IS dirt, and the path is named",
           st["dirty"] is True and st["modified"] == ["shipped.py"], json.dumps(st))
 
@@ -69,7 +69,7 @@ with tempfile.TemporaryDirectory() as tmp:
     git(root, "add", "api/second.py")
     git(root, "commit", "-qm", "a second tracked file")
     (root / "api" / "second.py").write_text("y = 2\n")
-    st = actuator._tree_state()
+    st = standing._tree_state()
     check("every path survives whole, including the first",
           st["modified"] == ["api/second.py", "shipped.py"], json.dumps(st))
 

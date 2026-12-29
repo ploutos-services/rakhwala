@@ -24,23 +24,23 @@ def check(what, got, want=True):
 
 
 print("git, in a folder of somebody else's")
-import actuator
+import standing
 
 folder = pathlib.Path(tempfile.mkdtemp(prefix="another-owner."))
 who = {f"GIT_{r}_{w}": v for r in ("AUTHOR", "COMMITTER") for w, v in (("NAME", "t"), ("EMAIL", "t@example.org"))}
 for args in (("init", "-q"), ("commit", "-q", "--allow-empty", "-m", "one")):
     subprocess.run(["git", "-C", str(folder), *args], env={**os.environ, **who}, check=True)
-commit = actuator.subprocess.run(["git", "-C", str(folder), "rev-parse", "HEAD"], capture_output=True,
+commit = standing.subprocess.run(["git", "-C", str(folder), "rev-parse", "HEAD"], capture_output=True,
                                  text=True, check=True).stdout.strip()
 other = {**os.environ, "GIT_TEST_ASSUME_DIFFERENT_OWNER": "1"}      # git's own switch for its tests
 bare = subprocess.run(["git", "-C", str(folder), "rev-parse", "HEAD"], capture_output=True, text=True,
                       check=False, env=other)
 check("git alone refuses it", (bare.returncode != 0, "dubious ownership" in bare.stderr), (True, True))
-actuator.FOLDER = folder
+standing.FOLDER = folder
 real = subprocess.run
 subprocess.run = lambda *a, **k: real(*a, **k, env=other)
 try:
-    check("the program still learns its commit", actuator._git("rev-parse", "HEAD"), commit)
+    check("the program still learns its commit", standing._git("rev-parse", "HEAD"), commit)
 finally:
     subprocess.run = real
 

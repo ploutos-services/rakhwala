@@ -2,7 +2,7 @@
  "$comment": "Every function in rakhwala.py, api/ and logic/ that imports a network client library and is neither a wire (api/wire*.py) nor a driver, each with why it may. A test compares this list with the code: a function that is not here, and an entry that no longer has one, both fail.",
  "clients": [
   {
-   "module": "api/actuator.py",
+   "module": "api/standing.py",
    "function": "_probe_store",
    "class": "non-driver client",
    "why": "the doors hold's probe of khajana's health — the store, not a device"
@@ -20,7 +20,7 @@
    "why": "the front's door, read by a no-reach instance — another instance, not a device"
   },
   {
-   "module": "api/keep.py",
+   "module": "api/keep_wire.py",
    "function": "<module>",
    "class": "non-driver client",
    "why": "the one module that asks khajana, where every row is kept"

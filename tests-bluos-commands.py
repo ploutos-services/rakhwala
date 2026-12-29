@@ -169,10 +169,10 @@ ownership.assert_may_write = real_gate
 
 # ── 4. the rows ──────────────────────────────────────────────────────────────────────────────
 sys.path.insert(0, str(REPO / "tests-fixtures"))
-import register_publish
+import corrections_declared
 import shipped
 
-rows = {"corrections": register_publish.declared_corrections() + shipped.shipped_rows()}
+rows = {"corrections": corrections_declared.declared_corrections() + shipped.shipped_rows()}
 audio = next(c for c in rows["corrections"]
              if c["table"] == "haDeviceType" and c["match"].get("type") == "audio")
 driver = next(c for c in rows["corrections"]

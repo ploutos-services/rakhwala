@@ -22,6 +22,8 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "api"))
 
+import corrections
+import corrections_declared
 import register_publish as rp
 
 FAILED = []
@@ -34,11 +36,11 @@ def check(what, got, want=True):
         FAILED.append(what)
 
 
-def grade(corrections, stored):
-    out, res, unm = rp.outstanding_corrections(rp.declared_corrections_from(corrections), stored)
-    return ([rp.correction_address(c) + ":" + c.get("door", "patch") for c, _i, _h in out],
-            [rp.correction_address(c) + ":" + c.get("door", "patch") for c in res],
-            [(rp.correction_address(c), why) for c, why in unm])
+def grade(declared, stored):
+    out, res, unm = corrections.outstanding_corrections(corrections_declared.declared_corrections_from(declared), stored)
+    return ([corrections_declared.correction_address(c) + ":" + c.get("door", "patch") for c, _i, _h in out],
+            [corrections_declared.correction_address(c) + ":" + c.get("door", "patch") for c in res],
+            [(corrections_declared.correction_address(c), why) for c, why in unm])
 
 
 KEY = {"device_key": "adc:Partition", "kind": "direct", "driver": "adc"}
@@ -57,18 +59,18 @@ unlisted = {"haDeviceRoute": [dict(live, curatedColumns=[])]}
 out, res, unm = grade([POST], unlisted)
 check("live and unlisted: outstanding", (out, res, unm),
       (["device_key=adc:Partition+driver=adc+kind=direct:post"], [], []))
-o, _r, _u = rp.outstanding_corrections(rp.declared_corrections_from([POST]), unlisted)
+o, _r, _u = corrections.outstanding_corrections(corrections_declared.declared_corrections_from([POST]), unlisted)
 calls = []
 was = rp.patch_row, rp.insert_row
 rp.patch_row = lambda t, i, ch, timeout=30: calls.append(("patch", t, i, ch)) or {}
 rp.insert_row = lambda t, row, timeout=30: calls.append(("insert", t, row)) or {}
-rp.apply_corrections(o)
+corrections.apply_corrections(o)
 rp.patch_row, rp.insert_row = was
 check("  ...written by the PATCH door at its key with the declared cells, never a second insert",
       [(c[0], c[2], sorted(c[3])) for c in calls],
       [("patch", KEY, ["address", "preferred", "reach"])])
 try:
-    rp.declared_corrections_from([{"table": "haDevice", "door": "row", "match": {"key": "adc:x"},
+    corrections_declared.declared_corrections_from([{"table": "haDevice", "door": "row", "match": {"key": "adc:x"},
                                    "columns": {"name": "x"}}])
     check("a person's device row declared `row` is refused by the validator", False)
 except rp.PublishError as e:

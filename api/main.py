@@ -23,6 +23,7 @@ import grid
 import ownership
 import register
 import register_publish
+import standing
 import store_cache
 import who_may
 
@@ -173,11 +174,11 @@ async def _startup():
 def STORE_HOLDS():
     """The four holds: register-store, estate-store, estate-store-leases and
     actuator-doors."""
-    import actuator
     import estate_store
     import register_store
+    import standing
     return (register_store._held, estate_store._held, estate_store._leases_held,
-            actuator._held_doors)
+            standing._held_doors)
 
 
 # HOW LONG A DOOR TOOK, AND WHETHER IT FINISHED AT ALL.
@@ -218,7 +219,7 @@ async def actuator_info():
         # process owns, never on the loop and never on the handler pool.
         return await asyncio.get_running_loop().run_in_executor(
             _OWN_THREADS, request_trace.carried(actuator.info))
-    except actuator.NotConfigured as e:
+    except standing.NotConfigured as e:
         # The handed required-set is a prerequisite of reporting, same posture as the
         # badge: refuse loudly rather than serve a partial page.
         raise fastapi.HTTPException(status_code=503, detail=str(e))

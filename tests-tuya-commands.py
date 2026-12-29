@@ -120,12 +120,12 @@ os.environ["RAKHWALA_OWNS_REACHES"] = json.dumps([REACH])
 ownership.reset()
 
 print("\nthe register's rows")
-import register_publish
+import corrections_declared
 
 sys.path.insert(0, "tests-fixtures")
 import shipped
 
-decl = register_publish.declared_corrections() + shipped.shipped_rows()
+decl = corrections_declared.declared_corrections() + shipped.shipped_rows()
 t = next(c for c in decl if c["table"] == "haDeviceType" and (c.get("match") or {}).get("type") == "fireplace")
 acts = {a["verb"]: a for a in t["columns"]["actions"]}
 fields = {f["field"] for f in t["columns"]["state"]}

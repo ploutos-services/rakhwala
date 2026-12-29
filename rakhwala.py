@@ -855,11 +855,11 @@ def cmd_api(argv):
     # table is no longer read here: the lease note is read off the health body below.
     try:
         sys.path.insert(0, os.path.join(here, "api"))
-        import actuator as _act_mod
         import estate_store as _es
         import front as _front
         import register_store as _rs
-        _holds = [_rs._held, _es._held, _es._leases_held, _act_mod._held_doors]
+        import standing
+        _holds = [_rs._held, _es._held, _es._leases_held, standing._held_doors]
         _owned_now = _own.owned() or frozenset()
         if not _owned_now:
             _holds += list(_front.holds())
@@ -978,8 +978,8 @@ def cmd_api(argv):
     # the named constants so the carrier's window can be set above it and never typed.
     try:
         sys.path.insert(0, os.path.join(here, "api"))
-        import actuator as _actuator
-        _floor, _chains = _actuator.gate_window_floor()
+        import standing
+        _floor, _chains = standing.gate_window_floor()
         row("gate:window-floor", True,
             f"{_floor}s — the carrier's gate window on /actuator/health must exceed it ("
             + ", ".join(f"{k} {v}s" for k, v in _chains.items()) + ")")
@@ -1453,6 +1453,8 @@ def cmd_register(argv):
 
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "api"))
 
+    import corrections
+    import corrections_declared
     import register
     import register_publish
     import register_store
@@ -1929,26 +1931,26 @@ def cmd_register(argv):
         # work item), already-landed (a no-op whose entry should be deleted), unmatched or
         # refused (red, by name — never counted as landed).
         try:
-            corrections = register_publish.declared_corrections()
-            if not corrections:
+            declared = corrections_declared.declared_corrections()
+            if not declared:
                 print("ok   corrections         none declared — the finished state")
             else:
-                out, res, unm = register_publish.outstanding_corrections(corrections,
+                out, res, unm = corrections.outstanding_corrections(declared,
                                                                           stored=stored)
                 # The summary AFTER its entries: the run door serves the tail, and a summary
                 # printed above 191 entries never reached it.
                 for c, _rid, have in out:
-                    print(f"      OUTSTANDING {_correction_name(c)} {register_publish.correction_address(c)} "
+                    print(f"      OUTSTANDING {_correction_name(c)} {corrections_declared.correction_address(c)} "
                           f"({c.get('ticket', 'no ticket')}) — the store holds "
                           f"{str(have)[:80]!r}; `register --publish` applies it")
                 for c in res:
-                    print(f"      landed      {_correction_name(c)} {register_publish.correction_address(c)} "
+                    print(f"      landed      {_correction_name(c)} {corrections_declared.correction_address(c)} "
                           f"({c.get('ticket', 'no ticket')}) — delete this entry")
                 for c, why in unm:
-                    print(f"      UNMATCHED   {_correction_name(c)} {register_publish.correction_address(c)} — {why}")
+                    print(f"      UNMATCHED   {_correction_name(c)} {corrections_declared.correction_address(c)} — {why}")
                 print("{!s:<4} corrections         {} declared: {} outstanding, {} already "
                       "landed, {} unmatched".format("FAIL" if unm else ("warn" if out else "ok"),
-                         len(corrections), len(out), len(res), len(unm)))
+                         len(declared), len(out), len(res), len(unm)))
                 if unm:
                     bad.append("corrections")
         except Exception as e:
@@ -2018,7 +2020,7 @@ def cmd_register(argv):
         # correction already landed is read as landed and never written twice.
         def corrections_pass(when):
             try:
-                outstanding, resolved, unmatched = register_publish.outstanding_corrections()
+                outstanding, resolved, unmatched = corrections.outstanding_corrections()
             except register_publish.PublishError as e:
                 print(f"FAIL corrections ({when}): {e}")
                 return False
@@ -2028,13 +2030,13 @@ def cmd_register(argv):
                 return True
             if when == "after":
                 for c in resolved:
-                    print(f"corrections   {_correction_name(c)} {register_publish.correction_address(c)} "
+                    print(f"corrections   {_correction_name(c)} {corrections_declared.correction_address(c)} "
                           f"already correct in the store ({c.get('ticket', 'no ticket')}) — delete "
                           f"this entry")
             applied: list = []
             ok = True
             try:
-                register_publish.apply_corrections(outstanding, done=applied)
+                corrections.apply_corrections(outstanding, done=applied)
             except register_publish.PublishError as e:
                 print(f"FAIL corrections ({when}): {e}")
                 ok = False
@@ -2042,15 +2044,15 @@ def cmd_register(argv):
                 for c, reply in applied:
                     if c.get("door") == "retire":
                         print(f"corrections   ({when}) RETIRED {c['table']} "
-                              f"[{register_publish.correction_address(c)}] outcome "
+                              f"[{corrections_declared.correction_address(c)}] outcome "
                               f"{reply.get('outcome')!r} ({c.get('ticket', 'no ticket')})")
                         continue
                     print(f"corrections   ({when}) wrote {reply.get('table')} {reply.get('id')} "
                           f"<- {', '.join(reply.get('changed') or [])} "
-                          f"[{register_publish.correction_address(c)}] ({c.get('ticket', 'no ticket')})")
+                          f"[{corrections_declared.correction_address(c)}] ({c.get('ticket', 'no ticket')})")
             for c, why in unmatched:
                 print(f"FAIL corrections ({when}): {_correction_name(c)} "
-                      f"{register_publish.correction_address(c)} — {why}")
+                      f"{corrections_declared.correction_address(c)} — {why}")
             return ok and not unmatched
 
         # KHAJANA IS TOLD THE KINDS FIRST. Told again it changes nothing; a build that adds a column

@@ -16,6 +16,7 @@ import listeners
 import ownership
 import pydantic
 import register
+import standing
 
 CERTIFICATE = "identity:estate-CA client certificate"
 CERTIFICATE_OR_PERSON = ("identity+bearer:estate-CA client certificate or a person's door token "
@@ -102,7 +103,7 @@ async def watcher(request: fastapi.Request, x_client_identity: str = fastapi.Hea
     identity = admitted_identity(request, x_client_identity) or ""
     try:
         ok, why, via = actuator.check_caller(identity)
-    except actuator.NotConfigured as e:
+    except standing.NotConfigured as e:
         raise fastapi.HTTPException(status_code=503, detail=str(e))
     # The CN is a name and no secret, issued by the home's own CA: the line says which certificate was admitted.
     logging.getLogger("rakhwala.actuator").info(

@@ -18,7 +18,7 @@ import sys
 
 REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
-import actuator
+import standing
 
 failures = []
 
@@ -33,21 +33,21 @@ sys.path.insert(0, str(REPO / "tests-fixtures"))
 import khajana_stub
 
 os.environ.pop("KHAJANA_URL", None)
-row = actuator._probe_store()
+row = standing._probe_store()
 check("no KHAJANA_URL is a row saying so, never an exception",
       row["ok"] is False and "KHAJANA_URL" in row["detail"], str(row))
 
 store = khajana_stub.Khajana().env()
-got = actuator._probe_rows(8, None)
+got = standing._probe_rows(8, None)
 check("the probe reads khajana's health, one request an attempt",
       got[0]["ok"] is True and [r["path"] for r in store.requests] == ["/v1/health"], str(got))
 check("with no key", store.requests[0]["role"] is None, str(store.requests))
 store.away = True
-row = actuator._probe_store()
+row = standing._probe_store()
 check("a store that is not well is a row carrying its reasons",
       row["ok"] is False and "the database is not reached" in row["detail"], str(row))
 store.stop()
-row = actuator._probe_store()
+row = standing._probe_store()
 check("a store that does not answer is a row with the reason on it",
       row["ok"] is False and row["door"] == "khajana" and "URLError" in row["detail"], str(row))
 

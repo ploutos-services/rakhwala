@@ -286,10 +286,10 @@ for mode, reading, want in (("follow_schedule", f, "out-of-range"),
 # ── the register's rows ───────────────────────────────────────────────────────────────────────
 print("\nthe register's rows")
 sys.path.insert(0, "tests-fixtures")
-import register_publish
+import corrections_declared
 import shipped
 
-rows = (register_publish.declared_corrections() + shipped.shipped_rows())
+rows = (corrections_declared.declared_corrections() + shipped.shipped_rows())
 
 
 def row(table, key, value):

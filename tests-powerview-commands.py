@@ -67,10 +67,10 @@ def json_dumps(v):
 
 
 sys.path.insert(0, str(REPO / "tests-fixtures"))
-import register_publish
+import corrections_declared
 import shipped
 
-ROWS = (register_publish.declared_corrections() + shipped.shipped_rows())
+ROWS = (corrections_declared.declared_corrections() + shipped.shipped_rows())
 TYPE = next(c["columns"] for c in ROWS if c.get("match", {}).get("type") == "shade")
 DRIVER = dict(next(c["columns"] for c in ROWS if c.get("match", {}).get("driver") == "powerview"),
               driver="powerview")

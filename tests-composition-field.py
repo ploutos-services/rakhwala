@@ -23,6 +23,7 @@ ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "api"))
 
 import actuator
+import standing
 
 FAILED = []
 
@@ -40,7 +41,7 @@ DEAD = {"held": False, "last_error": "PowerView gateway did not answer"}
 AGED = {"held": True, "aged": True, "last_error": "Hue bridge did not answer"}
 TIMED_OUT = {"held": False, "last_error": None, "failed": True}
 GW = "lan:cottage:powerview"
-ALL = actuator.STORE_INPUTS + (GW,)
+ALL = standing.STORE_INPUTS + (GW,)
 
 
 def state(**over):
@@ -49,7 +50,7 @@ def state(**over):
     return s
 
 
-f = actuator.composition_field
+f = standing.composition_field
 check("every input held: held", f(state()), {"composition": "held"})
 check("an input still on its first attempt: warming, naming it",
       f(state(**{"estate-store": WARM})),
@@ -83,29 +84,29 @@ check("a store hold whose first attempt failed is failed, never warming",
       f(state(**{"estate-store": DEAD}))["composition"], "failed")
 
 print("\nstatus beside the field")
-_real_state, _real_build = actuator._composition_state, actuator.catalog.build
+_real_state, _real_build = standing._composition_state, actuator.catalog.build
 try:
     actuator.catalog.build = dict
-    actuator._composition_state = lambda: state(**{"register-store": DEAD})
+    standing._composition_state = lambda: state(**{"register-store": DEAD})
     h = actuator.health()
     check("failed: DEGRADED, the register broken, the input named",
           (h["status"], h["broken"], h["composition"]), ("DEGRADED", ["register"], "failed"))
-    actuator._composition_state = lambda: state(**{GW: DEAD})
+    standing._composition_state = lambda: state(**{GW: DEAD})
     h = actuator.health()
     check("a dark gateway: DEGRADED naming the gateway, the composition held",
           (h["status"], h["broken"], h["composition"], GW in h.get("detail", "")),
           ("DEGRADED", [GW], "held", True))
-    actuator._composition_state = lambda: state(**{"estate-store": WARM})
+    standing._composition_state = lambda: state(**{"estate-store": WARM})
     h = actuator.health()
     check("warming: UP", (h["status"], h["composition"]), ("UP", "warming"))
-    actuator._composition_state = lambda: state()
+    standing._composition_state = lambda: state()
     h = actuator.health()
     check("held: UP", (h["status"], h["composition"]), ("UP", "held"))
 finally:
-    actuator._composition_state, actuator.catalog.build = _real_state, _real_build
+    standing._composition_state, actuator.catalog.build = _real_state, _real_build
 
 print("\nthe window floor")
-floor, chains = actuator.gate_window_floor()
+floor, chains = standing.gate_window_floor()
 check("a maximum over the chains, never a sum", floor, max(chains.values()))
 check("the chains are the register's (with the loops' members reads), the estate's and the "
       "lease hold's", sorted(chains), ["estate", "leases", "register"])

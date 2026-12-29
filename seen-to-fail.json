@@ -1,14 +1,14 @@
 [
  {
   "test": "tests-actuator-doors.py",
-  "file": "api/actuator.py",
+  "file": "api/standing.py",
   "from": "        return {\"door\": \"khajana\", \"ok\": False, \"detail\": \"KHAJANA_URL is not set\"}\n",
   "to": "        return {\"door\": \"khajana\", \"ok\": True, \"detail\": \"KHAJANA_URL is not set\"}\n",
   "red": "no KHAJANA_URL is a row saying so, never an exception"
  },
  {
   "test": "tests-actuator-tree.py",
-  "file": "api/actuator.py",
+  "file": "api/standing.py",
   "from": "        \"modified\": sorted(mod)[:10] or None,\n",
   "to": "        \"modified\": (not (sorted(mod)[:10] or None)),\n",
   "red": "a modified tracked file IS dirt, and the path is named"
@@ -22,7 +22,7 @@
  },
  {
   "test": "tests-another-owner.py",
-  "file": "api/actuator.py",
+  "file": "api/standing.py",
   "from": "        return out.stdout.strip() or None\n",
   "to": "        return (not (out.stdout.strip() or None))\n",
   "red": "the program still learns its commit"
@@ -99,14 +99,14 @@
  },
  {
   "test": "tests-composition-field.py",
-  "file": "api/actuator.py",
+  "file": "api/standing.py",
   "from": "    if warming:\n",
   "to": "    if not (warming):\n",
   "red": "every input held: held"
  },
  {
   "test": "tests-correction-doors.py",
-  "file": "api/register_publish.py",
+  "file": "api/corrections.py",
   "from": "    if not corrections:\n",
   "to": "    if not (not corrections):\n",
   "red": "absent: outstanding"
@@ -375,7 +375,7 @@
  {
   "test": "tests-rows-that-fit.py",
   "file": "api/register_publish.py",
-  "from": "    _fits(table, cells, whole=False)\n    return _asked(keep.said_by_person, table, key, cells, timeout=timeout)\n",
+  "from": "    _fits(table, cells, whole=False)\n    return _asked(keep_said.said_by_person, table, key, cells, timeout=timeout)\n",
   "to": "    return None\n",
   "red": "a person's word that the enum does not have is refused"
  },
