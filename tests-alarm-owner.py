@@ -283,7 +283,7 @@ reqs = (REPO / "api" / "requirements.txt").read_text()
 import importlib.metadata as md
 
 for lib in ("pyalarmdotcomajax", "aiohttp"):
-    m = re.search(rf"^{lib}==(\S+)$", reqs, re.MULTILINE)
+    m = re.search(rf"^{lib}==(\S+)", reqs, re.MULTILINE)
     check(f"{lib} is pinned in api/requirements.txt and the suite venv has that version",
           bool(m) and md.version(lib) == m.group(1),
           f"pinned {m.group(1) if m else None} installed {md.version(lib)}")

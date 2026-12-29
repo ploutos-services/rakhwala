@@ -1,0 +1,16 @@
+# WHAT WE ASK FOR, with the version and the reason. requirements.txt is made from it and is what gets installed: every package these
+# bring too, each with its digests, so pip refuses another file. After a change here, with pip-tools 7.7.0 and Python 3.13:
+#     pip-compile --generate-hashes --strip-extras --allow-unsafe --output-file=requirements.txt requirements.in
+# It keeps the versions requirements.txt has. tests-lock.py says when the two do not agree.
+
+# What rakhwala runs on, at the versions it was proven on.
+fastapi==0.141.1
+uvicorn==0.52.1
+cryptography==43.0.0
+requests==2.32.3
+lxml==5.3.0
+jsonschema==4.26.0
+pyalarmdotcomajax==0.5.13
+aiohttp==3.11.16
+tzdata==2026.6
+opentelemetry-sdk==1.46.2

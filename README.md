@@ -28,7 +28,7 @@ With Docker:
     git clone https://github.com/ploutos-services/rakhwala && cd rakhwala
     docker build -t rakhwala . && docker run --rm rakhwala
 
-Or with Python 3.11 or later, on Linux:
+Or with Python 3.11.5 to 3.13, on Linux:
 
     pip install -r api/requirements.txt
     python3 demo/run.py --try
