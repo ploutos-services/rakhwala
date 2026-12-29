@@ -210,7 +210,7 @@ async def _time_requests(request, call_next):
                         request.method, request.url.path, took)
 
 
-@app.get("/actuator/info", dependencies=[fastapi.Depends(who_may.monitor)])
+@app.get("/actuator/info", dependencies=[fastapi.Depends(who_may.watcher)])
 async def actuator_info():
     """What this process is and lacks: 503 where the ground has not handed it what the report needs."""
     try:

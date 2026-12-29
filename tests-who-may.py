@@ -50,7 +50,7 @@ OPEN = ["/actuator/health", "/health", "/v1/attention", "/v1/devices", "/v1/esta
         "/v1/register/schema", "/v1/register/services", "/v1/register/things", "/v1/state",
         "/v1/state/by-key/{key:path}", "/v1/state/{device_name}"]
 TABLE = {("GET", p): "anyone" for p in OPEN} | {
-    ("GET", "/actuator/info"): "monitor", ("GET", "/v1/register/credentials"): "credentials",
+    ("GET", "/actuator/info"): "watcher", ("GET", "/v1/register/credentials"): "credentials",
     ("GET", "/v1/recording"): "recording", ("GET", "/v1/act/{device_name}"): "fresh_read",
     ("GET", "/v1/act/by-key/{key:path}"): "fresh_read_or_front", ("POST", "/v1/act"): "act"}
 now = {("/".join(m), p): f.__name__ for p, m, f in who_may.every_door(main.app)}
@@ -77,11 +77,11 @@ print("\na door that does not say")
 check("the four pages of FastAPI and a door with a policy are fine", refused(lambda app: None) == "")
 check("a door with no policy is refused by name", "/new" in refused(lambda app: app.get("/new")(nothing)))
 check("one with two is", "/two" in refused(lambda app: app.get("/two", dependencies=[
-    fastapi.Depends(who_may.anyone), fastapi.Depends(who_may.monitor)])(nothing)))
+    fastapi.Depends(who_may.anyone), fastapi.Depends(who_may.watcher)])(nothing)))
 check("a dependency that is no policy does not count", "/new" in refused(
     lambda app: app.get("/new", dependencies=[fastapi.Depends(nothing)])(nothing)))
 check("one declared twice is, for the first answers", "twice" in refused(
-    lambda app: [app.get("/two", dependencies=[fastapi.Depends(p)])(nothing) for p in (who_may.anyone, who_may.monitor)]))
+    lambda app: [app.get("/two", dependencies=[fastapi.Depends(p)])(nothing) for p in (who_may.anyone, who_may.watcher)]))
 check("a mounted app is refused", "Mount" in refused(lambda app: app.mount("/sub", fastapi.FastAPI())))
 check("a plain route is", "/plain" in refused(lambda app: app.add_route("/plain", nothing)))
 check("a websocket is", "/ws" in refused(lambda app: app.websocket("/ws")(nothing)))

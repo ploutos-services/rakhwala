@@ -95,7 +95,7 @@ async def anyone():
 
 
 @policy(CERTIFICATE)
-async def monitor(request: fastapi.Request, x_client_identity: str = fastapi.Header(default="")):
+async def watcher(request: fastapi.Request, x_client_identity: str = fastapi.Header(default="")):
     """`monitoring`, the auditor, or this application itself (actuator.check_caller). It fails closed: 401 where nothing
     was presented, 403 where a certificate was and this door says no, so a caller that reads the code alone does not go
     looking for a fault in the edge."""
