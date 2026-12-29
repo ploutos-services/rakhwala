@@ -17,6 +17,7 @@ the store holds nothing.
 import json
 import logging
 import time
+import typing
 
 import estate_publish
 import register_publish
@@ -57,8 +58,8 @@ LEASES_CEILING_REQUESTS_A_DAY = 500
 
 
 # How old each set's answer is where a copy gave it; empty while the newest is held.
-_ages = {}
-_lease_ages = {}
+_ages: dict = {}
+_lease_ages: dict = {}
 
 
 def _read_estate(budget, on_table):
@@ -226,7 +227,7 @@ def lease_rows_by_mac(fresh=False):
     held = _leases_rows(fresh).get("sweep_leases")
     if held is None:
         raise StoreUnavailable("the store answered without a 'sweep_leases' set")
-    out = {}
+    out: dict = {}
     for r in sorted((_shape("sweep_leases", r) for r in held), key=_address_order):
         mac = (r.get("mac") or "").upper()
         if mac and r.get("address"):
@@ -234,7 +235,7 @@ def lease_rows_by_mac(fresh=False):
     return out
 
 
-_lease_cache = {"at": 0.0, "map": None}
+_lease_cache: dict[str, typing.Any] = {"at": 0.0, "map": None}
 # ONE TABLE, HELD THE SAME WAY — a lease read is the same door and the same ~7s.
 _leases_held = store_cache.Held(
     name="estate-store-leases",

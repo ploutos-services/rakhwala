@@ -138,7 +138,7 @@ class Session:
             raise OSError("this side closed the connection")
         self.sock.sendall(struct.pack("<HHI", 0, code, len(payload)) + payload)
         self.messages += 1
-        strays = []
+        strays: list = []
         # THE ADAPTER SPEAKS UNASKED: on one adapter a fresh
         # connection's first ask met a 4-byte message 9806 before its reply. A
         # message of another code is read past, up to STRAYS_READ_PAST of them, and the reply is
@@ -163,9 +163,9 @@ class Session:
                               f"{strays + [got]} — {len(strays) + 1} messages of other codes")
 
     def _recv_exact(self, n):
-        out = b""
+        sock, out = self.sock, b""
         while len(out) < n:
-            chunk = self.sock.recv(n - len(out))
+            chunk = sock.recv(n - len(out)) if sock is not None else b""
             if not chunk:
                 raise OSError("the controller closed the connection mid-message")
             out += chunk

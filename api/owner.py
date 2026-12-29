@@ -20,6 +20,7 @@ Nothing here runs in a process that owns no reach.
 """
 import asyncio
 import time
+import typing
 
 import reaches as _reaches
 
@@ -27,7 +28,7 @@ import fault_log
 
 logger = fault_log.logger
 
-RUNTIME = {"rt": None}
+RUNTIME: dict[str, typing.Any] = {"rt": None}
 
 
 def runtime():
@@ -201,8 +202,8 @@ def cycle(reach):
                     return False
     if hasattr(reach.session, "on_event"):
         # THE OUTPUTS AN EVENT CAN STAMP, from this cycle's devices.
-        reach.event_keys = {int(r["gateway_id"] if r.get("gateway_id") is not None
-                                else (d.get("ids") or {}).get("gateway_id")): (d["key"], r["driver"])
+        reach.event_keys = {int(str(r["gateway_id"] if r.get("gateway_id") is not None
+                                    else (d.get("ids") or {}).get("gateway_id"))): (d["key"], r["driver"])
                             for d in devs for r in d.get("routes") or []
                             if r.get("reach") == reach.key and r.get("kind") == "direct"
                             and str(r.get("gateway_id") if r.get("gateway_id") is not None
@@ -305,7 +306,7 @@ def _held_tz(reach, devs):
             if r.get("reach") != reach.key:
                 continue
             got = reach.readings.get((d["key"], r.get("driver"))) or {}
-            st = got.get("state") if isinstance(got.get("state"), dict) else {}
+            st: dict = got["state"] if isinstance(got.get("state"), dict) else {}
             if "tz" in st or got.get("at"):
                 return st.get("tz"), got.get("at"), spec.get("max_age_seconds")
         return None, None, spec.get("max_age_seconds")
@@ -538,7 +539,7 @@ def _ceilings(reach, devs, drivers):
     import act
     import ceilings
     import register
-    out = {}
+    out: dict = {}
     if reach.depth is None:
         return out
     try:
@@ -846,7 +847,7 @@ def route_state(device, driver_name):
     drv = {d["driver"]: d for d in register.drivers()}.get(driver_name)
     carried = _carries(drv, device.get("type"), fields)
     got = reach.readings.get((device["key"], driver_name)) or {}
-    st = got.get("state") if isinstance(got.get("state"), dict) else {}
+    st: dict = got["state"] if isinstance(got.get("state"), dict) else {}
     out = {}
     for name in carried:
         spec = fields.get(name) or {}

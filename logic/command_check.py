@@ -180,7 +180,8 @@ def report(house, stale_days, list_never=False, out=print, rows=None, partial=No
     exists. NEVER: no accepted command on record. Every walk act is a command-ledger row, so the
     ledger is the one source, aged by each act's OWN time — `at` — never by when a row landed."""
     ledger = memory.ledger
-    proven, commanded = {}, {}
+    proven: dict = {}
+    commanded: dict = {}
     unread = None
     try:
         got = rows if rows is not None else ledger.read_rows()
@@ -236,7 +237,7 @@ def report(house, stale_days, list_never=False, out=print, rows=None, partial=No
         else:
             never.append(f"  NEVER          {name:<26} {t:<18} no accepted command on record")
     for name in sorted((set(proven) | set(commanded)) - known):
-        src = proven.get(name) or commanded.get(name)
+        src = proven.get(name) or commanded[name]
         lines.append(f"  (not in register) {name:<24} last {src[0]} ({src[1]})")
     for line in lines:
         out(line)

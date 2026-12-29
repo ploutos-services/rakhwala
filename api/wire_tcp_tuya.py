@@ -121,9 +121,9 @@ def _gcm(key, iv, aad, data, tag=None):
         c.authenticate_additional_data(aad)
         out = c.update(data) + c.finalize()
         return out, c.tag
-    c = Cipher(algorithms.AES(key), modes.GCM(iv, tag)).decryptor()
-    c.authenticate_additional_data(aad)
-    return c.update(data) + c.finalize()
+    d = Cipher(algorithms.AES(key), modes.GCM(iv, tag)).decryptor()
+    d.authenticate_additional_data(aad)
+    return d.update(data) + d.finalize()
 
 
 def frame35(key, cmd, payload, seq=1, iv=None):
@@ -137,7 +137,8 @@ def frame35(key, cmd, payload, seq=1, iv=None):
 def unframe35(key, raw):
     """Every complete 3.5 message a device sent in `raw`, as (cmd, return_code, payload). Every
     one opens with a four-byte return code, the handshake's RESP included."""
-    out, i = [], 0
+    out: list = []
+    i = 0
     while True:
         i = raw.find(struct.pack(">I", PREFIX_35), i)
         if i < 0 or len(raw) < i + 18:

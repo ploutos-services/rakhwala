@@ -147,7 +147,7 @@ class Arrive:
         except (door.NotConfigured, door.Unreachable, door.Refused) as e:
             readings, door_error = None, str(e)
         else:
-            door_error = None
+            door_error = ""
         light_line, light_row = self._lights(readings, door_error, on, source)
         garage_line, garage_row = self._garage(readings, door_error, on)
         msg = f"iPhone arrival at {HOME}, {stamp} ({source})\n{light_line}\n{garage_line}"
@@ -164,7 +164,7 @@ class Arrive:
         return msg
 
     def _lights(self, readings, door_error, on, source):
-        if door_error:
+        if readings is None:
             r = self.book.row(LIGHTS, on, decision={"dark": None}, non_act=memory.NO_READING,
                               reason=f"owner-unreachable: {door_error}", complete=False,
                               retry=memory.CLOCK)
@@ -200,7 +200,7 @@ class Arrive:
                 + (f"). Off due {owed['due']}. " if owed else "). ") + detail), r
 
     def _garage(self, readings, door_error, on):
-        if door_error:
+        if readings is None:
             r = self.book.row(GARAGE, on, decision={"open": None}, non_act=memory.NO_READING,
                               reason=f"owner-unreachable: {door_error}", complete=False,
                               retry=memory.CLOCK)
@@ -220,19 +220,19 @@ class Arrive:
             r = self.book.row(GARAGE, on, seen, {"open": False, "panel": state}, complete=True)
             return (f"garage NOT opened — the panel says {state}, and this rule opens a door "
                     f"only while the house is unarmed"), r
-        use = None
-        if self.once:
-            use, why = self.once.take(on)
+        use, opens_once = None, self.once
+        if opens_once:
+            use, why = opens_once.take(on)
             if use is None:
                 r = self.book.row(GARAGE, on, seen, {"open": False, "panel": state, "once": why},
                                   complete=True)
                 return f"garage NOT opened — {why}. `/garage on` enables the next opening", r
         out = self.act(GARAGE, "open", {}, by="arrive", wait=False)
-        if use and not out.get("accepted") and out.get("reason") in once.NEVER_SENT:
-            self.once.give_back(use, out.get("reason"))
+        if opens_once and use and not out.get("accepted") and out.get("reason") in once.NEVER_SENT:
+            opens_once.give_back(use, out.get("reason"))
             use = None
-        ask = (f"\nAnswer within {self.once.minutes:g} minutes: `/garage on` if this was you, which enables "
-               f"the next opening; `/garage ok` leaves it disabled" if use else "")
+        ask = (f"\nAnswer within {opens_once.minutes:g} minutes: `/garage on` if this was you, which enables "
+               f"the next opening; `/garage ok` leaves it disabled" if opens_once and use else "")
         r = self.book.row(GARAGE, on, seen, {"open": True, "panel": state},
                           ledger_ref=out.get("ledger_ref"),
                           non_act=None if out.get("accepted") else memory.NOT_TAKEN,
@@ -250,7 +250,7 @@ class Arrive:
         """The alarm: nobody said within the time that the opening was theirs."""
         return self.alarm("garage-unanswered",
                           f"garage-unanswered {GARAGE} was opened by an arrival at {HOME} at {use['at']} and "
-                          f"nobody answered within {self.once.minutes:g} minutes. If it was not you, close "
+                          f"nobody answered in time. If it was not you, close "
                           f"the door and change the Shortcut's token.")
 
     def command(self, text):
@@ -259,6 +259,8 @@ class Arrive:
         if word not in ("on", "ok"):
             return ("`/garage on` answers and enables the next opening. `/garage ok` answers and "
                     "leaves it disabled.")
+        if self.once is None:
+            return "the garage opens at every arrival here: there is nothing to answer"
         done, said = self.once.answer(word == "on")
         self.event("garage-answered" if done else "garage-answer-failed", f"`/garage {word}`: {said}")
         return said
@@ -285,6 +287,8 @@ class Arrive:
             if not self._owed_now():
                 return None
         newest = self.book.newest.get(LIGHTS)
+        if not memory.is_owed_unpaid(newest):
+            return None
         owed = newest["owed"]
         refused_before = ((newest.get("on") or {}).get("kind") == "due"
                           and newest.get("non_act") == memory.NOT_TAKEN)
@@ -382,13 +386,14 @@ def command_refused(form, peer, trusted, token, user):
     return None
 
 
+def _traced(say):
+    """`say`, each line with its request's trace ID."""
+    return lambda line: say(request_trace.prefixed(line))
+
+
 def serve(rule=None, out=print, stop=None):
     """The door the Shortcut POSTs to, and the debt's tick every `retry_seconds`."""
-    say = out
-
-    def out(line):
-        """Every line this door writes carries its request's trace ID."""
-        say(request_trace.prefixed(line))
+    out = _traced(out)
 
     rule = rule or Arrive(out=out)
     token = os.environ.get("ARRIVE_TOKEN", "")
@@ -439,7 +444,10 @@ def serve(rule=None, out=print, stop=None):
             """The chat server's own token, for the one person, and never through the edge."""
             form = urllib.parse.parse_qs(body.decode(errors="replace"))
             no = command_refused(form, self.address_string(), trusted, command_token, command_user)
-            return no and door_server.Refused(*no, announce=no[0] in (401, 403) and bool(form.get("token")))
+            if no is None:
+                return None
+            code, words = no
+            return door_server.Refused(code, words, announce=code in (401, 403) and bool(form.get("token")))
 
         def _may_arrive(self, _body):
             """The Shortcut's token. Fails closed; ANNOUNCED ONLY WHEN A TOKEN WAS PRESENTED: a tokenless probe is
@@ -552,7 +560,7 @@ def serve(rule=None, out=print, stop=None):
 
 
 # The running server, for the suite to stop.
-serving = {"server": None}
+serving: dict[str, edge.Server | None] = {"server": None}
 
 
 class Unavailable(Exception):

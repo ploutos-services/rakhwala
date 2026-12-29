@@ -95,12 +95,17 @@ class Connection:
                 f"{address} did not accept the integration login. A "
                 f"re-programming of the processor can change it.")
 
+    def _open(self) -> socket.socket:
+        if self.sock is None:
+            raise wire.SessionLost("this side closed the connection")
+        return self.sock
+
     def send(self, line, until=None, timeout=None):
         """Send one line; with `until`, read up to it and return what arrived."""
         if isinstance(line, str):
             line = line.encode()
         try:
-            self.sock.sendall(line + b"\r\n")
+            self._open().sendall(line + b"\r\n")
         except OSError as e:
             raise wire.SessionLost(f"the processor at {self.address} closed the connection: "
                                    f"{e}") from e
@@ -118,11 +123,11 @@ class Connection:
         """Read until `needle` appears. Lutron does not frame its replies: an answer can arrive
         interleaved with unsolicited lines, so the caller matches what it wanted out of the
         whole buffer."""
-        self.sock.settimeout(timeout)
-        buf = b""
+        sock, buf = self._open(), b""
+        sock.settimeout(timeout)
         while needle not in buf:
             try:
-                chunk = self.sock.recv(4096)
+                chunk = sock.recv(4096)
             except TimeoutError as e:
                 raise wire.Unanswered(f"the processor stopped answering after {timeout}s") from e
             except OSError as e:
@@ -176,7 +181,8 @@ class HeldConnection:
         self.dead = None
         self.sends = 0
         login = Connection(wire_, address, user, password)    # the login: one unit of its own
-        self.sock, login.sock = login.sock, None
+        sock, login.sock = login._open(), None
+        self.sock: socket.socket | None = sock
         self._segments = login.segments
         try:
             # THE MONITORING COMMAND, BEFORE THE FIRST QUERY, and its grade against the constant.
@@ -186,10 +192,10 @@ class HeldConnection:
             for t in MONITORING:
                 self._raw_send(f"?MONITORING,{t}")
             want = [f"~MONITORING,{t},{MONITORING_ENABLE}".encode() for t in MONITORING]
-            self.sock.settimeout(TIMEOUTS["sign-in"])
+            sock.settimeout(TIMEOUTS["sign-in"])
             deadline = time.time() + TIMEOUTS["sign-in"]
             while not all(w in buf for w in want) and time.time() < deadline:
-                chunk = self.sock.recv(4096)
+                chunk = sock.recv(4096)
                 if not chunk:
                     raise wire.SessionLost("the processor closed the connection at login")
                 buf += chunk
@@ -217,8 +223,8 @@ class HeldConnection:
             rec.keep(json.dumps([KIND, "login", [s(x) for x, _ in self._segments if x]],
                                 separators=(",", ":")),
                      [{"sent": s(a) if a else None, "received": s(b)} for a, b in self._segments])
-        self.sock.settimeout(None)
-        self.reader = threading.Thread(target=self._read, daemon=True, name="lutron-reader")
+        sock.settimeout(None)
+        self.reader = threading.Thread(target=self._read, args=(sock,), daemon=True, name="lutron-reader")
         self.reader.start()
 
     def _raw_send(self, line):
@@ -227,8 +233,8 @@ class HeldConnection:
             raise OSError("this side closed the connection")
         sock.sendall(line.encode() + b"\r\n")
 
-    def _read(self):
-        sock, buf = self.sock, b""       # its own: `close` takes the connection's away
+    def _read(self, sock):
+        buf = b""
         while True:
             try:
                 chunk = sock.recv(4096)

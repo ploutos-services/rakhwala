@@ -27,6 +27,7 @@ import os
 import pathlib
 import subprocess
 import time
+import typing
 
 import catalog
 import estate_store
@@ -668,7 +669,7 @@ def health():
     """
     state = _composition_state()
     field = composition_field(state)
-    out = {"status": "UP", "broken": []}
+    out: dict[str, typing.Any] = {"status": "UP", "broken": []}
     out.update(field)
     out["warming"] = warming_objects()
     out["running_commit"] = RUNNING_COMMIT

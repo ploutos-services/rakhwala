@@ -66,7 +66,7 @@ GATEWAY_FIELDS = {
     "solar-gateway": ("members", "tz"),
 }
 
-_VALIDATORS = {}
+_VALIDATORS: dict = {}
 
 
 class NotAvailable(Exception):
@@ -352,7 +352,7 @@ def _shape_of(table):
 def _device_cells(row):
     """The cells of one stored device row, each at its own place in the shape."""
     import register_store
-    out = {}
+    out: dict = {}
     for c, v in row.items():
         if c == "key":
             continue
@@ -415,7 +415,7 @@ def rows_that_do_not_fit(sets, devices):
     """{set: {the key of a row: reason}} — what a publish of these sets leaves out. `devices` are
     the composed rows the sets were made of, graded with their routes."""
     import register_store
-    out = {"devices": {}, "device_types": {}, "drivers": {}, "knowledge": {}}
+    out: dict[str, dict] = {"devices": {}, "device_types": {}, "drivers": {}, "knowledge": {}}
     for d in devices:
         for _name, why in shape_refusals("devices", [d]):
             out["devices"][d.get("key")] = why
@@ -493,7 +493,9 @@ def derived_periods(device_types, drivers, devices, reaches):
     cycles. `devices` are the composed rows."""
     by_type = {t.get("type"): t for t in device_types or []}
     by_driver = {d.get("driver"): d for d in drivers or []}
-    ages, hist, count = {}, {}, {}
+    ages: dict = {}
+    hist: dict = {}
+    count: dict = {}
     for dev in devices or []:
         t = by_type.get(dev.get("type")) or {}
         fields = {f.get("field"): f for f in t.get("state") or []}
@@ -594,7 +596,7 @@ def arm_line(published, names=None, grade_error=None):
     if not names:
         return "published; the validator refuses nothing"
     head = f"published; the validator refuses {len(names)} row(s): "
-    shown = []
+    shown: list = []
     for i, n in enumerate(names):
         rest = len(names) - i - 1
         tail = f", +{rest} more" if rest else ""
@@ -610,7 +612,7 @@ def arm_line(published, names=None, grade_error=None):
 
 def row_lines(refusals):
     """One line per refused row, above the arm line, each within one journal message."""
-    by = {}
+    by: dict = {}
     for name, why in refusals:
         by.setdefault(name, []).append(why)
     return [fit(f"REFUSED {name} — {'; '.join(whys)}") for name, whys in by.items()]

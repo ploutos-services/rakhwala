@@ -150,7 +150,7 @@ def state_of(item):
         "mode": to_register_mode(mode.get("value")),
         # A run-mode word the map does not hold is served as the wire said it, lower-cased,
         # rather than guessed into one of the three.
-        "run_mode": RUN_MODE.get(run.get("value"), to_register_mode(run.get("value"))),
+        "run_mode": RUN_MODE.get(run.get("value") or "", to_register_mode(run.get("value"))),
         "setpoint_heat": t.get("setpoint_heat"),
         "setpoint_cool": t.get("setpoint_cool"),
         # Carried because a caller that wants to WRITE a setpoint needs them and the

@@ -155,7 +155,7 @@ def in_copies(root, act, items):
     """`act(tree, item)` for each item, each worker in a copy of its own."""
     many = min(8, os.cpu_count() or 2, max(1, len(items)))
     with tempfile.TemporaryDirectory(prefix="seen-to-fail.") as t:
-        trees = queue.SimpleQueue()
+        trees: queue.SimpleQueue = queue.SimpleQueue()
         for n in range(many):
             (pathlib.Path(t) / str(n)).mkdir()
             trees.put(copy_of(root, pathlib.Path(t) / str(n)))
@@ -194,7 +194,7 @@ def called(tree, test, scratch):
     out = scratch / "calls"
     out.write_text("")
     run(tree, test, SEEN_ROOT=str(tree), SEEN_OUT=str(out), PYTHONPATH=str(hook))
-    times = collections.Counter()
+    times: collections.Counter = collections.Counter()
     for row in out.read_text().splitlines():
         n, line, name = row.split("\t")
         times[name, int(line)] += int(n)

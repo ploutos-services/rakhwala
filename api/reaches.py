@@ -115,8 +115,8 @@ class Pool:
         self.in_use = 0
         self.executor = concurrent.futures.ThreadPoolExecutor(
             max_workers=POOL_THREADS_CEILING, thread_name_prefix="rakhwala-pool")
-        self._cond = None
-        self._loop = None
+        self._cond: asyncio.Condition | None = None
+        self._loop: asyncio.AbstractEventLoop | None = None
 
     def set_tokens(self, n):
         """Called from any thread; waiters on the loop are woken to see the new number."""
@@ -128,8 +128,9 @@ class Pool:
         asyncio.ensure_future(self._wake())
 
     async def _wake(self):
-        async with self._condition():
-            self._cond.notify_all()
+        cond = self._condition()
+        async with cond:
+            cond.notify_all()
 
     def _condition(self):
         """The condition of the loop that is running: one process serves one loop, and a
@@ -147,7 +148,7 @@ class Pool:
             await cond.wait_for(lambda: self.in_use < self.tokens)
             self.in_use += 1
         try:
-            return await self._loop.run_in_executor(self.executor, request_trace.carried(fn),
+            return await asyncio.get_running_loop().run_in_executor(self.executor, request_trace.carried(fn),
                                                     *args)
         finally:
             async with cond:
@@ -198,7 +199,7 @@ class Reach:
         self.period = None
         self.state = "warming"
         self.last_error = None
-        self.started_at = None
+        self.started_at: float | None = None
         self._prev_answered = None
         self._stop = False
         self._thread = None
@@ -299,7 +300,7 @@ class Reach:
             if answered is None:
                 # The reach could not cycle yet: the composition that puts devices on it has
                 # not held. Warming, until the first-cycle timeout makes it failed.
-                if time.time() - self.started_at >= FIRST_CYCLE_TIMEOUT_SECONDS:
+                if time.time() - (self.started_at or t0) >= FIRST_CYCLE_TIMEOUT_SECONDS:
                     self.state = "failed"
                     self.last_error = self.last_error or "the reach's inputs never held"
             else:

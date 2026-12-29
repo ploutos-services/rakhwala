@@ -39,14 +39,14 @@ _log = logging.getLogger("rakhwala")
 SHIPPED = {"device_types": ("device-types.json", "type", register_publish.flatten_type),
            "drivers": ("drivers.json", "driver", register_publish.flatten_driver)}
 _SHIPPED_DIR = pathlib.Path(__file__).resolve().parent / "data" / "register"
-_shipped_cache = {}
+_shipped_cache: dict = {}
 
 
 def shipped():
     """{set: its rows}, as the store would hand them. A key no column holds is refused by name."""
     if not _shipped_cache:
         for name, (file, _key, flatten) in SHIPPED.items():
-            dropped = {}
+            dropped: dict = {}
             rows = [flatten(r, dropped) for r in json.loads((_SHIPPED_DIR / file).read_text())]
             if dropped:
                 raise ValueError(f"{file} carries {sorted(dropped[name])}, which no column holds")
@@ -54,7 +54,7 @@ def shipped():
     return dict(_shipped_cache)
 
 
-_listed_cache = {}
+_listed_cache: dict = {}
 
 
 def _file():
@@ -118,7 +118,7 @@ CEILING_REQUESTS_A_DAY = 2000
 HOLD_TABLES = {**{k: t for k, t in register_publish.SETS_TO_TABLE.items() if k not in SHIPPED},
                "reach": "haReach"}
 # How old each table's answer is where a copy gave it, by table; empty while the newest is held.
-_ages = {}
+_ages: dict = {}
 
 
 def _read(budget, on_table):
@@ -237,7 +237,7 @@ def overlay(fresh=False):
     of homes.json, configuration rather than inventory.
     """
     rows = _rows(fresh)
-    routes_by_key = {}
+    routes_by_key: dict = {}
     for r in rows.get("routes") or []:
         n = _norm(r)
         listed = _listed(n)

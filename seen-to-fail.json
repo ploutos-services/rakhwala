@@ -16,7 +16,7 @@
  {
   "test": "tests-alarm-owner.py",
   "file": "api/wire_adc.py",
-  "from": "        return float(aiohttp.client.DEFAULT_WS_CLIENT_TIMEOUT.ws_close)\n",
+  "from": "        return None if close is None else float(close)\n",
   "to": "        return None\n",
   "red": "the cancel limit is above the HTTP library's socket close wait, read off the installed version"
  },
@@ -476,6 +476,13 @@
   "from": "    _OWNED.update(read=False, set=None, directory=None, error=None)\n",
   "to": "    return None\n",
   "red": "set_temperature is gated: a process that does not own lan:cottage:tuya writes nothing"
+ },
+ {
+  "test": "tests-types.py",
+  "file": "api/wire.py",
+  "from": "    cost: str | None = None\n",
+  "to": "    cost = None\n",
+  "red": "the types of the program have no fault"
  },
  {
   "test": "tests-web-address.py",

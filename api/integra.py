@@ -84,7 +84,7 @@ def read(w, address):
     return {"on": got["PWRQSTN"] == "01",
             "volume": _hex("volume", got["MVLQSTN"]),
             "volume_max": top,
-            "muted": {"01": True, "00": False}.get(got["AMTQSTN"]),
+            "muted": {"01": True, "00": False}.get(got["AMTQSTN"] or ""),
             "input": _INPUT_NAMES.get((source or "").upper(), source),
             "sound_mode": _MODE_NAMES.get((mode or "").upper(), mode),
             "sound_in": sound_in,

@@ -38,7 +38,7 @@ OWN = ("_serve", "handle", "handle_one_request")
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
-    doors = ()
+    doors: tuple = ()
 
     def __init_subclass__(cls, **k):
         super().__init_subclass__(**k)

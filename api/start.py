@@ -36,7 +36,7 @@ MANIFEST = FOLDER / "service.json"
 
 # Exemptions from the no-reach declaration, by name. None remain: credstore
 # reads the health body and holds no vendor credential.
-EXEMPT_FROM_7_2 = {}
+EXEMPT_FROM_7_2: dict = {}
 
 
 def _manifest():
@@ -130,9 +130,9 @@ def problems(role, environ=None, manifest=None, required_set=None):
             out.append(f"RAKHWALA_REQUIRED_SET cannot be read: {type(e).__name__}: {e}")
             return out
     owned = _owned(env)
-    for e in required_set.get("requires", []):
-        key = e.get("key")
-        if not key or e.get("condition") or not e.get("required"):
+    for need in required_set.get("requires", []):
+        key = need.get("key")
+        if not key or need.get("condition") or not need.get("required"):
             continue
         # WHO NEEDS IT IS THE MANIFEST'S, shipped with this code; the set is asked only whether
         # the need is required ON THIS GROUND. The set's own `required_by` is a copy of the
@@ -170,7 +170,7 @@ def owned_against_rendered(owned, environ, needs=None):
     the set with none of its credentials rendered, or a credential rendered for a reach not in
     the set, is red — named by the reach."""
     needs = needs if needs is not None else _needs()
-    by_reach = {}
+    by_reach: dict = {}
     for r in needs:
         if r.get("reach"):
             by_reach.setdefault(r["reach"], []).append(r["key"])

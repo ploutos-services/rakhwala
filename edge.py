@@ -11,20 +11,23 @@ admitted changes: the address bound is the one handed in, and no other.
 """
 import http.server
 import socket
+import socketserver
 
 # Linux's value; the socket module names it only on some builds.
 IP_FREEBIND = getattr(socket, "IP_FREEBIND", 15)
 
 
-class _FreeBind:
+class _FreeBind(http.server.HTTPServer):
     def server_bind(self):
         self.socket.setsockopt(socket.IPPROTO_IP, IP_FREEBIND, 1)
         super().server_bind()
 
 
-class Server(_FreeBind, http.server.HTTPServer):
+class Server(_FreeBind):
     """`arrive`'s listener: one request at a time."""
 
 
-class ThreadingServer(_FreeBind, http.server.ThreadingHTTPServer):
+class ThreadingServer(socketserver.ThreadingMixIn, _FreeBind):
     """A listener that takes several requests at a time."""
+
+    daemon_threads = True

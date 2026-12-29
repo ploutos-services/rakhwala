@@ -44,7 +44,8 @@ def expected(e):
 
 def steps(e):
     """The error and those behind it: each one's class, and the file, line and function of its last steps."""
-    out, seen = [], set()
+    out: list = []
+    seen: set = set()
     while e is not None and id(e) not in seen and len(seen) < MOST_STEPS:
         seen.add(id(e))
         frames = traceback.extract_tb(e.__traceback__)[-MOST_STEPS:]

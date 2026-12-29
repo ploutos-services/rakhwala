@@ -1718,7 +1718,7 @@ def cmd_register(argv):
         if sets is not None and stored is not None:
             held_keys = {({register_publish._norm_key(k): v for k, v in r.items()}).get("key")
                          for r in stored.get("haDevice") or []}
-            new_by_type = {}
+            new_by_type: dict = {}
             for d in devices:
                 if d.get("key") not in held_keys:
                     new_by_type.setdefault(d.get("type") or "(none)", []).append(d.get("name"))
@@ -1795,7 +1795,7 @@ def cmd_register(argv):
             rows = (stored or {}).get(estate_publish.TABLES[name]) or []
             if not rows:
                 continue
-            per = {}
+            per: dict = {}
             for r in rows:
                 site = ({register_publish._norm_key(k): v
                          for k, v in r.items()}.get("site") or "(none)")
@@ -2041,9 +2041,11 @@ def cmd_register(argv):
     # published`, `published; the validator refuses nothing`, `published; the validator refuses N
     # row(s): ...`, or `published; the grade did not run: ...` — each within one journal message.
     try:
-        sys.stdout.reconfigure(line_buffering=True)
-    except (AttributeError, ValueError):
-        pass   # standard output is not a text stream here, and stays as it is
+        reconfigure = getattr(sys.stdout, "reconfigure", None)
+        if reconfigure is not None:      # a stream that is not text stays as it is
+            reconfigure(line_buffering=True)
+    except ValueError:
+        pass   # and so does one that will not change
     import register_validate
 
     def arm(published, refusals=(), grade_error=None):
@@ -2081,7 +2083,8 @@ def cmd_register(argv):
                     print(f"corrections   {_correction_name(c)} {register_publish.correction_address(c)} "
                           f"already correct in the store ({c.get('ticket', 'no ticket')}) — delete "
                           f"this entry")
-            applied, ok = [], True
+            applied: list = []
+            ok = True
             try:
                 register_publish.apply_corrections(outstanding, done=applied)
             except register_publish.PublishError as e:
@@ -2160,7 +2163,7 @@ def cmd_register(argv):
             arm(False)
             sys.exit(1)
         # A DARK GATEWAY'S FAMILY IS ITS STORED ROWS, PUBLISHED BACK AS THEY WERE.
-        _held_fams = sorted({(d.get("$held") or {}).get("family") for d in devices
+        _held_fams = sorted({str((d.get("$held") or {}).get("family")) for d in devices
                              if d.get("$held")})
         if _held_fams:
             print(f"register: {sum(1 for d in devices if d.get('$held'))} device(s) of "

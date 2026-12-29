@@ -150,7 +150,7 @@ class HttpWire:
         return urllib.parse.urlsplit(url).hostname in getattr(self.kind, "TLS_VERIFY_HOSTS", ())
 
     def _send_urllib(self, method, url, hdrs, body, timeout, redirects):
-        handlers = [urllib.request.HTTPCookieProcessor(self.jar)]
+        handlers: list[urllib.request.BaseHandler] = [urllib.request.HTTPCookieProcessor(self.jar)]
         if not self._verifies(url):
             import ssl
             ctx = ssl.create_default_context()

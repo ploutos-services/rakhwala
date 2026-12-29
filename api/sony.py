@@ -63,7 +63,7 @@ _IRCC_ACTION = '"urn:schemas-sony-com:service:IRCC:1#X_SendIRCC"'
 class WireError(Exception):
     """The set did not answer, refused, or answered something that is not its JSON. `code` is the set's own
     error number when it refused a call, else None."""
-    code = None
+    code: int | None = None
 
 
 class Declined(WireError):
@@ -340,7 +340,7 @@ def open_app(w, address, psk, app):
     import ownership
     ownership.assert_may_write(f"sony: open_app {app} at {address}")
     result = _ask(w, address, "getApplicationList", None, psk, "appControl")
-    titles = {}
+    titles: dict = {}
     for a in result[0] if result and isinstance(result[0], list) else []:
         if isinstance(a, dict) and a.get("title") and a.get("uri"):
             titles.setdefault(html.unescape(a["title"]), a["uri"])
@@ -372,7 +372,7 @@ def select_device(w, address, psk, name):
     import ownership
     ownership.assert_may_write(f"sony: select_device {name} at {address}")
     result = _ask(w, address, "getCurrentExternalInputsStatus", None, psk, "avContent", "1.1")
-    devices = {}
+    devices: dict = {}
     for i in result[0] if result and isinstance(result[0], list) else []:
         if isinstance(i, dict) and str(i.get("uri", "")).startswith("extInput:cec") and i.get("title"):
             devices.setdefault(html.unescape(i["title"]), i["uri"])

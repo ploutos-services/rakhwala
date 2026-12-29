@@ -43,6 +43,7 @@ import pathlib
 import socket
 import threading
 import time
+import typing
 
 import register
 
@@ -71,7 +72,7 @@ log = logging.getLogger("rakhwala")
 # credit a box, and the skip is journalled by name rather than silent.
 RESOLVE_TTL_SECONDS = 600
 RESOLVE_BUDGET_SECONDS = 5.0
-_RESOLVED = {}
+_RESOLVED: dict = {}
 
 
 # THE BOUND ABOVE MAKES THIS SAFE, NOT FREE. Waiting on the call that crosses the TTL makes
@@ -80,7 +81,7 @@ _RESOLVED = {}
 # So an EXPIRED name is served from hand and re-resolved behind the caller; only a name never
 # seen before is waited for, and that wait is still bounded by RESOLVE_BUDGET_SECONDS. A
 # refresh already in flight is not started twice.
-_REFRESHING = set()
+_REFRESHING: set = set()
 _REFRESH_LOCK = threading.Lock()
 
 
@@ -202,7 +203,8 @@ def build():
     # because that is what the inventory rows carry and what survives a lease change.
     try:
         registered = register.devices()
-        by_mac, through = {}, {}
+        by_mac: dict = {}
+        through: dict = {}
         for dev in registered:
             mac = ((dev.get("ids") or {}).get("mac") or "").upper()
             usable = [r for r in (dev.get("routes") or []) if r.get("kind") in DRIVEN_KINDS]
@@ -217,7 +219,7 @@ def build():
         # own MAC. A name that does not resolve is skipped rather than guessed at: the
         # cloud addresses (www.alarm.com, api.mcs3.miele.com) resolve to somebody else's
         # infrastructure and there is no box of ours behind them to credit.
-        ip_serves = {}
+        ip_serves: dict = {}
         for address, ip in _resolve(list(through)).items():
             ip_serves.setdefault(ip, []).extend(through[address])
         serves_by_mac = {}
@@ -236,7 +238,7 @@ def build():
     rows, claimed = [], set()
 
     for spec in rules["types"]:
-        sites = {}
+        sites: dict[str, dict[str, typing.Any]] = {}
         for site in SITES:
             items = []
             for d in devices:

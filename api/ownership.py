@@ -36,6 +36,7 @@ import datetime
 import json
 import os
 import sys
+import typing
 
 import entry
 
@@ -83,7 +84,8 @@ class reach_of_call:
         return self
 
     def __exit__(self, *exc):
-        _REACH.reset(self._token)
+        if self._token is not None:
+            _REACH.reset(self._token)
         return False
 
 
@@ -91,7 +93,7 @@ def current_reach():
     return _REACH.get()
 
 
-_OWNED = {"read": False, "set": None, "directory": None, "error": None}
+_OWNED: dict[str, typing.Any] = {"read": False, "set": None, "directory": None, "error": None}
 
 
 def _read_list(raw):

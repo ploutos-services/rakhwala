@@ -31,6 +31,8 @@ and the route answers 503. A catalog that renders empty reads exactly like a hou
 with nothing in it.
 """
 
+import typing
+
 import estate_store
 
 import fault_log
@@ -79,7 +81,7 @@ def _load():
 # notice: the device kind reports why it is empty, in plain words, and everything else
 # still renders. Empty-and-explained, never empty-and-silent.
 
-_DEVICE_CACHE = {"at": 0.0, "entries": [], "notice": None}
+_DEVICE_CACHE: dict[str, typing.Any] = {"at": 0.0, "entries": [], "notice": None}
 _DEVICE_TTL_SECONDS = 60
 
 

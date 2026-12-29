@@ -12,19 +12,22 @@ THE UPS AND THE SHADES ARE JUDGED BY THEIR OWN RULES (logic/ups.py, logic/shades
 #alerts cannot differ about them. This sends nothing and alerts nobody.
 """
 import datetime
+import importlib
+import typing
 
 from logic import memory, settings
 
+
 # A HOME THAT DOES NOT RUN A RULE says nothing of it in rules.json, and has no such device to judge.
 # A rule the file half tells stops this program, by name.
-try:
-    from logic import shades
-except settings.NoSuchRule:
-    shades = None
-try:
-    from logic import ups
-except settings.NoSuchRule:
-    ups = None
+def _rule(name) -> typing.Any:
+    try:
+        return importlib.import_module(f"logic.{name}")
+    except settings.NoSuchRule:
+        return None
+
+
+shades, ups = _rule("shades"), _rule("ups")
 
 BATTERY_FLOOR = 20      # percent, for a device that reports its battery in percent
 
@@ -46,7 +49,7 @@ def _value(cells, field):
     """(value, as_of) of a reading that may be judged; (None, None) for one absent or too old."""
     cell = (cells or {}).get(field)
     non_act, _why = memory.grade(cell)
-    return (None, None) if non_act else (cell.get("value"), cell.get("as_of"))
+    return (None, None) if non_act or cell is None else (cell.get("value"), cell.get("as_of"))
 
 
 def _call(code, says, as_of, detail=None):

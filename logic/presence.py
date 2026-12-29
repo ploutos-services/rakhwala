@@ -125,7 +125,7 @@ class Presence:
     def evaluate(self, readings, on, trigger, force=False, person=False):
         """Evaluate each due subject on these readings; returns the rows written. A person's run
         writes a row for a subject that is not due, issuing nothing."""
-        rows = []
+        rows: list = []
         if self.book.blind:
             self.out("    waits for its last rows: nothing decided")
             return rows
@@ -388,7 +388,8 @@ def watch(rule=None, stop=None, out=print, sleep=time.sleep, now=time.monotonic)
     the caller's flush."""
     rule = rule or Presence(out=out)
     rule.book.read_back(rule.subjects())
-    queue, cv = [], threading.Condition()
+    queue: list = []
+    cv = threading.Condition()
     busy = {"on": False, "raised": False}
     beat = None
     try:
@@ -479,7 +480,7 @@ def _socket_row_waiting(out, wait=None, sleep=None):
     sleep = sleep or time.sleep
     waited = 0
     while True:
-        rows = []
+        rows: list = []
         green = door.socket_row(rows.append)
         if green or not any("owner-unreachable" in r for r in rows) or waited >= wait:
             for r in rows:
@@ -507,16 +508,19 @@ def _state_waiting(wait=None, sleep=None):
         waited += 2
 
 
+def _faults_twice(say):
+    """`say`, with each FAIL line on stderr as well: the deploy's failure message carries stderr and cuts stdout."""
+    def out(line):
+        say(line)
+        if str(line).startswith("FAIL") and say is print:
+            print(line, file=sys.stderr)
+    return out
+
+
 def check(out=print):
     """Read the devices by keyless `state()` at the door and nothing else; rc 1 on the ground's
-    faults, rc 0 holding every cell the door serves. Each FAIL line goes to stderr as
-    well: the deploy's failure message carries stderr and cuts stdout."""
-    plain = out
-
-    def out(line):
-        plain(line)
-        if str(line).startswith("FAIL") and plain is print:
-            print(line, file=sys.stderr)
+    faults, rc 0 holding every cell the door serves."""
+    out = _faults_twice(out)
     out(RULE.line())
     # THE SOCKET ROW: one GET /actuator/health at the identity socket, graded
     # on admission alone; never an act and never a fresh read. Retried only while the api is

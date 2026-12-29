@@ -72,7 +72,7 @@ def judge_two_doors(cells):
                                            f"The NUT driver is dead, the USB cable is out or upsd "
                                            f"is not answering; this is not health")))
     charge = _num(got["charge_percent"][1]) if got["charge_percent"][0] else None
-    if not nut_dark:
+    if status is not None:
         alarm = got["alarm"][1] if got["alarm"][0] else None
         if alarm:
             reasons.append(("alarm", (f"the UPS alarm is set — {alarm} (red on its own, whatever "

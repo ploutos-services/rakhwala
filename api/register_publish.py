@@ -15,6 +15,7 @@ WHAT IS DROPPED, and how loudly:
 
 import json
 import re
+import typing
 
 import keep
 
@@ -166,7 +167,7 @@ def compose_sets(devices, device_types, drivers, knowledge):
     authorities the export draws from — and returns
     ({sets}, {set: dropped keys}).
     """
-    dropped = {}
+    dropped: dict = {}
     dev_rows, route_rows = [], []
     for d in devices:
         row, routes = flatten_device(d, dropped)
@@ -379,7 +380,9 @@ def compare_rows(sets, stored, identity=None, curated=None):
     """
     identity = _IDENTITY if identity is None else identity
     curated_map = _CURATED if curated is None else curated
-    problems, covered, drift = [], {}, {}
+    problems: list = []
+    covered: dict[str, typing.Any] = {}
+    drift: dict = {}
     for name, sent in sets.items():
         if name == "allow_empty":
             continue
@@ -391,7 +394,7 @@ def compare_rows(sets, stored, identity=None, curated=None):
         def keyof(row, ident=ident):
             g = {_norm_key(k): v for k, v in row.items()}
             return tuple(_norm_val(g.get(_norm_key(c))) for c in ident)
-        have = {}
+        have: dict = {}
         for r in rows:
             have.setdefault(keyof(r), []).append(r)
         cells = 0
@@ -885,8 +888,8 @@ def outstanding_corrections(corrections=None, stored=None, timeout=60):
         if not differs:
             resolved.append(c)
         else:
-            outstanding.append((c, row_key, differs if c.get("columns") else
-                                next(iter(differs.values()))))
+            standing: typing.Any = differs if c.get("columns") else next(iter(differs.values()))
+            outstanding.append((c, row_key, standing))
     return outstanding, resolved, unmatched
 
 

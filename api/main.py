@@ -107,7 +107,7 @@ _OWN_THREADS = concurrent.futures.ThreadPoolExecutor(max_workers=2,
 
 # Tasks the door owns: an act's entry runs on one, detached from the request, so a caller that
 # leaves cancels nothing. Held here so the loop does not collect them mid-flight.
-_DETACHED = set()
+_DETACHED: set = set()
 
 
 def _detach(coro):

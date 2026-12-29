@@ -21,6 +21,7 @@ travelling leaves them off — and a restore refused, unverified or unanswered g
 act. A second such answer is the shade's LEFT OFF verdict.
 """
 import threading
+import typing
 
 from logic import alert, door, memory, process, settings
 
@@ -50,7 +51,7 @@ def classify(cells):
     non_act, why = memory.grade(pos)
     if non_act:
         return None, (non_act, why), None
-    bat = (cells.get("battery") or {}).get("value")
+    bat: typing.Any = (cells.get("battery") or {}).get("value")
     sig = (cells.get("signal") or {}).get("value")
     if bat is None and sig is None:
         return "BAD", "no-contact", ("the gateway cannot reach it on any channel — battery and "
@@ -150,7 +151,7 @@ class Shades:
                         f"found it (away accepted={away.get(key, {}).get('accepted')}, restore "
                         f"{_say(restore)}" + (f", second {_say(second)}" if second else "") + ")")
             elif word is None:
-                word, cls, said = "OK", None, "restored; " + str(cls[1])
+                word, cls, said = "OK", None, "restored; " + str((cls or ("", ""))[1])
             said = f"{said} — from {source}"
             self.out(f"  {key:<16} {word} {cls or ''} — {said}")
             seen = [memory.reading(key, f, c) for f, c in cells.items()]

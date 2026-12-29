@@ -40,6 +40,7 @@ import signal
 import sys
 import threading
 import time
+import typing
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                                 "api"))
@@ -444,7 +445,7 @@ def resend_subject(book, subject, check, why, out=print):
     return copied, bool(ok and re_ok)
 
 
-def is_owed_unpaid(row):
+def is_owed_unpaid(row: typing.Any) -> typing.TypeGuard[dict]:
     """An owed row that is its subject's newest row is unpaid, whatever its age."""
     return bool(row) and bool(row.get("owed"))
 

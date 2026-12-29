@@ -58,7 +58,7 @@ def current():
 def headers():
     """What a call to another of the estate's services carries; empty outside a request. Never
     handed to a vendor."""
-    carrier = {}
+    carrier: dict = {}
     _w3c.inject(carrier)
     return {"traceparent": carrier["traceparent"]} if "traceparent" in carrier else {}
 
@@ -137,16 +137,25 @@ class _Traced:
             span.end()
 
 
+class _TracedStack:
+    """An application's middleware, traced once."""
+
+    traced = True
+
+    def __init__(self, build):
+        self.build = build
+
+    def __call__(self):
+        return _Traced(self.build())
+
+
 def install(app):
     """Trace every request to `app`. Called before it serves its first; safe to call twice."""
     build = app.build_middleware_stack
     if getattr(build, "traced", False):
         return
 
-    def traced():
-        return _Traced(build())
-    traced.traced = True
-    app.build_middleware_stack = traced
+    app.build_middleware_stack = _TracedStack(build)
 
 
 class _Prefixed(logging.Formatter):

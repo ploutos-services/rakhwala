@@ -47,6 +47,7 @@ import os
 import sys
 import threading
 import time
+import typing
 
 import adc
 import bluos
@@ -441,8 +442,8 @@ def _nut(verb, address, values, **_):
         if verb == "read":
             return 200, nut.read(w, host, port, values["gateway_id"])
         if verb in nut.COMMANDS:
-            login = register.nut_command_credentials(values.get("command_login"))
-            return 200, nut.instcmd(w, host, port, values["gateway_id"], *login, verb)
+            user, password = register.nut_command_credentials(values.get("command_login"))
+            return 200, nut.instcmd(w, host, port, values["gateway_id"], user, password, verb)
         raise register.Refused("driver-cannot", f"the tcp-nut driver has no wire call for {verb!r}")
     except nut.CommandRefused as e:
         raise register.Refused("device-declined", str(e)) from e
@@ -1200,10 +1201,9 @@ def _sign_in_ring(values):
 
 def _sign_in_smartthings(values):
     w = wire_for("https-smartthings")
-    return _bearer_session(w, smartthings.access_token(w, *values["smartthings"],
-                                                       cause=values.get("cause")),
-                           values["smartthings"][1], smartthings._cache_read,
-                           smartthings._cache_write)
+    seed, cache, *client = values["smartthings"]
+    bearer = smartthings.access_token(w, seed, cache, client[0], client[1], cause=values.get("cause"))
+    return _bearer_session(w, bearer, cache, smartthings._cache_read, smartthings._cache_write)
 
 
 def _sign_in_smarthq(values):
@@ -1287,7 +1287,7 @@ def _session_for(kind, values):
 # THE DISPATCH TABLE: wire kind -> (its stub, its wire module). The table's keys
 # are graded against the schema's `wire` enum (tests-wire-dispatch.py) and the walk reads the
 # modules off it. No second copy of the kinds exists.
-WIRES = {
+WIRES: dict[str, tuple[typing.Callable, str]] = {
     "http": (_http, "wire_http"),
     "udp-gree": (_gree, "wire_udp_gree"),
     "telnet-lutron": (_lutron, "wire_telnet_lutron"),

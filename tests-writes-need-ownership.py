@@ -274,8 +274,8 @@ dispatch_fn = next(n for n in act_tree.body
                    if isinstance(n, ast.FunctionDef) and n.name == "_dispatch")
 # `_call` dispatches through the WIRES table (wire -> (its stub, its wire module)), the generic
 # client a branch like any other; both are read off the source.
-wires_node = next(n for n in act_tree.body if isinstance(n, ast.Assign)
-                  and any(isinstance(t, ast.Name) and t.id == "WIRES" for t in n.targets))
+wires_node = next(n for n in act_tree.body if isinstance(n, ast.AnnAssign)
+                  and isinstance(n.target, ast.Name) and n.target.id == "WIRES")
 TRANSPORTS = sorted({v.elts[0].id for v in wires_node.value.values
                      if isinstance(v, ast.Tuple) and isinstance(v.elts[0], ast.Name)}
                     | {r.value.func.id for fn in (call_fn, dispatch_fn) for r in ast.walk(fn)

@@ -14,6 +14,7 @@ import asyncio
 import concurrent.futures as _cf
 import threading
 import time as _time
+import typing
 
 import wire
 
@@ -54,7 +55,7 @@ def _trace(recorder, secrets):
     kind = sys.modules[__name__]
     tc = aiohttp.TraceConfig()
 
-    async def start(_session, ctx, p):
+    async def start(_session: typing.Any, ctx: typing.Any, p: typing.Any) -> None:
         hdrs = dict(p.headers)
         for k, v in hdrs.items():
             if k.lower() == "ajaxrequestuniquekey" and v:
@@ -62,7 +63,7 @@ def _trace(recorder, secrets):
         ctx.request = (p.method, str(p.url), hdrs)
         ctx.answer = None
 
-    async def end(_session, ctx, p):
+    async def end(_session: typing.Any, ctx: typing.Any, p: typing.Any) -> None:
         method, url, hdrs = ctx.request
         r = p.response
         ctx.answer = wire_http.record_answer(recorder, kind, secrets, method, url, hdrs,
@@ -70,13 +71,14 @@ def _trace(recorder, secrets):
         for c in r.cookies.values():
             secrets.add(c.value, "{cookie}")
 
-    async def chunk(_session, ctx, p):
+    async def chunk(_session: typing.Any, ctx: typing.Any, p: typing.Any) -> None:
         if getattr(ctx, "answer", None) is not None:
             ctx.answer["body"] += p.chunk.decode("utf-8", "replace")
 
-    tc.on_request_start.append(start)
-    tc.on_request_end.append(end)
-    tc.on_response_chunk_received.append(chunk)
+    hooks: typing.Any = tc        # aiohttp's own types refuse a plain coroutine here
+    hooks.on_request_start.append(start)
+    hooks.on_request_end.append(end)
+    hooks.on_response_chunk_received.append(chunk)
     return tc
 
 
@@ -129,7 +131,8 @@ def socket_close_wait():
     """The HTTP library's own websocket close wait, read off the installed version."""
     try:
         import aiohttp.client
-        return float(aiohttp.client.DEFAULT_WS_CLIENT_TIMEOUT.ws_close)
+        close = aiohttp.client.DEFAULT_WS_CLIENT_TIMEOUT.ws_close
+        return None if close is None else float(close)
     except Exception:
         logger.exception("wire_adc: socket_close_wait")
         return None
@@ -150,15 +153,15 @@ class Owner:
         # device name it enrols under.
         self.read_code, self.device_name = read_code, device_name
         self.on_event = on_event
-        self.session = None
-        self.controller = None
+        self.session: typing.Any = None
+        self.controller: typing.Any = None      # the vendor's library has no types
         self.keepalive_task = None
         self.stream_task = None
-        self.stream_opened_at = None
+        self.stream_opened_at = 0.0
         self.stream_reopens = 0
         self.mints = 0
         self.mint_error = None
-        self.lock = None
+        self.lock = asyncio.Lock()
         self.subscribed = []
 
     # the cookie the owner minted, re-read at each open
@@ -181,8 +184,6 @@ class Owner:
     async def open(self, timeout=45):
         """Sign in once; an OTP demand is the owner's mint."""
         aiohttp, AlarmController, AuthFailed, OtpRequired = _lib()
-        if self.lock is None:
-            self.lock = asyncio.Lock()
         cookie = self._cookie()
         self.secrets.add(cookie, "{twofactor_cookie}")
         traces = [_trace(self.recorder, self.secrets)] if self.recorder is not None else []

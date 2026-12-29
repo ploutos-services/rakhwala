@@ -2,7 +2,7 @@
 say (`UNARMED`)."""
 from logic import alert
 
-UNARMED = []   # keys whose verdict could not be armed this run — see verdict
+UNARMED: list = []   # keys whose verdict could not be armed this run — see verdict
 
 
 def verdict(key, said, detail=""):

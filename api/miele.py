@@ -36,6 +36,7 @@ ITS WIRE IS `wire_https_miele.py`: this module imports no network client.
 
 import json
 import os
+import typing
 
 import web_address
 import wire
@@ -202,7 +203,7 @@ def state_of(device):
     rather than hidden, since it is the field a caller will write against.
     """
     s = device.get("state") or {}
-    raw = ((s.get("status") or {}).get("value_raw"))
+    raw: typing.Any = (s.get("status") or {}).get("value_raw")
     light = s.get("light")
     return {
         "on": (raw is not None and raw != 1),

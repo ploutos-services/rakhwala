@@ -63,7 +63,7 @@ HEADERS = {"X-Requested-With": "XMLHttpRequest", "Accept": "*/*",
 AUTH_COOKIE = ".ASPXAUTH_TRUEHOME"
 
 # THE KEPT LANDING, per account, in this process: {"path", "at"} or absent.
-LANDINGS = {}
+LANDINGS: dict = {}
 
 
 class SignInFloor(wire.Unanswered):

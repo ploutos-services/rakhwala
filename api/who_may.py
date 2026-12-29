@@ -216,20 +216,22 @@ def every_door(app):
     """[(path, methods, policy)] of every door, or NoPolicy naming the first that has none, has two, is declared
     twice (the first would answer, whatever the second says), or is a kind of route no policy can stand before (a mounted app,
     a plain route, a websocket)."""
-    out, seen = [], set()
+    out: list = []
+    seen: set = set()
     for r in app.routes:
         path = getattr(r, "path", None) or repr(r)
         if not isinstance(r, fastapi.routing.APIRoute):
             if path in PAGES and getattr(r, "name", None) == PAGES[path]:
                 continue
             raise NoPolicy(f"{path} is a {type(r).__name__}, and no policy can stand before one: declare it as a door")
-        twice = seen & {(m, path) for m in r.methods}
+        methods = sorted(r.methods or ())
+        twice = seen & {(m, path) for m in methods}
         if twice:
-            raise NoPolicy(f"{'/'.join(sorted(r.methods))} {path} is declared twice")
-        seen |= {(m, path) for m in r.methods}
+            raise NoPolicy(f"{'/'.join(methods)} {path} is declared twice")
+        seen |= {(m, path) for m in methods}
         mine = [d.call for d in r.dependant.dependencies if hasattr(d.call, "asks")]
         if len(mine) != 1:
-            raise NoPolicy(f"{'/'.join(sorted(r.methods))} {path} names {len(mine) or 'no'} "
+            raise NoPolicy(f"{'/'.join(methods)} {path} names {len(mine) or 'no'} "
                            f"polic{'y' if len(mine) == 1 else 'ies'} of who_may.py, and every door names one")
-        out.append((path, sorted(r.methods), mine[0]))
+        out.append((path, methods, mine[0]))
     return out

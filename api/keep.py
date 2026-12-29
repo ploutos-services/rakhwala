@@ -375,7 +375,7 @@ def _said(role, timeout, copy_ok=False):
 
 def _over(table, row, said):
     """The person's cells over the program's row, and their names."""
-    cells = (said.get((kind_of(table), which_said(table, row))) or ({}, None))[0]
+    cells: dict = (said.get((kind_of(table), which_said(table, row))) or ({}, None))[0]
     out = dict(row)
     out.update({c: _got(table, c, v) for c, v in cells.items()})
     out["curated_columns"] = sorted(cells)
@@ -386,7 +386,7 @@ def one_list(things):
     """The two houses' rows of each scanned MAC as one row. Where it is and when it
     was last seen are the house's that saw it last; what that row leaves empty of the MAC's own
     facts comes from the other; it was first seen when the first of them saw it."""
-    by_mac = {}
+    by_mac: dict = {}
     for t in things:
         by_mac.setdefault(t["mac"], []).append(t)
     out = []
@@ -406,7 +406,8 @@ def rows(asked, role="jobs", timeout=60, budget=None, on_table=None, copy_ok=Fal
 
     `budget` bounds the whole read. `ages`, a dict the caller hands, is filled with how old a
     table's answer is where a copy gave it."""
-    started, said, out = time.monotonic(), None, {}
+    out: dict = {}
+    started, said = time.monotonic(), None
     for name, table in asked.items():
         if budget is not None and time.monotonic() - started > budget:
             raise Away(f"the store did not finish within {budget:.0f}s — {len(out)} of "
@@ -600,11 +601,12 @@ def publish(sets, held, role="jobs", timeout=120, stays=lambda table, thing: Fal
             new = thing_of(table, r, whole=True)
             who = _text(_id(table, new))
             named.add(who)
+            left: set = set()
             if kind_of(table) in SAID_OF:
                 left = set((said.get((kind_of(table), which_said(table, r))) or ({},))[0])
-            else:
-                left = persons(table) if who in there else ()
-            left = set(left) - set(identity_of(table))
+            elif who in there:
+                left = set(persons(table))
+            left = left - set(identity_of(table))
             things.append(_put(table, {c: v for c, v in new.items() if c not in left}))
         for t in had:
             who = _text(_id(table, t["thing"]))
@@ -670,7 +672,8 @@ def once(table, new_rows, role, timeout=15):
         return []
     except Clash as e:
         bad = {_text(w.get("which")): w.get("reason") for w in e.why if w.get("which")}
-        lost, rest = [], []
+        lost: list = []
+        rest: list = []
         for r in new_rows:
             t = thing_of(table, r)
             why = next((reason for which, reason in bad.items()

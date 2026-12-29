@@ -22,6 +22,7 @@ the queue's length, served on the health body and read by `api --check`.
 
 import collections
 import datetime
+import functools
 import json
 import sys
 import threading
@@ -160,12 +161,16 @@ class Store:
                 skip = int(v)
             else:
                 bound = next((b for b in _BOUNDS if k.startswith(b)), None)
-                where.append([k.removeprefix(bound or ""), _BOUNDS.get(bound, "="), v])
+                where.append([k.removeprefix(bound or ""), _BOUNDS.get(bound or "", "="), v])
         rows, more = self._asked(self._page, where, order, limit, skip, timeout or self.timeout)
         return {"data": rows, "total": skip + len(rows) + (1 if more else 0)}
 
     def _page(self, where, order, limit, skip, timeout):
         return keep.page(self.table, where, order, limit, skip, role=self.reads, timeout=timeout)
+
+
+def _cell_text(name, row):
+    return str(row.get(name) or "")
 
 
 class _Devices(Store):
@@ -182,7 +187,8 @@ class _Devices(Store):
         rows = keep.rows({"d": self.table}, role=self.reads, timeout=timeout)["d"]
         rows = [r for r in rows if all(str(r.get(c)) == v for c, _op, v in where)]
         for c in reversed(order):
-            rows.sort(key=lambda r, c=c: str(r.get(c.lstrip("-")) or ""), reverse=c.startswith("-"))
+            name = c.lstrip("-")
+            rows.sort(key=functools.partial(_cell_text, name), reverse=c.startswith("-"))
         return rows[skip:skip + limit], len(rows) > skip + limit
 
 
@@ -220,7 +226,8 @@ def read_rows(timeout=WRITE_TIMEOUT_SECONDS, fetch=None):
     `command-check --report` makes. Raises StoreUnavailable by name; `fetch(query) -> body`
     replaces the store for the suite."""
     fetch = fetch or (lambda query: OWNER.get(query, timeout=timeout))
-    rows, offset = [], 0
+    rows: list = []
+    offset = 0
     while True:
         body = fetch(f"order=at,ledger_ref&limit={PAGE}&offset={offset}")
         page = body.get("data") or []
@@ -277,7 +284,7 @@ class Writer:
         self.name = name
         self.depth = depth
         self.retry_seconds = retry_seconds
-        self._q = collections.deque()
+        self._q: collections.deque = collections.deque()
         self._cv = threading.Condition()
         self.lost = 0
         self.landed = 0

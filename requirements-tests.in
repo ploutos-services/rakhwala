@@ -8,3 +8,6 @@ httpx==0.27.2
 
 # tests-faults.py counts with this version and no other.
 ruff==0.17.8
+
+# tests-types.py reads the types with it.
+mypy==2.5.0

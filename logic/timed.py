@@ -46,6 +46,7 @@ import datetime
 import errno
 import fcntl
 import os
+import typing
 
 import homes
 from logic import alert, clock, door, memory, process, settings
@@ -299,7 +300,7 @@ class Timed:
                 self._read_back(now, newest)
             return
         if day == today.isoformat():
-            owed = newest["owed"]                        # a re-issue copies, never recomputes
+            owed = (newest or {})["owed"]                # a re-issue copies, never recomputes
             on = memory.on("retry")
         else:
             owed = self._owed(today, local)
@@ -374,7 +375,7 @@ class Timed:
             return self._write(self.book.row(
                 DEVICE, memory.on("retry"), readings=[memory.reading(DEVICE, "on", c)],
                 complete=False, retry=memory.CLOCK, owed=newest.get("owed"), **k))
-        d = dict(newest.get("decision") or {}, again=True, sent_at=now.isoformat(timespec="seconds"))
+        d: dict[str, typing.Any] = dict(newest.get("decision") or {}, again=True, sent_at=now.isoformat(timespec="seconds"))
         pending = row(decision=dict(d), ledger_ref=newest.get("ledger_ref"))
         if any(r is pending for r in self.book.writer.flush(self.flush_budget)):
             self.fail("ledger-unwritten", "the row of the second on did not land — it is not sent")
@@ -470,7 +471,7 @@ class Timed:
                 delivered.append(entry)
         if not delivered:
             return
-        newest = self.book.newest.get(DEVICE)
+        newest = self.book.newest.get(DEVICE) or {}
         d = dict(newest.get("decision") or {})
         d["said"] = _said(newest) + delivered
         self._write(self.book.row(

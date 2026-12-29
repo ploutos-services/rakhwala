@@ -37,6 +37,7 @@ import json
 import logging
 import pathlib
 import threading
+import typing
 
 import lutron
 import register_store
@@ -56,6 +57,9 @@ class NotConfigured(Exception):
 
 
 class Unreachable(Exception):
+    cost: str | None = None              # the wire's verdict, and how long a refused token holds
+    until: float | None = None
+
     """A source that should answer did not. Named, and never silently emptied."""
 
 
@@ -1181,8 +1185,8 @@ def read_members(defaults_key, overlay=None):
 # reach's loop's reading, refused by name when absent or aged past its max_age_seconds. In a
 # one-shot process (the suite's) the reading is taken once for that process, as the process's
 # own read.
-MEMBERS_SOURCE = {"held": None}
-_ONE_SHOT_MEMBERS = {}
+MEMBERS_SOURCE: dict[str, typing.Any] = {"held": None}
+_ONE_SHOT_MEMBERS: dict = {}
 _ONE_SHOT_LOCK = threading.Lock()
 
 
@@ -1202,9 +1206,9 @@ def _members(defaults_key, overlay):
 # members reading — and opens no gateway. `_HOLDERS`, its ttl and its budgets are gone. What is
 # remembered is the last answer for the same inputs, keyed on the inputs themselves, so a read
 # whose inputs have not moved pays a lookup; it has no ttl, no thread and no budget.
-_MEMO = {}
+_MEMO: dict = {}
 _MEMO_LOCK = threading.Lock()
-COMPOSE_COST = {"last_seconds": None, "computed": 0, "served_from_memo": 0}
+COMPOSE_COST: dict[str, typing.Any] = {"last_seconds": None, "computed": 0, "served_from_memo": 0}
 
 
 def _inputs_key(include):
@@ -1267,7 +1271,8 @@ def _compose_fresh(include, tolerate_unreachable):
         except (register_store.StoreUnavailable, estate_store.StoreUnavailable) as e:
             raise Unreachable(f"the newest rows are not to be had: {e}") from e
         clear_compositions()
-        got = _compose(*include, tolerate_unreachable=tolerate_unreachable)
+        shades, hue, lutron, somfy, enphase = include
+        got = _compose(shades, hue, lutron, somfy, enphase, tolerate_unreachable=tolerate_unreachable)
         held = (register_store._held.rows, estate_store._held.rows, estate_store._leases_held.rows)
         if all(a is b for a, b in zip(mine, held)):
             return got
@@ -1323,7 +1328,7 @@ def _carried(lost):
     another server's gateway is carried the same way, marked `$another_server: {family, reach}`."""
     import register_publish
     rows, pick = register_store._rows(), register_store._pick
-    routes_by_key = {}
+    routes_by_key: dict = {}
     for r in rows.get("routes") or []:
         n = register_store._norm(r)
         # A route's cells travel as the composition holds them (`flatten_device` copies them
@@ -1556,7 +1561,7 @@ def _compose_now(include_shades=True, include_hue=True, include_lutron=True,
 # served — the rows that turn it green are written by the `register` job after the deploy's gate,
 # so refusing here would hold every door down until then. Health names the rows; `api --check`
 # writes each INCONCLUSIVE; `register --check` and the suite fail on them.
-VALIDATION = {"refused": [], "graded_at": None, "error": None}
+VALIDATION: dict[str, typing.Any] = {"refused": [], "graded_at": None, "error": None}
 
 
 def _validate(rows):
@@ -1646,7 +1651,7 @@ def derived_depths(devices):
     devices with a route on it, plus one, so a rule may act on every device of a reach in one
     evaluation with one fresh read beside them. Computed from the composition it is handed and
     held on no row; a `depth_ceiling` below it is a report, never a refusal."""
-    count = {}
+    count: dict = {}
     for d in devices:
         for reach in {r.get("reach") for r in d.get("routes") or [] if r.get("reach")}:
             count[reach] = count.get(reach, 0) + 1
@@ -1695,6 +1700,8 @@ class Refused(Exception):
     def __init__(self, reason, detail):
         self.reason = reason
         self.detail = detail
+        self.cost: str | None = None          # a wire's verdict, where one was the reason
+        self.until: float | None = None
         super().__init__(f"{reason}: {detail}")
 
 

@@ -98,7 +98,7 @@ def _labels():
 def _page_types():
     """category -> the finer names the classifier uses for it, which a cell holding five
     kinds of appliance genuinely needs. Reported beside the label, never instead of it."""
-    out = {}
+    out: dict = {}
     for t in register._classifier()["types"]:
         if t.get("register_type"):
             out.setdefault(t["register_type"], []).append(t["type"])
@@ -146,7 +146,7 @@ def _worst(freshnesses):
 #
 # NOTHING IS EVICTED and nothing needs to be: one entry per device, a few hundred devices,
 # and the register is the only thing that can add a key.
-_LAST = {}
+_LAST: dict = {}
 
 
 def _remember(row):
@@ -289,7 +289,7 @@ def _summary(rows):
     def key(r):
         return json.dumps(r["reading"]["value"], sort_keys=True, default=str)
 
-    counts = {}
+    counts: dict = {}
     for r in read:
         counts.setdefault(key(r), []).append(r)
     majority = max(counts.values(), key=len)

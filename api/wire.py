@@ -44,7 +44,7 @@ def verb_class(verb):
 class WireFailure(Exception):
     """A wire's verdict on an exchange, after its own arms (re-login, re-send) are spent."""
 
-    cost = None
+    cost: str | None = None
 
 
 class Unanswered(WireFailure):

@@ -43,6 +43,7 @@ import socket
 import ssl
 import stat
 import struct
+import typing
 
 from uvicorn.protocols.http.h11_impl import H11Protocol
 
@@ -290,8 +291,8 @@ class IdentityProtocol(H11Protocol):
     """uvicorn's h11 protocol, with the verdict set after the parent's `connection_made`. The
     server is built with `http=` this class itself (or its bound subclass), never a string."""
 
-    admission = None
-    entry = None
+    admission: typing.Any = None
+    entry: typing.Any = None
     _refused = False
 
     def connection_made(self, transport):

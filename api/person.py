@@ -41,7 +41,7 @@ FETCH_TIMEOUT_SECONDS = 10
 _SHA256_PREFIX = bytes.fromhex("3031300d060960864801650304020105000420")
 
 _lock = threading.Lock()
-_cache = {}          # url -> (fetched_at, document)
+_cache: dict = {}          # url -> (fetched_at, document)
 
 
 class NotAdmitted(Exception):
@@ -143,8 +143,8 @@ def admit(authorization, now=None):
     # THE ISSUER IS COMPARED BEFORE ANY KEY IS FETCHED: the keys come from the configured issuer only.
     if (claims.get("iss") or "").rstrip("/") != iss:
         raise NotAdmitted(f"the token's issuer {claims.get('iss')!r} is not this world's {iss!r}")
-    n, e = _key(iss, header["kid"])
-    if not _rsa_verify(n, e, sig, f"{parts[0]}.{parts[1]}".encode("ascii")):
+    modulus, exponent = _key(iss, header["kid"])
+    if not _rsa_verify(modulus, exponent, sig, f"{parts[0]}.{parts[1]}".encode("ascii")):
         raise NotAdmitted("the token's signature does not verify")
     aud = claims.get("aud")
     auds = aud if isinstance(aud, list) else [aud]

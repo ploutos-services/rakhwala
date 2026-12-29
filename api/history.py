@@ -75,7 +75,7 @@ class Writer:
         self.depth = None                # what the queue may hold
         self.derived = None              # the depth one hang to the timeout needs
         self.period = None
-        self._q = collections.deque()
+        self._q: collections.deque = collections.deque()
         self._cv = threading.Condition()
         self._thread = None
         self._kick = False

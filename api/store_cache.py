@@ -177,7 +177,8 @@ class Held:
             if flight is None:
                 self.generation += 1
                 self.attempt += 1
-                done, box = threading.Event(), {}
+                box: dict = {}
+                done = threading.Event()
                 flight = (self.generation, time.time(), done, box)
                 self._flight = flight
                 threading.Thread(target=self._run_flight, args=(flight, budget), daemon=True,
@@ -322,9 +323,10 @@ class Held:
     def wait_until_held(self, budget=None):
         """For a one-shot that calls a hold with nothing seeded: one flight, refused by name
         past the budget."""
-        if self.rows is not None:
-            return self.rows
-        _ok, err = self._fly(budget)
-        if self.rows is None:
-            raise self._unavailable(f"was not held within {budget or self.budget}s: {err}")
-        return self.rows
+        rows = self.rows
+        if rows is None:
+            _ok, err = self._fly(budget)
+            rows = self.rows
+            if rows is None:
+                raise self._unavailable(f"was not held within {budget or self.budget}s: {err}")
+        return rows
