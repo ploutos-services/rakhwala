@@ -6,7 +6,7 @@ module says what to send and reads what came back, and imports no network client
 
 WHY THIS FILE EXISTS, like api/gree.py and unlike every other driver
 
-`act.py` renders a driver's `calls` into an HTTP request. RadioRA 2 is neither HTTP nor
+`calls.py` renders a driver's `calls` into an HTTP request. RadioRA 2 is neither HTTP nor
 request/response: it is a login prompt followed by a command stream, and the processor
 emits UNSOLICITED lines whenever anything in the house changes — including a hand at a
 keypad. So the wire lives in code and the driver row keeps the verb table.
@@ -35,10 +35,36 @@ long-lived reader rather than sharing this one.
 import re
 import xml.etree.ElementTree as ET
 
+import refusals
+import seam
 import web_address
 import wire
 
 PROMPT = b"GNET> "
+
+# THE OUTPUT ACTION NUMBERS, from the Maestro Dimmer's OUTPUT page of Lutron document 040249
+# (api/lutron-integration-protocol-output.txt): 1 sets the level with an optional fade, 2 starts
+# raising, 3 starts lowering, 4 stops either. A raise or lower runs toward the end until a stop.
+SET_LEVEL, RAISE, LOWER, STOP = 1, 2, 3, 4
+
+RAMPS = {"raise": RAISE, "lower": LOWER, "stop": STOP}
+
+# The protocol's own bound on a fade: 0 seconds to 4 hours.
+FADE_MAX = 4 * 3600
+
+# THE PROCESSOR ROW'S OWN READING: three `?SYSTEM` sends on the held connection, each answer
+# the first `~SYSTEM,<code>,` after its mark — `clock`, `sunset`, `sunrise`.
+GATEWAY_SYSTEM = (("clock", 1), ("sunset", 6), ("sunrise", 7))
+
+# What the processor answers about ITSELF. ?SYSTEM,3 is ~ERROR,3 on the
+# firmware tested and is left out rather than guessed at.
+SYSTEM = {"time": 1, "date": 2, "latlong": 4, "timezone": 5, "sunset": 6, "sunrise": 7,
+          "firmware": 8}
+
+# A non-dimming output holds only the ends. Writing 50 to one is not an error the
+# processor reports — it simply lands at one end — so the register's type declares the
+# range and this names the vendor's own classes for whoever reads a refusal.
+NON_DIMMING = {"NON_DIM", "AUTO_DETECT"}
 
 
 class WireError(Exception):
@@ -46,7 +72,7 @@ class WireError(Exception):
 
 
 class CannotExpress(Exception):
-    """A value this system has no way to hold. NOT a transport fault — act.py maps the
+    """A value this system has no way to hold. NOT a transport fault — `arm` maps the
     two onto different refusals, and a caller told 'unreachable' goes looking at the
     network for a fault that is in their own request."""
 
@@ -73,15 +99,6 @@ def read_level(w, address, username, password, output_id):
             f"integration id that is not in DbXmlInfo.xml is accepted and silently "
             f"unanswered, which is what this looks like.")
     return level
-
-
-# THE OUTPUT ACTION NUMBERS, from the Maestro Dimmer's OUTPUT page of Lutron document 040249
-# (api/lutron-integration-protocol-output.txt): 1 sets the level with an optional fade, 2 starts
-# raising, 3 starts lowering, 4 stops either. A raise or lower runs toward the end until a stop.
-SET_LEVEL, RAISE, LOWER, STOP = 1, 2, 3, 4
-RAMPS = {"raise": RAISE, "lower": LOWER, "stop": STOP}
-# The protocol's own bound on a fade: 0 seconds to 4 hours.
-FADE_MAX = 4 * 3600
 
 
 def fade_text(fade):
@@ -165,23 +182,12 @@ def ramp_held(conn, output_id, verb):
     return {"sent": True}
 
 
-# THE PROCESSOR ROW'S OWN READING: three `?SYSTEM` sends on the held connection, each answer
-# the first `~SYSTEM,<code>,` after its mark — `clock`, `sunset`, `sunrise`.
-GATEWAY_SYSTEM = (("clock", 1), ("sunset", 6), ("sunrise", 7))
-
-
 def gateway(conn):
     out = {}
     for name, code in GATEWAY_SYSTEM:
         m = conn.query(f"?SYSTEM,{code}", rf"~SYSTEM,{code},(\S+)", cls="gateway")
         out[name] = m.group(1).strip()
     return out
-
-
-# What the processor answers about ITSELF. ?SYSTEM,3 is ~ERROR,3 on the
-# firmware tested and is left out rather than guessed at.
-SYSTEM = {"time": 1, "date": 2, "latlong": 4, "timezone": 5, "sunset": 6, "sunrise": 7,
-          "firmware": 8}
 
 
 def system(w, address, username, password):
@@ -241,7 +247,65 @@ def members(w, address):
     return {"outputs": outputs}
 
 
-# A non-dimming output holds only the ends. Writing 50 to one is not an error the
-# processor reports — it simply lands at one end — so the register's type declares the
-# range and this names the vendor's own classes for whoever reads a refusal.
-NON_DIMMING = {"NON_DIM", "AUTO_DETECT"}
+def arm(verb, address, values, driver=None, **_):
+    """The Lutron kind. Its wire (`wire_telnet_lutron.py`) holds the socket and the login.
+
+    A WRITE IS ACCEPTED WHEN SENT: the processor reports nothing for a write that
+    changes nothing, and the door's verify decides — a write to an id the processor does not
+    hold is seen by the verify, which reads nothing for it."""
+    if verb == "members":
+        # ITS MEMBERS READ RIDES ANOTHER KIND: the integration report is HTTP from the
+        # repeater, the row's `members_transport`.
+        try:
+            return 200, members(seam.wire_for(driver.get("members_transport") or "http"),
+                                       address)
+        except wire.WireFailure as e:
+            raise refusals.Refused("unreachable",
+                                   f"Lutron processor at {address} did not answer: {e}") from e
+    user, password = values["user"], values["password"]  # pragma: allowlist secret
+    held = values.get("session")
+    w = seam.wire_for("telnet-lutron")
+    with seam.named({CannotExpress: "out-of-range", WireError: "unreachable"}):
+        if verb == "gateway":
+            # THE PROCESSOR ROW'S THREE `?SYSTEM` READS, on the held connection.
+            if held is not None:
+                return 200, gateway(held)
+            sysinfo = system(w, address, user, password)
+            return 200, {"clock": sysinfo.get("time"), "sunset": sysinfo.get("sunset"),
+                         "sunrise": sysinfo.get("sunrise")}
+        oid = int(values["gateway_id"])
+        if verb == "read":
+            # A READ RIDES THE HELD CONNECTION: a fresh read and an act's verify open none.
+            if held is not None:
+                return 200, {"level": read_held(held, oid)}
+            return 200, {"level": read_level(w, address, user, password, oid)}
+        if verb == "set_level":
+            fade = values.get("fade")
+            if held is None:
+                return 200, set_level(w, address, user, password, oid, values["level"],
+                                             fade)
+            # AN ACT OPENS ITS OWN CONNECTION; when the processor refuses that open, the write
+            # rides the held one under the reach's lock. The outcome's `via` names the arm.
+            try:
+                return 200, dict(set_level(w, address, user, password, oid,
+                                                  values["level"], fade), via="own connection")
+            except seam.wire_kind("telnet-lutron").OpenRefused:
+                return 200, dict(set_level_held(held, oid, values["level"], fade),
+                                 via="held connection")
+        if verb in RAMPS:
+            # RAISE, LOWER, STOP: the same two arms as set_level.
+            if held is None:
+                return 200, ramp(w, address, user, password, oid, verb)
+            try:
+                return 200, dict(ramp(w, address, user, password, oid, verb),
+                                 via="own connection")
+            except seam.wire_kind("telnet-lutron").OpenRefused:
+                return 200, dict(ramp_held(held, oid, verb), via="held connection")
+        raise refusals.Refused(
+            "driver-cannot", f"the lutron-ra2 driver has no wire call for {verb!r}")
+
+
+def sign_in(values):
+    """THE REACH'S HELD CONNECTION: logged in, monitoring enabled and graded, its reader
+    thread started."""
+    return seam.wire_for("telnet-lutron").hold(values["address"], values["user"], values["password"])

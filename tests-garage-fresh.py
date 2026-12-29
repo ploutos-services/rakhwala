@@ -18,7 +18,7 @@ import types
 REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
-import act
+import adc
 import ownership
 import refusals
 import wire_adc
@@ -64,7 +64,7 @@ def ask(verb, held_state, fresh_state):
     held = types.SimpleNamespace(owner=owner, run=lambda coro, timeout=None: asyncio.run(coro),
                                  call=lambda fn, *a: fn(*a))
     try:
-        act._adc(verb, None, {"user": "u", "password": "p", "cookie": "c",      # pragma: allowlist secret
+        adc.arm(verb, None, {"user": "u", "password": "p", "cookie": "c",      # pragma: allowlist secret
                               "gateway_id": door.name, "type": "garage-door", "session": held})
     except refusals.Refused as e:
         return e.reason, door.sent

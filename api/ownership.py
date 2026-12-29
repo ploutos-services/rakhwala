@@ -62,7 +62,7 @@ class NotOwner(Exception):
     reason = "not-owner"
 
 
-# The reach of the route the door is about to use, set by act._call around every driver call
+# The reach of the route the door is about to use, set by calls._call around every driver call
 # so a gate inside a driver module asks ownership of the reach the register named — never a
 # reach a driver module would have to spell itself.
 _REACH = contextvars.ContextVar("rakhwala_write_reach", default=None)

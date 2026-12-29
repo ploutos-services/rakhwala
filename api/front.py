@@ -12,6 +12,7 @@ is a refusal by the need's name.
 import json
 import os
 import ssl
+import typing
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -51,13 +52,11 @@ def url():
 READS = {"requests": 0}
 
 
-def get(path, timeout=60):
-    """GET one read at the front's anonymous listener; the parsed body, or a named failure."""
+def _ask(path: str, timeout: float, context: ssl.SSLContext, headers: dict[str, str]) -> typing.Any:
     READS["requests"] += 1
-    req = urllib.request.Request(url() + path, method="GET")
+    req = urllib.request.Request(url() + path, method="GET", headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=timeout,
-                                    context=ssl.create_default_context()) as r:
+        with urllib.request.urlopen(req, timeout=timeout, context=context) as r:
             return json.loads(r.read().decode())
     except urllib.error.HTTPError as e:
         body = e.read().decode(errors="replace")[:600]
@@ -68,6 +67,11 @@ def get(path, timeout=60):
         raise Refused(e.code, detail) from e
     except (urllib.error.URLError, OSError, TimeoutError, ValueError) as e:
         raise Unreachable(f"the front at {url()} did not answer {path}: {e}") from e
+
+
+def get(path, timeout=60):
+    """GET one read at the front's anonymous listener; the parsed body, or a named failure."""
+    return _ask(path, timeout, ssl.create_default_context(), {})
 
 
 def health(timeout=30):
@@ -209,23 +213,9 @@ def _identity_context():
 
 
 def _forward_sync(key):
-    READS["requests"] += 1
     # THE FRONT'S FRESH READ IS ITS IDENTITY FAMILY.
-    path = "/v1/act/by-key/" + urllib.parse.quote(key, safe="")
-    req = urllib.request.Request(url() + path, method="GET", headers=request_trace.headers())
-    try:
-        with urllib.request.urlopen(req, timeout=READINGS_REQUEST_TIMEOUT_SECONDS,
-                                    context=_identity_context()) as r:
-            return json.loads(r.read().decode())
-    except urllib.error.HTTPError as e:
-        body = e.read().decode(errors="replace")[:600]
-        try:
-            detail = json.loads(body).get("detail", body)
-        except ValueError:
-            detail = body
-        raise Refused(e.code, detail) from e
-    except (urllib.error.URLError, OSError, TimeoutError, ValueError) as e:
-        raise Unreachable(f"the front at {url()} did not answer {path}: {e}") from e
+    return _ask("/v1/act/by-key/" + urllib.parse.quote(key, safe=""),
+                READINGS_REQUEST_TIMEOUT_SECONDS, _identity_context(), request_trace.headers())
 
 
 async def forward_fresh(key):

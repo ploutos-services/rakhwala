@@ -30,8 +30,8 @@ def _params_of(types):
 
 def param_refusals(device_types):
     """A type param named `reading`, or for a key `_wire_values` fills."""
-    import act
-    refused = act.refused_param_names()
+    import calls
+    refused = calls.refused_param_names()
     out = []
     for t in device_types or []:
         for a in t.get("actions") or []:
@@ -55,7 +55,7 @@ def _texts(value):
 
 def template_refusals(drivers, device_types):
     """A `wire: http` template naming a placeholder outside its driver's inputs."""
-    import act
+    import calls
     by_type = {t.get("type"): t for t in device_types or []}
     out = []
     for d in drivers or []:
@@ -64,7 +64,7 @@ def template_refusals(drivers, device_types):
         carries = d.get("carries")
         types = ([by_type[t] for t in carries if t in by_type] if isinstance(carries, dict)
                  else list(by_type.values()))
-        inputs = _params_of(types) | act.wire_inputs(d.get("driver"))
+        inputs = _params_of(types) | calls.wire_inputs(d.get("driver"))
         for c in d.get("calls") or []:
             outside = sorted(_placeholders([c.get("path"), c.get("query"), c.get("body")])
                              - inputs)

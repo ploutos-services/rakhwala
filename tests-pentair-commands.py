@@ -17,7 +17,6 @@ import sys
 
 sys.path.insert(0, "api")
 
-import act
 import entry
 import lookup
 import ownership
@@ -173,28 +172,28 @@ refused("a write answered with a body is a WireError: the controller answers emp
 print("\nthe door's dispatch")
 s = Stand()
 with ownership.reach_of_call(REACH):
-    calls = [act._pentair("set_circuit", "x", {"session": s, "circuit": "Spa", "on": True}),
-             act._pentair("set_heat_temp", "x", {"session": s, "body": "pool", "temperature_f": current}),
-             act._pentair("set_heat_mode", "x", {"session": s, "body": "pool", "mode": "off"}),
-             act._pentair("set_color_lights", "x", {"session": s, "mode": "blue"})]
+    calls = [pentair.arm("set_circuit", "x", {"session": s, "circuit": "Spa", "on": True}),
+             pentair.arm("set_heat_temp", "x", {"session": s, "body": "pool", "temperature_f": current}),
+             pentair.arm("set_heat_mode", "x", {"session": s, "body": "pool", "mode": "off"}),
+             pentair.arm("set_color_lights", "x", {"session": s, "mode": "blue"})]
 check("act dispatches each verb to its wire call with its params",
       [c for c, _ in s.writes()] == [12530, 12528, 12538, 12556]
       and all(st == 200 for st, _ in calls), s.writes())
 try:
     with ownership.reach_of_call(REACH):
-        act._pentair("set_heat_temp", "x", {"session": Stand(), "body": "pool", "temperature_f": 120})
+        pentair.arm("set_heat_temp", "x", {"session": Stand(), "body": "pool", "temperature_f": 120})
     check("a set point the controller cannot hold is refused out-of-range", False)
 except refusals.Refused as e:
     check("a set point the controller cannot hold is refused out-of-range", e.reason == "out-of-range", e.reason)
 try:
     with ownership.reach_of_call(REACH):
-        act._pentair("set_circuit", "x", {"session": Stand(refuse=True), "circuit": "Spa", "on": True})
+        pentair.arm("set_circuit", "x", {"session": Stand(refuse=True), "circuit": "Spa", "on": True})
     check("the controller's bad-parameter answer to a write is refused device-declined", False)
 except refusals.Refused as e:
     check("the controller's bad-parameter answer to a write is refused device-declined",
           e.reason == "device-declined", e.reason)
 try:
-    act._pentair("set_pump_speed", "x", {"session": Stand()})
+    pentair.arm("set_pump_speed", "x", {"session": Stand()})
     check("a verb the driver has no call for is refused before any connection", False)
 except refusals.Refused as e:
     check("a verb the driver has no call for is refused before any connection",

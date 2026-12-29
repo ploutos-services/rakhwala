@@ -30,10 +30,11 @@ ANOTHER_SERVERS = "another server's"
 def members_bounds():
     """{wire kind: its members read's bound} for every kind that declares a `members` class: the
     exchanges at the class's timeout, plus the kind's sign-in term where it signs in."""
-    import act
+    import calls
+    import seam
     out = {}
-    for kind in act.WIRES:
-        w = act.wire_kind(kind)
+    for kind in calls.WIRES:
+        w = seam.wire_kind(kind)
         if "members" not in w.TIMEOUTS:
             continue
         out[kind] = (w.EXCHANGES.get("members", 1) * w.TIMEOUTS["members"]
@@ -69,11 +70,11 @@ def read_members(defaults_key, overlay=None):
     """The members read itself — the gateway's `members` verb on its wire. Only a reach's loop,
     or a one-shot process reading for itself, calls it. A gateway that does not answer is that
     family's loss, named."""
-    import act
+    import calls
     overlay = overlay if overlay is not None else register._overlay()
     route = overlay["defaults"][defaults_key]["routes"][0]
     try:
-        return act.members(route, overlay)
+        return calls.members(route, overlay)
     except refusals.Refused as e:
         u = refusals.Unreachable(f"{route.get('driver')} at {route.get('address')}: {e.reason}: "
                         f"{e.detail}")

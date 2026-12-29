@@ -27,7 +27,7 @@ import threading
 REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
-import act
+import calls
 import device_keys
 import refusals
 import tuya
@@ -216,12 +216,12 @@ check("a 3.5 recording key carries the version", k35 == [10, {"devId": "g", "gwI
       k35)
 
 print("the act")
-check("WIRE_VALUE_KEYS names version for tuya", "version" in act.WIRE_VALUE_KEYS["tuya"])
+check("WIRE_VALUE_KEYS names version for tuya", "version" in calls.WIRE_VALUE_KEYS["tuya"])
 plug = Plug()
 W.PORT = plug.port
 try:
-    code, got = act._tuya("read", "127.0.0.1", {"key": KEY, "gw_id": GW, "version": "3.5"})
-    check("act._tuya reads at the version its values carry", code == 200 and got["on"] is False,
+    code, got = tuya.arm("read", "127.0.0.1", {"key": KEY, "gw_id": GW, "version": "3.5"})
+    check("tuya.arm reads at the version its values carry", code == 200 and got["on"] is False,
           (code, got))
 finally:
     plug.close()

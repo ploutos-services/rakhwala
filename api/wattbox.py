@@ -23,10 +23,16 @@ kind's wire (`wire_telnet_wattbox.py`).
 """
 import re
 
+import refusals
+import seam
 import wire
 
 UPS_FIELDS = ("battery_charge_pct", "battery_load_pct", "battery_health", "power_lost",
               "runtime_minutes", "alarm_enabled", "alarm_muted")
+
+# THE REGISTER'S VERB -> THE PROTOCOL's ACTION WORD (v1.7: ON, OFF, TOGGLE, RESET; TOGGLE unbuilt,
+# since its result depends on a state the caller has not read).
+OUTLET_ACTIONS = {"outlet_on": "ON", "outlet_off": "OFF", "outlet_reset": "RESET"}
 
 
 class ShortReply(wire.Unanswered):
@@ -39,11 +45,6 @@ class CannotExpress(Exception):
 
 class BoxRefused(Exception):
     """The box answered a command `#Error` (or anything but `OK`): it did not take it."""
-
-
-# THE REGISTER'S VERB -> THE PROTOCOL's ACTION WORD (v1.7: ON, OFF, TOGGLE, RESET; TOGGLE unbuilt,
-# since its result depends on a state the caller has not read).
-OUTLET_ACTIONS = {"outlet_on": "ON", "outlet_off": "OFF", "outlet_reset": "RESET"}
 
 
 def parse(line, fields=UPS_FIELDS, verb="UPSStatus"):
@@ -137,3 +138,23 @@ def outlet_set(w, host, user, password, verb, outlet):
                              f"{action}, not OK")
         return {"outlet": outlet, "action": action}
     return w.converse("write", host, user, password, talk())
+
+
+def arm(verb, address, values, driver=None, **_):
+    """The WattBox kind (`wire_telnet_wattbox.py`): the box's own telnet, one session at a time; its
+    address is the route's own host, its login the route's `auth_env`. Two driver rows ride
+    it: `telnet-wattbox` reads the UPS behind the box, `telnet-wattbox-outlets` reads and commands
+    the box's own outlets."""
+    w = seam._held_or_new("telnet-wattbox", values)
+    by_outlet = (driver or {}).get("driver") == "telnet-wattbox-outlets"
+    with seam.named({CannotExpress: "out-of-range", BoxRefused: "device-declined"}):
+        if verb == "read":
+            if by_outlet:
+                return 200, read_outlets(w, address, values["user"], values["password"])
+            return 200, read(w, address, values["user"], values["password"])
+        if by_outlet and verb in OUTLET_ACTIONS:
+            return 200, outlet_set(w, address, values["user"], values["password"], verb,
+                                           values.get("outlet"))
+        raise refusals.Refused("driver-cannot",
+                               f"the {(driver or {}).get('driver') or 'telnet-wattbox'} driver has "
+                               f"no wire call for {verb!r}")

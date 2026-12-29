@@ -14,8 +14,9 @@ import sys
 
 sys.path.insert(0, "api")
 
-import act
+import calls
 import entry
+import miele
 import ownership
 import refusals
 import wire
@@ -70,21 +71,21 @@ def values(w, program):
 print("start_program")
 w = Cloud()
 with ownership.reach_of_call(REACH):
-    status, payload = act._miele("start_program", None, values(w, 24002))
+    status, payload = miele.arm("start_program", None, values(w, 24002))
 check("reads the appliance's programmes at the read class, then PUTs {programId} at the write class",
       [(s["cls"], s["method"], s["path"], s["json"]) for s in w.sent]
       == [("read", "GET", f"/v1/devices/{DEV}/programs", None),
           ("write", "PUT", f"/v1/devices/{DEV}/programs", {"programId": 24002})], w.sent)
-check("the empty 204 is accepted", act._accepted("miele", status, payload) == (True, None), (status, payload))
+check("the empty 204 is accepted", calls._accepted("miele", status, payload) == (True, None), (status, payload))
 w = Cloud(put_status=500)
 with ownership.reach_of_call(REACH):
-    status, payload = act._miele("start_program", None, values(w, 24000))
+    status, payload = miele.arm("start_program", None, values(w, 24000))
 check("a 5xx is accepted as for every miele write; the vendor forwards what it 5xxs",
-      act._accepted("miele", status, payload)[0] is True, status)
+      calls._accepted("miele", status, payload)[0] is True, status)
 w = Cloud()
 try:
     with ownership.reach_of_call(REACH):
-        act._miele("start_program", None, values(w, 24099))
+        miele.arm("start_program", None, values(w, 24099))
     check("an id the appliance does not list is refused", False)
 except refusals.Refused as e:
     check("an id the appliance does not list is refused out-of-range, naming the ones it lists",
@@ -93,7 +94,7 @@ except refusals.Refused as e:
 w = Cloud(programs=[])
 try:
     with ownership.reach_of_call(REACH):
-        act._miele("start_program", None, values(w, 24000))
+        miele.arm("start_program", None, values(w, 24000))
     check("an appliance listing none refuses every start", False)
 except refusals.Refused as e:
     check("an appliance listing none refuses every start, saying why",
@@ -106,7 +107,7 @@ ownership.reset()
 w = Cloud()
 try:
     with ownership.reach_of_call(REACH):
-        act._miele("start_program", None, values(w, 24000))
+        miele.arm("start_program", None, values(w, 24000))
     check("start_program is gated: a process that does not own cloud:miele sends nothing", False)
 except ownership.NotOwner as e:
     check("start_program is gated: a process that does not own cloud:miele sends nothing",
@@ -127,10 +128,10 @@ a = next((a for a in t["columns"]["actions"] if a["verb"] == "start_program"), {
 check("coffee-machine takes start_program(program), not reversible, so a caller confirms",
       [p["name"] for p in a.get("params", [])] == ["program"] and a.get("reversible") is False, a)
 d = next(c for c in decl if c["table"] == "haDriver" and (c.get("match") or {}).get("driver") == "miele")
-calls = {c["verb"]: c for c in json.loads(d["columns"]["calls"])}
+made = {c["verb"]: c for c in json.loads(d["columns"]["calls"])}
 check("the miele driver calls start_program as PUT /v1/devices/{gateway_id}/programs",
-      (calls.get("start_program", {}).get("method"), calls.get("start_program", {}).get("path"))
-      == ("PUT", "/v1/devices/{gateway_id}/programs"), sorted(calls))
+      (made.get("start_program", {}).get("method"), made.get("start_program", {}).get("path"))
+      == ("PUT", "/v1/devices/{gateway_id}/programs"), sorted(made))
 
 print(f"\nstatus: {'ok' if not FAILURES else 'FAILED (' + str(len(FAILURES)) + ')'}")
 sys.exit(1 if FAILURES else 0)

@@ -34,10 +34,11 @@ re-read of its own: the door's verify is the read-back. 401 and 403 are the lost
 ITS WIRE IS `wire_https_miele.py`: this module imports no network client.
 """
 
-import json
-import os
 import typing
 
+import refusals
+import seam
+import token_cache
 import web_address
 import wire
 
@@ -62,7 +63,7 @@ class WireError(Exception):
 
 
 class CannotExpress(Exception):
-    """Something the appliance is not offering right now. NOT a transport fault — act.py
+    """Something the appliance is not offering right now. NOT a transport fault — `arm`
     maps the two onto different refusals, and a caller told 'unreachable' will look at the
     network for a fault that is in their own request."""
 
@@ -77,36 +78,14 @@ class TokenLost(Exception):
 # ------------------------------------------------------------------ the rotating token
 
 
-def _cache_read(path):
-    try:
-        with open(path) as fh:
-            return json.load(fh)
-    except FileNotFoundError:
-        return {}
-    except (ValueError, OSError) as e:
-        raise WireError(f"the Miele token cache at {path} is unreadable: {e}") from e
+def _cache_read(path: str) -> dict:
+    return token_cache.read(path, "Miele", WireError)
 
 
 def _cache_write(path, value):
-    """Write the rotation, or raise TokenLost. Never a warning.
-
-    Written to a temporary file in the same directory and renamed, so a process that dies
-    mid-write leaves the previous token intact rather than a truncated file that reads as
-    'no token' on the next run.
-    """
-    tmp = f"{path}.new"
+    """Write the rotation, or raise TokenLost. Never a warning."""
     try:
-        d = os.path.dirname(path)
-        if d:
-            os.makedirs(d, exist_ok=True)
-        # 0600 AT CREATION, not after the rename: between replace and chmod
-        # the live token sat at the umask's mercy — and the manifest promises the cache is
-        # written 0600 through a rename. os.open carries the mode into creation itself.
-        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as fh:
-            json.dump(value, fh)
-            fh.flush()
-            os.fsync(fh.fileno())
-        os.replace(tmp, path)
+        token_cache.write(path, value)
     except OSError as e:
         raise TokenLost(
             f"Miele returned a NEW refresh token and it could not be written to {path}: {e}. "
@@ -326,3 +305,64 @@ def start_program(w, token, device_id, program):
             + (", ".join(f"{k} ({v})" for k, v in sorted(listed.items())) or "none")
             + ". It lists none while it is powered down or not under remote control.")
     return _put_action(w, token, device_id, {"programId": program}, leaf="programs")
+
+
+def _miele_token(w, values, cause=None):
+    client_id, client_secret, seed, cache = values["miele"]
+    return access_token(w, client_id, client_secret, seed, cache, cause)
+
+
+def arm(verb, address, values, **_):
+    """Miele's third-party cloud — see api/miele.py. HELD: the session is the wire with its
+    bearer. A write answers its status and body, 4xx and 5xx included: the miele
+    acceptance arm reads them, and the door's verify decides."""
+    device_id = str(values.get("gateway_id"))
+    try:
+        held = values.get("session")
+        w = held if held is not None else seam.wire_for("https-miele")
+        token = held.bearer if held is not None else _miele_token(w, values)
+        if verb == "list":
+            # THE ACCOUNT LISTING: one request, serving every appliance on the reach.
+            return 200, {"readings": {k: state_of(v)
+                                      for k, v in (devices(w, token) or {}).items()}}
+        if verb == "read":
+            known = devices(w, token)
+            found = known.get(device_id)
+            if found is None:
+                raise refusals.Refused(
+                    "no-such-device",
+                    f"the Miele account has no appliance with id {device_id!r}. It knows "
+                    + (", ".join(sorted(known)) or "none") + ". The id is the fabrication "
+                    "number and it does not change, so this means the appliance was removed "
+                    "from the account rather than renumbered.")
+            return 200, state_of(found)
+        if verb == "set_on":
+            status, body = set_power(w, token, device_id, bool(values["on"]))
+            return status, {"body": body}
+        if verb == "set_light":
+            status, body = set_light(w, token, device_id, bool(values["light"]))
+            return status, {"body": body}
+        if verb == "start_program":
+            status, body = start_program(w, token, device_id, values["program"])
+            return status, {"body": body}
+        raise refusals.Refused("driver-cannot",
+                               f"the miele driver has no wire call for {verb!r}")
+    except TokenLost as e:
+        # Its own refusal reason on purpose. Every other failure here is something a retry
+        # or a human can fix; this one has destroyed the only machine-usable credential,
+        # and reporting it as `unreachable` would send somebody to look at the network.
+        raise refusals.Refused("credential-lost", str(e)) from e
+    except CannotExpress as e:
+        raise refusals.Refused("out-of-range", str(e)) from e
+    except WireError as e:
+        raise refusals.Refused("unreachable", str(e)) from e
+    except wire.WireFailure as e:
+        raise seam._refuse(e) from e
+
+
+# THE TOKEN KINDS' SIGN-IN AFTER A LOST SESSION REFRESHES PAST THE CACHE: the owner's drop
+# carries its cause to the reach, which hands it here as `cause`; a first sign-in serves the cache.
+def sign_in(values):
+    w = seam.wire_for("https-miele")
+    return seam._bearer_session(w, _miele_token(w, values, values.get("cause")), values["miele"][3],
+                           _cache_read, _cache_write)

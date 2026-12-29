@@ -2,11 +2,11 @@
 
 WHY THIS FILE EXISTS AT ALL, when every other driver is a row in the driver table
 
-`act.py` renders a driver's `calls` into an HTTP request. That works for PowerView
+`calls.py` renders a driver's `calls` into an HTTP request. That works for PowerView
 and Hue because their protocols ARE method+path+body. GREE is not: every message is
 a JSON envelope carrying an ENCRYPTED payload, and the reply is another one. There
 is no path to render and no body to fill. So the wire lives in code and the driver row
-still holds the verb table — the same split act.py already makes for "did it work",
+still holds the verb table — the same split `calls.py` makes for "did it work",
 which is vendor knowledge rather than data.
 
 THE THREE FACTS THAT COST A SESSION TO MEASURE, all recorded on the register as
@@ -30,6 +30,27 @@ device this file found but the register does not hold is a device nobody can add
 by name. The register is the naming authority; this file only speaks to an
 address it is handed.
 """
+import refusals
+import seam
+import wire
+
+# What a status read asks for. Kept short on purpose: every column is a field this
+# file knows how to present, so an unread column cannot appear in an answer.
+COLUMNS = ["Pow", "Mod", "SetTem", "TemRec", "TemSen", "WdSpd", "SwUpDn", "Lig", "Tur", "Quiet"]
+
+# The vendor's own numbering, in the order the wire uses it.
+MODES = ["auto", "cool", "dry", "fan", "heat"]
+
+# TemSen carries room temperature in Celsius with a vendor offset of 40. A unit that
+# has not measured yet reports the offset itself, which decodes to -40C — the estate's
+# fourth zero-that-is-not-a-zero, so it is read as unknown rather than as a reading.
+TEMSEN_OFFSET = 40
+
+# The vendor's own bounds for the columns below, read on four units. A value
+# outside them is refused, never clamped: a clamp is a unit set to something nobody asked for.
+FAN_SPEEDS = range(6)        # WdSpd: 0 = auto, 1..5 low to high
+
+SWING_POSITIONS = range(12)  # SwUpDn: 0 = default, 1 = full swing, 2..11 fixed and partial
 
 
 class WireError(Exception):
@@ -39,7 +60,7 @@ class WireError(Exception):
 class CannotExpress(Exception):
     """A value these units have no way to hold. NOT a transport fault.
 
-    Kept apart from WireError because act.py turns one into `unreachable` and the
+    Kept apart from WireError because `arm` turns one into `unreachable` and the
     other into `out-of-range`, and a caller told "unreachable" goes looking at the
     network for a fault that is in their own request.
     """
@@ -69,18 +90,6 @@ def to_f(set_tem, tem_rec):
 
 
 # ---------------------------------------------------------------------- the verbs
-
-# What a status read asks for. Kept short on purpose: every column is a field this
-# file knows how to present, so an unread column cannot appear in an answer.
-COLUMNS = ["Pow", "Mod", "SetTem", "TemRec", "TemSen", "WdSpd", "SwUpDn", "Lig", "Tur", "Quiet"]
-
-# The vendor's own numbering, in the order the wire uses it.
-MODES = ["auto", "cool", "dry", "fan", "heat"]
-
-# TemSen carries room temperature in Celsius with a vendor offset of 40. A unit that
-# has not measured yet reports the offset itself, which decodes to -40C — the estate's
-# fourth zero-that-is-not-a-zero, so it is read as unknown rather than as a reading.
-TEMSEN_OFFSET = 40
 
 
 def status(w, address, key, mac):
@@ -148,12 +157,6 @@ def mode(name):
     return {"Mod": MODES.index(name)}
 
 
-# The vendor's own bounds for the columns below, read on four units. A value
-# outside them is refused, never clamped: a clamp is a unit set to something nobody asked for.
-FAN_SPEEDS = range(6)        # WdSpd: 0 = auto, 1..5 low to high
-SWING_POSITIONS = range(12)  # SwUpDn: 0 = default, 1 = full swing, 2..11 fixed and partial
-
-
 def _step(name, value, allowed, column):
     if isinstance(value, bool) or not isinstance(value, int) or value not in allowed:
         raise CannotExpress(f"{name} {value!r} is not a value these units hold: "
@@ -185,3 +188,45 @@ def turbo(on):
 
 def quiet(on):
     return _flag("quiet", on, "Quiet")
+
+
+def arm(verb, address, values, **_):
+    """The GREE kind. Its wire (`wire_udp_gree.py`) holds the cipher; the verb table stays data.
+
+    Returns the same (status, payload) pair the HTTP kind does. The unit's own `r` becomes the
+    status because it IS the verdict: a delivered UDP packet is not an accepted command."""
+    key, mac = values["key"], values["mac"]
+    w = seam._held_or_new("udp-gree", values)
+    w.secrets.add(key, "{key}")
+    try:
+        if verb == "read":
+            return 200, status(w, address, key, mac)
+        if verb == "set_on":
+            opts = power(values["on"])
+        elif verb == "set_temperature":
+            opts = setpoint(values["fahrenheit"])
+        elif verb == "set_mode":
+            opts = mode(values["mode"])
+        elif verb == "set_fan":
+            opts = fan(values["speed"])
+        elif verb == "set_swing":
+            opts = swing(values["vertical"])
+        elif verb == "set_light":
+            opts = light(values["on"])
+        elif verb == "set_turbo":
+            opts = turbo(values["on"])
+        elif verb == "set_quiet":
+            opts = quiet(values["on"])
+        else:
+            raise refusals.Refused(
+                "driver-cannot", f"the gree driver has no wire call for {verb!r}")
+        r, payload = command(w, address, key, mac, opts)
+        return (r or 0), payload
+    except CannotExpress as e:
+        # A value the units cannot hold is the CALLER's fault, and saying "unreachable"
+        # would send them to the network to look for it.
+        raise refusals.Refused("out-of-range", str(e)) from e
+    except WireError as e:
+        raise refusals.Refused("unreachable", str(e)) from e
+    except wire.WireFailure as e:
+        raise seam._refuse(e) from e

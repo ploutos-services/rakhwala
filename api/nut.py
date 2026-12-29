@@ -27,10 +27,21 @@ handed its kind's wire (`wire_tcp_nut.py`).
 """
 import re
 
+import gateway_keys
+import refusals
+import seam
 import wire
 
 # The status tokens this driver maps (NUT's ups.status words); `ALARM` is carried by `ups.alarm`.
 STATUS = {"OL": "ONLINE", "OB": "ON_BATTERY", "LB": "LOW_BATTERY"}
+
+# THE REGISTER'S VERB -> NUT's INSTANT COMMAND, only the ones the unit's upsd LISTs.
+COMMANDS = {
+    "test_battery": "test.battery.start.quick",
+    "stop_test": "test.battery.stop",
+    "beeper_enable": "beeper.enable",
+    "beeper_disable": "beeper.disable",
+}
 
 
 class Truncated(wire.Unanswered):
@@ -44,15 +55,6 @@ class UpsdRefused(wire.Unanswered):
 class CommandRefused(Exception):
     """upsd answered a command's line with `ERR` — ACCESS-DENIED, CMD-NOT-SUPPORTED, … — so the
     UPS did not take it. Not `unanswered`: the daemon answered, and said no."""
-
-
-# THE REGISTER'S VERB -> NUT's INSTANT COMMAND, only the ones the unit's upsd LISTs.
-COMMANDS = {
-    "test_battery": "test.battery.start.quick",
-    "stop_test": "test.battery.stop",
-    "beeper_enable": "beeper.enable",
-    "beeper_disable": "beeper.disable",
-}
 
 
 def parse(text, upsname):
@@ -122,3 +124,25 @@ def instcmd(w, host, port, upsname, user, password, verb):
         if not got.startswith("OK"):
             raise CommandRefused(f"upsd refused {sent!r}: {got or 'no answer'}")
     return {"command": cmd}
+
+
+def _ups_daemon(values):
+    """(host, port) of the daemon a UPS route's `auth_env` need names — `host[:port]`."""
+    host, _sep, port = (values.get("daemon") or "").partition(":")
+    return host, (int(port) if port.isdigit() else None)
+
+
+def arm(verb, address, values, **_):
+    """The NUT kind (`wire_tcp_nut.py`): the upsd for each home's UPS, a connection per exchange.
+    The route's address is null — the daemon is the `auth_env` need — and its `gateway_id` is the
+    upsd name. A command is an instant command under the login the route's label names,
+    read here for a command alone."""
+    host, port = _ups_daemon(values)
+    w = seam._held_or_new("tcp-nut", values)
+    with seam.named({CommandRefused: "device-declined"}):
+        if verb == "read":
+            return 200, read(w, host, port, values["gateway_id"])
+        if verb in COMMANDS:
+            user, password = gateway_keys.nut_command_credentials(values.get("command_login"))
+            return 200, instcmd(w, host, port, values["gateway_id"], user, password, verb)
+        raise refusals.Refused("driver-cannot", f"the tcp-nut driver has no wire call for {verb!r}")

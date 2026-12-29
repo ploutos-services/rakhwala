@@ -1,6 +1,6 @@
 """The write gate is ownership, at the act door, graded with a counting stub.
 
-What this proves, each against the real act module with `act._call` replaced by a stub that
+What this proves, each against the real act module with `calls._call` replaced by a stub that
 counts every call by verb (reads included, since every driver call passes `_call`):
 
   zero an act from another world is refused `wrong-world`, an act on a reach this instance does
@@ -35,6 +35,7 @@ REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
 import act
+import calls
 import compose
 import entry
 import ledger
@@ -42,6 +43,7 @@ import lookup
 import ownership
 import refusals
 import register
+import seam
 
 fail = 0
 
@@ -110,7 +112,7 @@ CALLS = []
 
 
 def counting_call(driver, verb, address, values, reach=None):
-    """The counting stub at act._call: every call, counted by verb; a read answers the
+    """The counting stub at calls._call: every call, counted by verb; a read answers the
     canned reading, a write lands."""
     CALLS.append((driver["driver"], verb, reach))
     if verb == "read":
@@ -124,18 +126,18 @@ def counting_call(driver, verb, address, values, reach=None):
 
 
 def writes():
-    return [c for c in CALLS if c[1] not in act.READ_VERBS]
+    return [c for c in CALLS if c[1] not in seam.READ_VERBS]
 
 
 saved = [(m, n, getattr(m, n)) for m, n in (
     (compose, "devices"), (register, "device_types"), (register, "drivers"), (lookup, "find_device"))]
-saved_act = (act._call, act._wire_values)
+saved_act = (calls._call, calls._wire_values)
 compose.devices = lambda: DEVICES
 register.device_types = lambda: TYPES
 register.drivers = lambda: DRIVERS
 lookup.find_device = lambda name: next(d for d in DEVICES if d["name"] == name)
-act._call = counting_call
-act._wire_values = lambda driver, device, route: {"gateway_id": device["ids"]["gateway_id"]}
+calls._call = counting_call
+calls._wire_values = lambda driver, device, route: {"gateway_id": device["ids"]["gateway_id"]}
 
 ENV_KEYS = ("RAKHWALA_ENVIRONMENT", "RAKHWALA_OWNS_REACHES", "RAKHWALA_REACH_DIRECTORY")
 
@@ -243,13 +245,13 @@ try:
                   and err.reason == "not-owner" and CALLS == [], f"{err!r} {CALLS}")
 
     # ── THE GATE INSIDE _call, past act(): a direct call is asked the same question ───────────
-    act._call = saved_act[0]
+    calls._call = saved_act[0]
     try:
         with world("production", {"cloud:tcc"}, "api"):
             err = None
             with contextlib.redirect_stderr(io.StringIO()):
                 try:
-                    act._call(DRIVERS[0], "set_on", "192.0.2.1", {"on": True}, reach="lan:cottage:hue")
+                    calls._call(DRIVERS[0], "set_on", "192.0.2.1", {"on": True}, reach="lan:cottage:hue")
                 except refusals.Refused as e:
                     err = e
             check("`_call` refuses a write to an unowned reach `not-owner` before dispatch",
@@ -257,13 +259,13 @@ try:
             err = None
             with contextlib.redirect_stderr(io.StringIO()):
                 try:
-                    act._call(DRIVERS[0], "set_on", "192.0.2.1", {"on": True})
+                    calls._call(DRIVERS[0], "set_on", "192.0.2.1", {"on": True})
                 except refusals.Refused as e:
                     err = e
             check("  ...and a write that names no reach", err is not None
                   and err.reason == "not-owner", repr(err))
     finally:
-        act._call = counting_call
+        calls._call = counting_call
 
     # ── REQUIRES: unmet, stale, not-carried ──────────────────────────────────────────────────
     with world("production", ALL, "api"):
@@ -410,7 +412,7 @@ try:
 finally:
     for m, n, f in saved:
         setattr(m, n, f)
-    act._call, act._wire_values = saved_act
+    calls._call, calls._wire_values = saved_act
     entry.reset()
     ownership.reset()
 

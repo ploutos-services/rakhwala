@@ -6,7 +6,7 @@ TWO HALVES, AND ONLY ONE TOUCHES A DEVICE.
   state — the Bluesound nodes name their model in the document that reports what is playing,
   the Wall Connector serves its part number and serial as open JSON, the ScreenLogic adapter
   answers a version query — so the owner reads it once and holds it, and `state()` serves it
-  as a `meta` field (act.state_of). The owner is the only process that opens a gateway.
+  as a `meta` field (readings.state_of). The owner is the only process that opens a gateway.
 
   The JOB's half: `row()`. `identity` reads `state()` at the front's door for every MAC
   device, and writes its own table's row — mac, model, serial, identity_note, as_of the time

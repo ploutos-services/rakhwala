@@ -28,6 +28,8 @@ the house LAN to a device whose token we hold, and this line is here so the next
 knows it was a decision rather than an oversight.
 """
 
+import refusals
+import seam
 import web_address
 import wire
 
@@ -39,7 +41,7 @@ class WireError(Exception):
 
 
 class CannotExpress(Exception):
-    """A command this device does not have. NOT a transport fault — act.py maps the two
+    """A command this device does not have. NOT a transport fault — `arm` maps the two
     onto different refusals, and a caller told 'unreachable' looks at the network for a
     fault that is in their own request."""
 
@@ -96,3 +98,34 @@ def execute(w, address, token, device_url, command):
                      "commands": [{"name": command, "parameters": []}]}],
     })
     return got.get("execId")
+
+
+def arm(verb, address, values, **_):
+    """The TaHoma transport. One-way radio underneath — see api/somfy.py.
+
+    `read` returns None rather than an empty dict on purpose: the type declares no state
+    fields, and answering {} would look like "asked and found nothing" where the truth is
+    "this device cannot be asked".
+    """
+    held = values.get("session")
+    w = held if held is not None else seam.wire_for("https-tahoma")
+    token = held.bearer if held is not None else values["token"]
+    w.secrets.add(token, "{token}")
+    with seam.named({CannotExpress: "out-of-range", WireError: "unreachable"}):
+        if verb == "members":
+            return 200, {"devices": devices(w, address, token)}
+        url = values["gateway_id"]
+        if verb == "read":
+            return 200, None
+        if verb == "exec":
+            execute(w, address, token, url, values["command"])
+            return 200, {"queued": values["command"]}
+        raise refusals.Refused(
+            "driver-cannot", f"the somfy-tahoma driver has no wire call for {verb!r}")
+
+
+def sign_in(values):
+    w = seam.wire_for("https-tahoma")
+    w.bearer = values["token"]
+    w.secrets.add(values["token"], "{token}")
+    return w

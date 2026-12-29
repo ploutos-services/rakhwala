@@ -96,7 +96,7 @@ PRE_WIRE = frozenset({
     "read-only-type", "unknown-precondition", "warming", "not-owner", "wrong-world",
     "not-admitted", "stale-precondition", "precondition-unmet", "busy", "deadline",
 })
-CONNECT_FAILED = "connect-failed"            # the tuya wire's failed connect (api/act.py)
+CONNECT_FAILED = "connect-failed"            # the tuya wire's failed connect (api/tuya.py)
 NOT_CONNECTED = "owner-not-connected"        # the door client's failed connect
 NO_REASON_503 = "http-503"                   # a 503 naming no reason: the register composing
 

@@ -28,9 +28,10 @@ def _floor_holds(reach, device_key, now=None):
 
 
 def _fresh_read_sync(reach, driver, device, route, deadline=None, started=None):
-    import act
+    import calls
     import compose
     import gateway_members
+    import readings
     import register
     tmpl = gateway_members.members_templates().get(reach.key)
     if tmpl and "members" in listings._type_fields(device.get("type")):
@@ -49,7 +50,7 @@ def _fresh_read_sync(reach, driver, device, route, deadline=None, started=None):
             if exchanges._stops_cycle(e):
                 raise
         return held_readings.held_state(device)["state"]
-    if not tmpl and act.lists(driver):
+    if not tmpl and calls.lists(driver):
         # A LISTING REACH'S FRESH READ IS ONE LISTING — the verify after a write included —
         # every device of the reach re-stamped from it.
         rows, _lost = compose.devices_partial()
@@ -61,16 +62,16 @@ def _fresh_read_sync(reach, driver, device, route, deadline=None, started=None):
                     listings._from_listing(reach, d, r, listing)
         return (reach.readings.get((device["key"], route["driver"])) or {}).get("state")
     if tmpl:
-        _, serves = act.member_reading(route["driver"], None, device["key"])
+        _, serves = readings.member_reading(route["driver"], None, device["key"])
         if serves:
             # A MEMBER SERVED FROM THE MEMBERS ANSWER: its fresh read is one members read.
             got = listings._take_members(reach, tmpl, deadline)
             listings._from_members(reach, device, route)
             reach.last_answered[device["key"]] = got["at"]
-            st, _ = act.member_reading(route["driver"], got["value"], device["key"])
+            st, _ = readings.member_reading(route["driver"], got["value"], device["key"])
             return st
-    address = act._address(driver, device, route)
-    st = exchanges._on_reach(reach, act._state, driver, address, device, route, deadline=deadline)
+    address = calls._address(driver, device, route)
+    st = exchanges._on_reach(reach, readings._state, driver, address, device, route, deadline=deadline)
     reach.readings[(device["key"], route["driver"])] = {
         "at": time.time(), "as_of": _reaches.now_iso(), "state": st, "error": None}
     reach.last_answered[device["key"]] = time.time()

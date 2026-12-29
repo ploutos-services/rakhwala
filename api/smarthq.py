@@ -27,6 +27,8 @@ API process that can read the secret store is a larger door than the one it was 
 import json
 import urllib.parse
 
+import refusals
+import seam
 import web_address
 import wire
 
@@ -53,6 +55,27 @@ OVEN_STATE = {
 # The one ERD whose value must never be believed. See the module docstring.
 COOKTOP_ERD = "0X5520"
 
+# THE COOK-MODE ENCODING (gehomesdk erd/values/oven/erd_oven_cook_mode.py, ErdOvenCookMode, and
+# erd/converters/oven/oven_cook_mode_converter.py): ERD 0x5100 is the mode in one byte, then six
+# big-endian 16-bit words: set point F, cook time minutes, probe temperature, delay minutes,
+# two-temp set point, two-temp time. The register's mode names -> the NOOPTION codes.
+COOK_MODE = {"bake": 1, "convection bake": 18, "broil high": 12, "broil low": 11,
+             "warm": 15, "proof": 13}
+
+# The modes whose set point the caller gives. The others take no set point: gehomesdk's
+# OvenCookSetting sends 0 for a mode built without one, and so does this driver.
+COOK_WITH_SET_POINT = ("bake", "convection bake")
+
+COOK_MODE_ERD = "0x5100"
+
+LIGHT_ERD = "0x5111"
+
+REMOTE_ENABLED_ERD = "0X510A"
+
+# ERD 0x5008: the oven's own set-point range, upper word then lower word (gehomesdk
+# OvenRangesConverter). One unit publishes 022600AA, 550..170 F.
+RANGE_ERD = "0X5008"
+
 
 class WireError(Exception):
     """The cloud did not answer, or refused."""
@@ -70,23 +93,6 @@ class OutOfRange(Exception):
 class RemoteDisabled(Exception):
     """The oven reads remote control disabled (ERD 0x510A): a cook would be refused at the
     appliance, so it is refused here by name."""
-
-
-# THE COOK-MODE ENCODING (gehomesdk erd/values/oven/erd_oven_cook_mode.py, ErdOvenCookMode, and
-# erd/converters/oven/oven_cook_mode_converter.py): ERD 0x5100 is the mode in one byte, then six
-# big-endian 16-bit words: set point F, cook time minutes, probe temperature, delay minutes,
-# two-temp set point, two-temp time. The register's mode names -> the NOOPTION codes.
-COOK_MODE = {"bake": 1, "convection bake": 18, "broil high": 12, "broil low": 11,
-             "warm": 15, "proof": 13}
-# The modes whose set point the caller gives. The others take no set point: gehomesdk's
-# OvenCookSetting sends 0 for a mode built without one, and so does this driver.
-COOK_WITH_SET_POINT = ("bake", "convection bake")
-COOK_MODE_ERD = "0x5100"
-LIGHT_ERD = "0x5111"
-REMOTE_ENABLED_ERD = "0X510A"
-# ERD 0x5008: the oven's own set-point range, upper word then lower word (gehomesdk
-# OvenRangesConverter). One unit publishes 022600AA, 550..170 F.
-RANGE_ERD = "0X5008"
 
 
 def cook_value(mode, temperature_f=None):
@@ -363,3 +369,33 @@ def set_light(w, appliance_id, on):
     ownership.assert_may_write(f"smarthq: set_light {bool(on)} on {appliance_id}")
     found, user_id = _appliance(w, appliance_id)
     return _erd_write(w, found, user_id, LIGHT_ERD, "01" if on else "00")
+
+
+def arm(verb, address, values, **_):
+    """GE SmartHQ — the Monogram oven; see api/smarthq.py. Each write is one ERD POST whose
+    answer carries no state; the door reads back.
+
+    HELD: the session is the wire signed in through GE's form flow; a process that
+    holds no reach signs in per call, behind the gate the sign-in carries.
+    """
+    user, password = values["smarthq"]  # pragma: allowlist secret
+    gid = values["gateway_id"]
+    if verb not in ("read", "set_cook", "oven_off", "set_light"):
+        raise refusals.Refused("driver-cannot",
+                               f"the smarthq driver has no wire call for {verb!r}")
+    with seam.named({RemoteDisabled: "precondition-unmet",
+                     OutOfRange: "out-of-range",
+                     CannotExpress: "no-such-device",
+                     WireError: "unreachable"}):
+        w = values.get("session") or session(seam.wire_for("https-smarthq"), user, password)
+        if verb == "read":
+            return 200, read(w, gid)
+        if verb == "set_cook":
+            return set_cook(w, gid, values["mode"], values.get("temperature_f"))
+        if verb == "oven_off":
+            return oven_off(w, gid)
+        return set_light(w, gid, bool(values["on"]))
+
+
+def sign_in(values):
+    return session(seam.wire_for("https-smarthq"), *values["smarthq"])

@@ -22,10 +22,12 @@ os.environ["RAKHWALA_OWNS_REACHES"] = '["lan:cottage:hue", "lan:cottage:bluos:te
 os.environ["RAKHWALA_REACH_DIRECTORY"] = "{}"
 
 import act
+import calls
 import entry
 import gateway_keys
 import listed
 import lookup
+import readings
 import refusals
 import register
 
@@ -60,7 +62,7 @@ wire_http.HttpWire._send_urllib = lambda self, method, url, *a: (_ for _ in ()).
 try:
     refused = None
     try:
-        act._call(HUE, "set_on", "192.0.2.53",
+        calls._call(HUE, "set_on", "192.0.2.53",
                   {"key": SECRET, "light_id": "7", "on": True}, reach="lan:cottage:hue")
     except refusals.Refused as e:
         refused = str(e)
@@ -85,7 +87,7 @@ BULB = {"driver": "bluos", "transport": "http-bluos", "wire": "http-bluos",
                    "query": {"level": "{wire}"}, "body": None},
                   {"verb": "read", "method": "GET", "path": "/Status", "query": None,
                    "body": None}]}
-real_state, real_call = act._state, act._call
+real_state, real_call = readings._state, calls._call
 def fake_call(driver, verb, address, values, reach=None):
     return 200, {}   # the WRITE lands
 def fake_state(driver, address, device, route=None):
@@ -105,10 +107,10 @@ _find = lookup.find_device
 lookup.find_device = lambda n: DEV
 _drivers = register.drivers
 register.drivers = lambda: [BULB]
-_wire = act._wire_values
-act._wire_values = lambda driver, device, route: {"level": 0.2, "wire": 20}
-act._call = fake_call
-act._state = fake_state
+_wire = calls._wire_values
+calls._wire_values = lambda driver, device, route: {"level": 0.2, "wire": 20}
+calls._call = fake_call
+readings._state = fake_state
 try:
     raised = None
     result = None
@@ -123,15 +125,15 @@ try:
           result and result.get("verified") is None and "verify read" in (result.get("verify_error") or ""),
           result.get("verify_error") if result else "no result")
 finally:
-    act._state, act._call, act._wire_values = real_state, real_call, _wire
+    readings._state, calls._call, calls._wire_values = real_state, real_call, _wire
     register.device_types, lookup.find_device, register.drivers = _types, _find, _drivers
 
 # ── A DARK GATEWAY FAMILY RAISES, NEVER RETURNS [] ────────────────────────────────────────────
 # The gateway's members read is its driver's `members` verb on its wire; a dark gateway is the read
 # refused, which the register names as that family's loss. The two gateways are the suite's own, so
 # both families are graded whatever homes.json names.
-real_members = act.members
-act.members = lambda route, overlay=None: (_ for _ in ()).throw(
+real_members = calls.members
+calls.members = lambda route, overlay=None: (_ for _ in ()).throw(
     refusals.Refused("unreachable", f"{route.get('address')} down"))
 _st = gateway_keys.somfy_token
 gateway_keys.somfy_token = lambda env: "x"  # pragma: allowlist secret
@@ -157,7 +159,7 @@ try:
         check(f"a dark {fn_name} gateway RAISES Unreachable, never returns a silent []",
               raised is True, f"got {raised}")
 finally:
-    act.members, gateway_keys.somfy_token = real_members, _st  # pragma: allowlist secret
+    calls.members, gateway_keys.somfy_token = real_members, _st  # pragma: allowlist secret
 
 print("\nstatus:", "ok" if not fail else "FAILED")
 sys.exit(fail)

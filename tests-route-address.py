@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Where a route with no address of its own sends (act._address).
+"""Where a route with no address of its own sends (calls._address).
 
   * a null-address route resolves from the register: the device's network name, else its lease
   * the network name is the PREFERRED route's address, so when that route goes through another
@@ -15,7 +15,7 @@ import sys
 REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
-import act
+import calls
 
 FAILED = []
 
@@ -33,24 +33,24 @@ CLOUD = {"kind": "direct", "driver": "smartthings", "address": "api.smartthings.
          "preferred": True, "reach": "cloud:smartthings"}
 tv = {"name": "Samsung TV", "routes": [LAN, CLOUD],
        "network": {"name": "api.smartthings.com", "ip": "192.0.2.83"}}
-got = act._address({"driver": "samsung"}, tv, LAN)
+got = calls._address({"driver": "samsung"}, tv, LAN)
 check("a LAN route on a device whose preferred route is the cloud reads the lease, not the cloud "
       "host", got == "192.0.2.83", got)
 
 named = {"name": "Gree unit", "routes": [dict(LAN, driver="gree", reach="lan:cottage:gree")],
          "network": {"name": "gree-1.cottage.example", "ip": "192.0.2.5"}}
-got = act._address({"driver": "gree"}, named, named["routes"][0])
+got = calls._address({"driver": "gree"}, named, named["routes"][0])
 check("a network name no other reach's route carries is still preferred to the lease",
       got == "gree-1.cottage.example", got)
 
 same = {"name": "two LAN routes", "routes": [
     dict(LAN, address="192.0.2.7", preferred=True),
     dict(LAN, driver="samsung-identity")], "network": {"name": "192.0.2.7", "ip": "192.0.2.8"}}
-got = act._address({"driver": "samsung-identity"}, same, same["routes"][1])
+got = calls._address({"driver": "samsung-identity"}, same, same["routes"][1])
 check("a name the same reach's preferred route carries is this route's endpoint too",
       got == "192.0.2.7", got)
 
-got = act._address({"driver": "smartthings"}, tv, CLOUD)
+got = calls._address({"driver": "smartthings"}, tv, CLOUD)
 check("a route's own address wins", got == "api.smartthings.com", got)
 
 print("\nstatus:", "ok" if not FAILED else "FAILED")

@@ -20,10 +20,10 @@ import sys
 REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
-import act
 import bluos
 import ownership
 import refusals
+import seam
 import wire
 
 failures = []
@@ -144,14 +144,14 @@ for name, call in (("play", lambda w: bluos.play(w, "10.0.0.5")),
 # ── 3. the dispatch ──────────────────────────────────────────────────────────────────────────
 ownership.assert_may_write = lambda why: None
 held = Wire()
-real_held = act._held_or_new
-act._held_or_new = lambda kind, values: held
+real_held = seam._held_or_new
+seam._held_or_new = lambda kind, values: held
 for verb, values, path in (("play", {}, "/Play"), ("pause", {}, "/Pause"), ("stop", {}, "/Stop"),
                            ("skip", {}, "/Skip"), ("set_mute", {"muted": True}, "/Volume?mute=1"),
                            ("preset", {"id": 1}, "/Preset?id=1")):
     held.sent = []
-    status, _ = act._bluos(verb, "10.0.0.5", values)
-    check(f"act._bluos {verb} reaches {path}", status == 200 and held.sent[-1][2] == path,
+    status, _ = bluos.arm(verb, "10.0.0.5", values)
+    check(f"bluos.arm {verb} reaches {path}", status == 200 and held.sent[-1][2] == path,
           str(held.sent))
 for verb, values, reason in (("back", {}, "device-declined"),
                              ("preset", {"id": 99}, "device-declined"),
@@ -159,12 +159,12 @@ for verb, values, reason in (("back", {}, "device-declined"),
                              ("set_mute", {"muted": "yes"}, "out-of-range"),
                              ("set_input", {}, "driver-cannot")):
     try:
-        act._bluos(verb, "10.0.0.5", values)
-        check(f"act._bluos {verb} {values} is refused {reason}", False, "no refusal")
+        bluos.arm(verb, "10.0.0.5", values)
+        check(f"bluos.arm {verb} {values} is refused {reason}", False, "no refusal")
     except refusals.Refused as e:
-        check(f"act._bluos {verb} {values} is refused {reason}", e.reason == reason,
+        check(f"bluos.arm {verb} {values} is refused {reason}", e.reason == reason,
               f"{e.reason}: {e}")
-act._held_or_new = real_held
+seam._held_or_new = real_held
 ownership.assert_may_write = real_gate
 
 # ── 4. the rows ──────────────────────────────────────────────────────────────────────────────

@@ -13,7 +13,6 @@ import threading
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "api"))
 
-import act
 import entry
 import integra
 import ownership
@@ -113,7 +112,7 @@ def call(verb, **values):
     w = wire_tcp_eiscp.new(wire.Recorder())
     with ownership.reach_of_call(REACH):
         try:
-            return act._integra(verb, "127.0.0.1", {**values, "session": w})[1]
+            return integra.arm(verb, "127.0.0.1", {**values, "session": w})[1]
         except refusals.Refused as e:
             return e.reason
 

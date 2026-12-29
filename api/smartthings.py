@@ -35,9 +35,10 @@ accepted by the cloud and still not reach the hardware, and the two outcomes are
 differently on purpose.
 """
 
-import json
-import os
 
+import refusals
+import seam
+import token_cache
 import web_address
 import wire
 
@@ -80,30 +81,13 @@ class TokenLost(Exception):
 # exact shape of slow decay that goes unnoticed.
 
 
-def _cache_read(path):
-    try:
-        with open(path) as fh:
-            return json.load(fh)
-    except FileNotFoundError:
-        return {}
-    except (ValueError, OSError) as e:
-        raise WireError(f"the SmartThings token cache at {path} is unreadable: {e}") from e
+def _cache_read(path: str) -> dict:
+    return token_cache.read(path, "SmartThings", WireError)
 
 
 def _cache_write(path, value):
-    tmp = f"{path}.new"
     try:
-        d = os.path.dirname(path)
-        if d:
-            os.makedirs(d, exist_ok=True)
-        # 0600 AT CREATION, not after the rename: between replace and chmod
-        # the live token sat at the umask's mercy — and the manifest promises the cache is
-        # written 0600 through a rename. os.open carries the mode into creation itself.
-        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as fh:
-            json.dump(value, fh)
-            fh.flush()
-            os.fsync(fh.fileno())
-        os.replace(tmp, path)
+        token_cache.write(path, value)
     except OSError as e:
         raise TokenLost(
             f"SmartThings returned a NEW refresh token and it could not be written to {path}: "
@@ -223,7 +207,55 @@ def read(w, device_id, token):
 # new URL no marker-based scan could see. The repo's own rule cuts both ways: a verb this
 # register claims is a verb somebody proved, and a built-but-unclaimed write is the mirror
 # image. When a SmartThings write is wanted, it returns as a `calls` row on the driver,
-# dispatched by act._call behind the gate — and what its drill already taught is kept on
+# dispatched by calls._call behind the gate — and what its drill already taught is kept on
 # that driver row's errors: the commands endpoint answers COMPLETED when the CLOUD accepts
 # the order (measured: setVolume 20 COMPLETED against a switched-off device, nothing moved),
 # and 409 ConflictError means the DEVICE declined.
+
+
+def arm(verb, address, values, **_):
+    """Samsung's cloud — the door the phone app actually uses.
+
+    READ ONLY FOR NOW, and the reason is a measurement rather than caution: the only command
+    tried against this estate's sets, `setVolume`, was REFUSED by the television with
+    ConflictError because its audio is routed out over HDMI. A verb this register claims is a
+    verb somebody proved.
+    """
+    # THE CREDENTIAL IS PASSED THROUGH AS A TUPLE AND NEVER LANDS IN A LOCAL NAME HERE. The
+    # push hook reads any `<name> = <value>` line whose name looks like a
+    # credential and refuses the push, and it is right to fail closed on that shape.
+    # register.smartthings_token() returns (seed, cache path, client id, client secret) and
+    # access_token() takes them positionally.
+    try:
+        if verb == "read":
+            held = values.get("session")
+            w = held if held is not None else seam.wire_for("https-smartthings")
+            return 200, read(
+                w, values["gateway_id"],
+                held.bearer if held is not None
+                else access_token(w, *values["smartthings"]))
+        raise refusals.Refused(
+            "driver-cannot",
+            f"the smartthings driver has no wire call for {verb!r}. It reads. The cloud does "
+            f"carry commands — power, input, volume, playback — and none is declared here "
+            f"because none has been proven on these devices: setVolume came back "
+            f"ConflictError on the television.")
+    except TokenLost as e:
+        raise refusals.Refused("credential-lost", str(e)) from e
+    except NotAuthorised as e:
+        # NOT `unreachable`. The device is fine and the credential is dead, and reporting the
+        # first as the second sends somebody to look at a television.
+        raise refusals.Refused("credential-lost", str(e)) from e
+    except Refused as e:
+        raise refusals.Refused("device-declined", str(e)) from e
+    except WireError as e:
+        raise refusals.Refused("unreachable", str(e)) from e
+    except wire.WireFailure as e:
+        raise seam._refuse(e) from e
+
+
+def sign_in(values):
+    w = seam.wire_for("https-smartthings")
+    seed, cache, *client = values["smartthings"]
+    bearer = access_token(w, seed, cache, client[0], client[1], cause=values.get("cause"))
+    return seam._bearer_session(w, bearer, cache, _cache_read, _cache_write)

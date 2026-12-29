@@ -32,6 +32,8 @@ import pathlib
 import re
 import time
 
+import refusals
+import seam
 import web_address
 import wire
 
@@ -49,6 +51,8 @@ TOKEN_AGE_SECONDS = 86400 * 7   # a duration — pragma: allowlist secret
 # THE GATEWAY ROW'S `tz` IS READ AGAIN FIFTEEN MINUTES AFTER ITS LAST /home.json ATTEMPT, answered
 # or not, and on every cycle while none is held or the held one is past its age.
 TZ_REREAD_SECONDS = 900
+
+CT_FIELDS = ("W", "V", "pf", "whDlvd", "whRcvd")
 
 
 class NotConfigured(Exception):
@@ -227,9 +231,6 @@ def members(w, address):
     return out
 
 
-CT_FIELDS = ("W", "V", "pf", "whDlvd", "whRcvd")
-
-
 def reading_of(members_value, key):
     """A CT's reading, from the members answer: every CT — held, fresh, or by driver — is
     served from it, and the cycle sends no per-CT request. None when the gateway reports no such
@@ -268,3 +269,43 @@ def offset(home, now_utc=None):
                               f"offset")
     sign = "-" if minutes < 0 else "+"
     return f"{sign}{abs(minutes) // 60:02d}{abs(minutes) % 60:02d}"
+
+
+def arm(verb, address, values, **_):
+    """The Enphase IQ Gateway, on its kind's wire: the members read (the CTs),
+    the gateway row's own read (`tz` from /home.json), its identity, and a CT's read — which IS one
+    members read, served from its answer."""
+    held = values.get("session")
+    try:
+        w = held if held is not None else sign_in(values)
+        if verb == "members":
+            return 200, {"cts": members(w, address)}
+        if verb == "gateway":
+            return 200, gateway(w, address)
+        if verb == "identity":
+            seen = info_serial(w, address)
+            return 200, {"serial": seen, "model": None, "firmware": None,
+                         "source": f"GET {address}/info.xml"}
+        if verb == "read":
+            got = reading_of({"cts": members(w, address)},
+                                     f"enphase:{values['gateway_id']}")
+            if got is None:
+                return 0, {"why": f"the gateway reports no live CT {values['gateway_id']}"}
+            return 200, got
+        raise refusals.Refused("driver-cannot",
+                               f"the http-enphase driver has no wire call for {verb!r}: it reads")
+    except NotConfigured as e:
+        raise refusals.NotConfigured(str(e)) from e
+    except wire.WireFailure as e:
+        raise seam._refuse(e) from e
+
+
+def sign_in(values):
+    """The reach's one Enphase client: the mint under the bound, and the wire's re-login arm — a
+    gateway 401 re-mints with the cache bypassed, once per refused token."""
+    w = seam.wire_for("http-enphase")
+    asked = (values["address"], values["user"], values["password"], values["serial"],
+            values.get("cache"))
+    mint(w, *asked, cause=values.get("cause"))
+    w.relogin = lambda: mint(w, *asked, cause="session-lost")
+    return w

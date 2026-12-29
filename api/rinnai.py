@@ -37,6 +37,8 @@ import json
 import os
 import time
 
+import refusals
+import seam
 import web_address
 import wire
 
@@ -64,6 +66,20 @@ GET_DEVICE = """query GetDevice($id: ID!) { getDevice(id: $id) { id thing_name d
  info { domestic_temperature m02_outlet_temperature m08_inlet_temperature domestic_combustion
  recirculation_capable updatedAt } } }"""
 
+N_HEX = (
+    "FFFFFFFFFFFFFFFFC90FDAA22168C234C4C6628B80DC1CD129024E088A67CC74020BBEA63B139B22514A08798E3404DD"
+    "EF9519B3CD3A431B302B0A6DF25F14374FE1356D6D51C245E485B576625E7EC6F44C42E9A637ED6B0BFF5CB6F406B7ED"
+    "EE386BFB5A899FA5AE9F24117C4B1FE649286651ECE45B3DC2007CB8A163BF0598DA48361C55D39A69163FA8FD24CF5F"
+    "83655D23DCA3AD961C62F356208552BB9ED529077096966D670C354E4ABC9804F1746C08CA18217C32905E462E36CE3B"
+    "E39E772C180E86039B2783A2EC07A28FB5C55DF06F4C52C9DE2BCBF6955817183995497CEA956AE515D2261898FA0510"
+    "15728E5A8AAAC42DAD33170D04507A33A85521ABDF1CBA64ECFB850458DBEF0A8AEA71575D060C7DB3970F85A6E1E4C7"
+    "ABF5AE8CDB0933D71E8C94E04A25619DCEE3D2261AD2EE6BF12FFA06D98A0864D87602733EC86A64521F2B18177B200C"
+    "BBE117577A615D6C770988C0BAD946E208E24FA074E5AB3143DB5BFCE0FD108E4B82D120A93AD2CAFFFFFFFFFFFFFFFF")
+
+G = 2
+
+BIG_N = int(N_HEX, 16)
+
 
 class WireError(Exception):
     """The cloud did not answer, refused, or answered something that is not its data."""
@@ -74,18 +90,6 @@ class CannotExpress(Exception):
 
 
 # ── the sign-in: Cognito USER_SRP_AUTH (pycognito aws_srp.py) ───────────────────────────────
-
-N_HEX = (
-    "FFFFFFFFFFFFFFFFC90FDAA22168C234C4C6628B80DC1CD129024E088A67CC74020BBEA63B139B22514A08798E3404DD"
-    "EF9519B3CD3A431B302B0A6DF25F14374FE1356D6D51C245E485B576625E7EC6F44C42E9A637ED6B0BFF5CB6F406B7ED"
-    "EE386BFB5A899FA5AE9F24117C4B1FE649286651ECE45B3DC2007CB8A163BF0598DA48361C55D39A69163FA8FD24CF5F"
-    "83655D23DCA3AD961C62F356208552BB9ED529077096966D670C354E4ABC9804F1746C08CA18217C32905E462E36CE3B"
-    "E39E772C180E86039B2783A2EC07A28FB5C55DF06F4C52C9DE2BCBF6955817183995497CEA956AE515D2261898FA0510"
-    "15728E5A8AAAC42DAD33170D04507A33A85521ABDF1CBA64ECFB850458DBEF0A8AEA71575D060C7DB3970F85A6E1E4C7"
-    "ABF5AE8CDB0933D71E8C94E04A25619DCEE3D2261AD2EE6BF12FFA06D98A0864D87602733EC86A64521F2B18177B200C"
-    "BBE117577A615D6C770988C0BAD946E208E24FA074E5AB3143DB5BFCE0FD108E4B82D120A93AD2CAFFFFFFFFFFFFFFFF")
-G = 2
-BIG_N = int(N_HEX, 16)
 
 
 def _hex_hash(hex_string):
@@ -330,3 +334,29 @@ def set_vacation(w, address, on):
 def set_heater(w, address, on):
     on = _flag(on, "on")
     return _patch(w, address, {"set_operation_enabled": on}, f"set_heater {on}")
+
+
+def arm(verb, address, values, **_):
+    """The Rinnai water heater through Control-R (api/rinnai.py, after aiorinnai). HELD
+: the reach's session is the wire carrying the Cognito id token; a process that
+    holds no reach signs in per call."""
+    with seam.named({CannotExpress: "out-of-range", WireError: "unreachable"}):
+        w = values.get("session") or session(seam.wire_for("https-rinnai"), values["user"],
+                                                    values["password"])
+        if verb == "read":
+            return 200, read(w, address)
+        if verb == "set_temperature":
+            return 200, set_temperature(w, address, values["fahrenheit"])
+        if verb == "start_recirculation":
+            return 200, start_recirculation(w, address, values["minutes"])
+        if verb == "stop_recirculation":
+            return 200, stop_recirculation(w, address)
+        if verb == "set_vacation":
+            return 200, set_vacation(w, address, values["on"])
+        if verb == "set_heater":
+            return 200, set_heater(w, address, values["on"])
+        raise refusals.Refused("driver-cannot", f"the rinnai driver has no wire call for {verb!r}")
+
+
+def sign_in(values):
+    return session(seam.wire_for("https-rinnai"), values["user"], values["password"])

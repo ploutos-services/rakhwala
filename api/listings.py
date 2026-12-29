@@ -34,11 +34,11 @@ def _take_members(reach, tmpl, deadline=None):
 def _take_listing(reach, driver, devs, deadline=None):
     """One account listing on the reach: {gateway id: reading}. The reach keeps the house
     count its last listing spanned — what each later listing costs."""
-    import act
+    import calls
     d0, r0 = next((d, r) for d in devs for r in d.get("routes") or []
                   if r.get("reach") == reach.key and r.get("driver") == driver["driver"])
-    status, got = exchanges._on_reach(reach, act._call, driver, "list", act._address(driver, d0, r0),
-                            act._wire_values(driver, d0, r0), reach.key, deadline=deadline)
+    status, got = exchanges._on_reach(reach, calls._call, driver, "list", calls._address(driver, d0, r0),
+                            calls._wire_values(driver, d0, r0), reach.key, deadline=deadline)
     if status != 200 or not isinstance(got, dict):
         raise exchanges.BadAnswer(f"the {driver['driver']} listing answered {status}")
     if got.get("houses") is not None:
@@ -70,10 +70,10 @@ def _from_listing(reach, device, route, listing):
 def _from_members(reach, device, route):
     """A member whose driver serves its reading from the members answer (the Enphase CTs): held
     from the reach's members reading, its as_of the reading's. True when so served."""
-    import act
+    import readings
     if reach.members is None:
         return False
-    got, serves = act.member_reading(route["driver"], reach.members["value"], device["key"])
+    got, serves = readings.member_reading(route["driver"], reach.members["value"], device["key"])
     if not serves:
         return False
     key = (device["key"], route["driver"])
@@ -90,13 +90,13 @@ def _from_members(reach, device, route):
 
 def _gateway_from_members(reach, device):
     """THE GATEWAY ROW'S OWN FIELDS, counted from the members reading the reach holds: no request."""
-    import act
+    import readings
     if reach.members is None:
         return
     for r in device.get("routes") or []:
         if r.get("reach") != reach.key:
             continue
-        got = act.gateway_of_members(r.get("driver"), reach.members["value"])
+        got = readings.gateway_of_members(r.get("driver"), reach.members["value"])
         if got is not None:
             reach.readings[(device["key"], r["driver"])] = {
                 "at": reach.members["at"], "as_of": reach.members["as_of"], "state": got,
@@ -130,8 +130,8 @@ def _gateway_due(reach, device, route, started):
     """THE GATEWAY ROW'S OWN READ IS DUE: on every cycle where its driver declares no
     re-read interval; else while nothing is held, or the held reading is past its age, or the
     interval has run since the last ATTEMPT, answered or not — tested on the cycle's start."""
-    import act
-    every = act.gateway_reread(route["driver"])
+    import readings
+    every = readings.gateway_reread(route["driver"])
     if every is None:
         return True
     held = reach.readings.get((device["key"], route["driver"])) or {}
@@ -151,7 +151,7 @@ def _gateway_read(reach, device, drivers, started, force=False):
     take that sends it, with `started` (the cycle's start, or a fresh read's admission). The last
     attempt only moves forward; an answer stamps its fields' as_of with that same instant; a
     failed read keeps what is held."""
-    import act
+    import calls
     route, driver = _gateway_route(reach, device, drivers)
     if route is None:
         return False
@@ -161,8 +161,8 @@ def _gateway_read(reach, device, drivers, started, force=False):
             return None
         reach.gateway_attempts[device["key"]] = max(
             started, reach.gateway_attempts.get(device["key"]) or 0)
-        status, got = act._call(driver, "gateway", act._address(driver, device, route),
-                                act._wire_values(driver, device, route), reach=reach.key)
+        status, got = calls._call(driver, "gateway", calls._address(driver, device, route),
+                                calls._wire_values(driver, device, route), reach=reach.key)
         return got if status == 200 else None
     got = exchanges._on_reach(reach, take)
     if got is None:

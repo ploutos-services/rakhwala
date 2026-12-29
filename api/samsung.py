@@ -42,10 +42,43 @@ and "this driver did not ask".
 
 import re
 
+import refusals
+import seam
 import web_address
 import wire
 
 PORT = 8001
+
+DIAL_PORT = 8080
+
+YOUTUBE_ORIGIN = "https://www.youtube.com"
+
+POWER_KEY = "KEY_POWER"
+
+CONNECTED = "ms.channel.connect"
+
+VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
+
+# The type's verbs that are one fixed key each.
+VERB_KEYS = {
+    "volume_up": "KEY_VOLUP",
+    "volume_down": "KEY_VOLDOWN",
+    "mute": "KEY_MUTE",          # a toggle: the set says nothing of which way it went
+    "channel_up": "KEY_CHUP",
+    "channel_down": "KEY_CHDOWN",
+}
+
+# The keys `key` takes: the set's remote, less KEY_POWER, which is `set_on` and reads back. The type's
+# `key` param declares the same list as its range. An input is KEY_HDMI1..4 here: the type's set_input
+# verifies `input`, which this set's local door cannot read, so this driver has no set_input.
+KEYS = (
+    "KEY_HOME", "KEY_RETURN", "KEY_EXIT", "KEY_MENU", "KEY_SOURCE", "KEY_GUIDE", "KEY_INFO",
+    "KEY_UP", "KEY_DOWN", "KEY_LEFT", "KEY_RIGHT", "KEY_ENTER",
+    "KEY_PLAY", "KEY_PAUSE", "KEY_STOP", "KEY_FF", "KEY_REWIND",
+    "KEY_0", "KEY_1", "KEY_2", "KEY_3", "KEY_4", "KEY_5", "KEY_6", "KEY_7", "KEY_8", "KEY_9",
+    "KEY_VOLUP", "KEY_VOLDOWN", "KEY_MUTE", "KEY_CHUP", "KEY_CHDOWN",
+    "KEY_HDMI1", "KEY_HDMI2", "KEY_HDMI3", "KEY_HDMI4",
+)
 
 
 class WireError(Exception):
@@ -91,12 +124,6 @@ def read(w, address):
 
 
 # ── the writes ────────────────────────────────────
-
-DIAL_PORT = 8080
-YOUTUBE_ORIGIN = "https://www.youtube.com"
-POWER_KEY = "KEY_POWER"
-CONNECTED = "ms.channel.connect"
-VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 
 
 class CannotExpress(Exception):
@@ -171,26 +198,6 @@ def play(w, address, video):
 
 # ── the remote keys ─────────────────────────────────────────────────────────────────────
 
-# The type's verbs that are one fixed key each.
-VERB_KEYS = {
-    "volume_up": "KEY_VOLUP",
-    "volume_down": "KEY_VOLDOWN",
-    "mute": "KEY_MUTE",          # a toggle: the set says nothing of which way it went
-    "channel_up": "KEY_CHUP",
-    "channel_down": "KEY_CHDOWN",
-}
-# The keys `key` takes: the set's remote, less KEY_POWER, which is `set_on` and reads back. The type's
-# `key` param declares the same list as its range. An input is KEY_HDMI1..4 here: the type's set_input
-# verifies `input`, which this set's local door cannot read, so this driver has no set_input.
-KEYS = (
-    "KEY_HOME", "KEY_RETURN", "KEY_EXIT", "KEY_MENU", "KEY_SOURCE", "KEY_GUIDE", "KEY_INFO",
-    "KEY_UP", "KEY_DOWN", "KEY_LEFT", "KEY_RIGHT", "KEY_ENTER",
-    "KEY_PLAY", "KEY_PAUSE", "KEY_STOP", "KEY_FF", "KEY_REWIND",
-    "KEY_0", "KEY_1", "KEY_2", "KEY_3", "KEY_4", "KEY_5", "KEY_6", "KEY_7", "KEY_8", "KEY_9",
-    "KEY_VOLUP", "KEY_VOLDOWN", "KEY_MUTE", "KEY_CHUP", "KEY_CHDOWN",
-    "KEY_HDMI1", "KEY_HDMI2", "KEY_HDMI3", "KEY_HDMI4",
-)
-
 
 def _press(w, address, token, key):
     """One key over the paired websocket; the set's first event must admit the token."""
@@ -225,3 +232,28 @@ def key(w, address, token, name):
     if name not in KEYS:
         raise CannotExpress(f"{name!r} is not one of the set's keys this driver sends")
     return _press(w, address, token, name)
+
+
+def arm(verb, address, values, **_):
+    """Samsung Tizen sets. No credential exists for
+    the READ — the vendor serves 8001 to the LAN. Power off needs the pairing token the set issued
+    on its on-screen prompt; the wire substitutes it in every refusal. An act is the write and the
+    door's read-back: the ack carries no state."""
+    token = values.get("token")
+    w = seam._held_or_new("http-samsung", values)
+    if token:
+        w.secrets.add(token, "{samsung_token}")
+    with seam.named({CannotExpress: "out-of-range",
+                     Declined: "device-declined",
+                     WireError: "unreachable"}):
+        if verb == "read":
+            return 200, read(w, address)
+        if verb == "set_on":
+            return 200, set_on(w, address, token, values.get("mac"), bool(values["on"]))
+        if verb == "play":
+            return 200, play(w, address, values.get("video"))
+        if verb in VERB_KEYS:
+            return 200, remote(w, address, token, verb)
+        if verb == "key":
+            return 200, key(w, address, token, values.get("button"))
+        raise refusals.Refused("driver-cannot", f"the samsung driver has no wire call for {verb!r}")

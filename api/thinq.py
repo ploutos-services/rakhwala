@@ -26,6 +26,8 @@ is false (2301), which a person sets at the machine; the type's `requires` refus
 import base64
 import uuid
 
+import refusals
+import seam
 import web_address
 import wire
 
@@ -169,3 +171,20 @@ def operate(w, address, token, verb):
     _call(w, "write", "POST", web_address.path("/devices/{id}/control", id=device_id), token, json=body,
           headers={"x-conditional-control": "true"})
     return {"sent": body}
+
+
+def arm(verb, address, values, **_):
+    """The LG washer and dryer through ThinQ Connect (api/thinq.py, after pythinqconnect). The
+    personal access token is the bearer and does not rotate; a write reads the machine's profile
+    and sends only an operation it offers."""
+    token = values["token"]  # pragma: allowlist secret
+    w = seam._held_or_new("https-thinq", values)
+    w.secrets.add(token, "{thinq_token}")
+    with seam.named({CannotExpress: "out-of-range",
+                     SessionLost: "session-lost",
+                     WireError: "unreachable"}):
+        if verb == "read":
+            return 200, read(w, address, token)
+        if verb in OPERATIONS:
+            return 200, operate(w, address, token, verb)
+        raise refusals.Refused("driver-cannot", f"the thinq driver has no wire call for {verb!r}")

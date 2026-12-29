@@ -18,9 +18,18 @@ paths, which is why it cannot construct a call the device is not currently offer
 
 """
 
+import refusals
+import seam
 import wire
 
 BASE = "https://www.mynexia.com"
+
+# THE REGISTER'S WORDS AND THE WIRE'S. The `thermostat` type's `mode` is
+# `auto|cool|heat|off|emheat` and its `run_mode` `schedule|temporary|permanent`, one spelling for
+# both vendors; this driver maps mynexia's words both ways — upper-case modes on the wire, and its
+# own run-mode names — as Hue's driver maps brightness.
+RUN_MODE = {"run_schedule": "schedule", "permanent_hold": "permanent",
+            "temporary_hold": "temporary"}
 
 
 class WireError(Exception):
@@ -28,7 +37,7 @@ class WireError(Exception):
 
 
 class CannotExpress(Exception):
-    """A value or mode this thermostat does not offer. NOT a transport fault — act.py maps
+    """A value or mode this thermostat does not offer. NOT a transport fault — `arm` maps
     the two onto different refusals, and a caller told 'unreachable' looks at the network
     for a fault that is in their own request."""
 
@@ -115,14 +124,6 @@ def _feature(item, name):
         if f.get("name") == name:
             return f
     return None
-
-
-# THE REGISTER'S WORDS AND THE WIRE'S. The `thermostat` type's `mode` is
-# `auto|cool|heat|off|emheat` and its `run_mode` `schedule|temporary|permanent`, one spelling for
-# both vendors; this driver maps mynexia's words both ways — upper-case modes on the wire, and its
-# own run-mode names — as Hue's driver maps brightness.
-RUN_MODE = {"run_schedule": "schedule", "permanent_hold": "permanent",
-            "temporary_hold": "temporary"}
 
 
 def to_register_mode(wire):
@@ -322,3 +323,44 @@ def set_fan(w, item, mode):
                             + (", ".join(offered) or "none"))
     return _post(w, feature, "update_thermostat_fan_mode", {"value": mode},
                  f"the fan mode {mode}")
+
+
+def arm(verb, address, values, **_):
+    """The only CLOUD transport for one home's heating and cooling. HELD: the reach's
+    session is the wire carrying the sign-in's identity headers; a process that holds no reach
+    signs in per call."""
+    with seam.named({Refusal: None, CannotExpress: "out-of-range", WireError: "unreachable"}):
+        w = values.get("session") or session(seam.wire_for("https-nexia"), values["user"],
+                                                   values["password"])
+        if verb == "list":
+            # THE ACCOUNT LISTING: the session request and one per house, serving every
+            # thermostat on the reach. The cycle's one exchange; an act's, at the write class.
+            items = thermostats(w, values.get("class") or "read")
+            return 200, {"readings": {str(t.get("id")): state_of(t) for t in items},
+                         "rows": {str(t.get("id")): t for t in items},
+                         "houses": houses_of(items)}
+        wanted = int(values["gateway_id"])
+        item = (values.get("row") if values.get("row") is not None
+                else next((t for t in thermostats(w) if t.get("id") == wanted), None))
+        if item is None:
+            raise refusals.Refused(
+                "no-such-device",
+                f"the Nexia account has no thermostat with id {wanted}. The id is the "
+                f"vendor's own and changes if the device is removed and re-enrolled.")
+        if verb == "read":
+            return 200, state_of(item)
+        if verb == "set_mode":
+            # THE DRIVER IS HANDED THE LISTING'S ROW: it lists nothing of its own.
+            return 200, set_mode(w, item, to_wire_mode(values["mode"]))
+        if verb == "set_and_hold":
+            return 200, set_and_hold(w, item, values["temperature"])
+        if verb == "release":
+            return 200, release(w, item)
+        if verb == "set_fan":
+            return 200, set_fan(w, item, values["mode"])
+        raise refusals.Refused("driver-cannot",
+                               f"the nexia driver has no wire call for {verb!r}")
+
+
+def sign_in(values):
+    return session(seam.wire_for("https-nexia"), values["user"], values["password"])

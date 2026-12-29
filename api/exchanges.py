@@ -15,7 +15,7 @@ class DeadlinePassed(Exception):
 def _on_reach(reach, fn, *args, deadline=None):
     """Run one wire exchange on the reach's lock, handing its held session and its recorder to the
     wire. A `deadline` is tested at the take — once the lock is held, before the exchange."""
-    import act
+    import seam
 
     def provider(sign_in, values):
         return reach.held_session(sign_in, dict(values, mint=mint_inputs()))
@@ -23,8 +23,8 @@ def _on_reach(reach, fn, *args, deadline=None):
     def run():
         if deadline is not None and deadline.passed():
             raise DeadlinePassed()
-        act._SESSION.provider = provider
-        act._SESSION.recorder = reach.recorder
+        seam._SESSION.provider = provider
+        seam._SESSION.recorder = reach.recorder
         try:
             got = fn(*args)
         except Exception as e:
@@ -38,8 +38,8 @@ def _on_reach(reach, fn, *args, deadline=None):
             reach.note_until(e)
             raise
         finally:
-            act._SESSION.provider = None
-            act._SESSION.recorder = None
+            seam._SESSION.provider = None
+            seam._SESSION.recorder = None
         answered = getattr(reach.session, "answered", None)
         if callable(answered):
             answered()

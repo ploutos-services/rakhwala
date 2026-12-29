@@ -4,7 +4,7 @@ Two copies of this program running against one account could both move the therm
 occupied house, so a write is refused where the world gets touched. What this file grades:
   * the dispatcher refuses a write to a reach this instance does not own BEFORE any wire, and a
     read is never gated;
-  * api/act.py `_call` asks the selector before the transport dispatch, and every function that
+  * api/calls.py `_call` asks the selector before the transport dispatch, and every function that
     touches the TCC write calls the gate;
   * the environment module holds no write gate;
   * enrolment is keyed on ownership, not on the environment's name.
@@ -42,7 +42,8 @@ check("the environment module holds no write gate: `may_act`, `assert_may_act` a
 check("  ...and the store-world guard stays", callable(environment.store_world_verdict))
 
 # ── 2 · THE DISPATCHER — refused before any wire is touched, reads never gated ────────────────
-import act
+import bluos
+import calls
 import entry
 import ownership
 import refusals
@@ -55,11 +56,9 @@ DRIVER = {"driver": "bluos", "transport": "http-bluos", "wire": "http-bluos",
                      "body": None},
                     {"verb": "set_volume", "method": "GET", "path": "/Volume",
                      "query": {"level": "{wire}"}, "body": None}]}
-real_bluos = act.bluos
-act.bluos = types.SimpleNamespace(
-    read=lambda w, addr: wire.calls.append(("read", addr)) or {"volume": 0.2},
-    set_volume=lambda w, addr, level: wire.calls.append(("write", addr)) or {},
-    CannotExpress=real_bluos.CannotExpress, WireError=real_bluos.WireError)
+real_bluos = (bluos.read, bluos.set_volume)
+bluos.read = lambda w, addr: wire.calls.append(("read", addr)) or {"volume": 0.2}
+bluos.set_volume = lambda w, addr, level: wire.calls.append(("write", addr)) or {}
 REACH = "lan:cottage:bluos:suite"
 
 
@@ -76,7 +75,7 @@ try:
         refused = None
         with contextlib.redirect_stderr(io.StringIO()):
             try:
-                act._call(DRIVER, "set_volume", "203.0.113.9", {"volume": 0.2}, reach=REACH)
+                calls._call(DRIVER, "set_volume", "203.0.113.9", {"volume": 0.2}, reach=REACH)
             except refusals.Refused as e:
                 refused = e
         check(f"a WRITE to an unowned reach ({world}) is refused `not-owner`, never "
@@ -84,23 +83,23 @@ try:
               getattr(refused, "reason", "no refusal"))
         check("  ...and the wire was NEVER touched — the refusal is before dispatch",
               wire.calls == [], str(wire.calls))
-        status, _ = act._call(DRIVER, "read", "203.0.113.9", {}, reach=REACH)
+        status, _ = calls._call(DRIVER, "read", "203.0.113.9", {}, reach=REACH)
         check(f"  ...a READ passes ({world})", status == 200
               and wire.calls == [("read", "203.0.113.9")], str(wire.calls))
     os.environ["RAKHWALA_ENVIRONMENT"] = "staging"
     owns([REACH])
     wire.calls.clear()
-    status, _ = act._call(DRIVER, "set_volume", "203.0.113.9", {"volume": 0.2}, reach=REACH)
+    status, _ = calls._call(DRIVER, "set_volume", "203.0.113.9", {"volume": 0.2}, reach=REACH)
     check("the SAME write by the reach's owner reaches the wire, whatever the world's name",
           status == 200 and wire.calls == [("write", "203.0.113.9")], str(wire.calls))
 finally:
-    act.bluos = real_bluos
+    bluos.read, bluos.set_volume = real_bluos
     entry.reset()
     ownership.reset()
 
 # ── 3 · STRUCTURE — the gate cannot be quietly bypassed ───────────────────────────────────────
-act_src = (REPO / "api" / "act.py").read_text()
-seg = act_src[act_src.index("def _call(driver, verb"):]
+calls_src = (REPO / "api" / "calls.py").read_text()
+seg = calls_src[calls_src.index("def _call(driver, verb"):]
 seg = seg[:seg.index("\ndef ")]
 # THE PROPERTY, NOT A COLUMN NAME: the gate stands before the first line that
 # reads the driver row to choose a transport — whatever column that is — and before the first

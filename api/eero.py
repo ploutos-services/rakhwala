@@ -31,6 +31,8 @@ as one field, so the driver reads the client back and refuses when it does not h
 
 import time
 
+import refusals
+import seam
 import web_address
 import wire
 
@@ -189,3 +191,24 @@ def set_guest_network(w, address, token, on):
         raise WireError(f"the cloud accepted guest network enabled={bool(on)} on network "
                         f"{network} and reads back {got}")
     return {"sent": "guest_network", "network": network, "guest_network": got}
+
+
+def arm(verb, address, values, **_):
+    """eero mesh units through the eero cloud. The session
+    token travels in a cookie; the wire substitutes it in every refusal and recording. A restart's
+    201 carries no state, so the door reads back; a pause reads its own client back."""
+    token = values["token"]  # pragma: allowlist secret
+    w = seam._held_or_new("https-eero", values)
+    w.secrets.add(token, "{eero_token}")
+    with seam.named({SessionLost: "session-lost", WireError: "unreachable"}):
+        if verb == "read":
+            return 200, read(w, address, token)
+        if verb == "restart":
+            return 200, restart(w, address, token)
+        if verb in ("pause", "resume"):
+            return 200, set_paused(w, address, token, values.get("client"), verb == "pause")
+        if verb == "set_led":
+            return 200, set_led(w, address, token, bool(values["on"]))
+        if verb == "set_guest_network":
+            return 200, set_guest_network(w, address, token, bool(values["on"]))
+        raise refusals.Refused("driver-cannot", f"the eero driver has no wire call for {verb!r}")

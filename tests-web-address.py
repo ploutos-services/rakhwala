@@ -11,7 +11,8 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "api"))
 
-import act
+import calls
+import readings
 import refusals
 import smarthq
 import tesla
@@ -93,14 +94,14 @@ SHADE = {"driver": "powerview", "transport": "http", "wire": "http"}
 MOVE = {"method": "PUT", "path": "/home/shades/positions", "query": {"ids": "{gateway_id}"},
         "body": {"positions": {"primary": "{primary}"}}}
 w = Wire()
-act._http("set_position", "192.0.2.7", {"session": w, "gateway_id": 5, "primary": 0.2}, spec=MOVE, driver=SHADE)
+calls._http("set_position", "192.0.2.7", {"session": w, "gateway_id": 5, "primary": 0.2}, spec=MOVE, driver=SHADE)
 check("a shade's query and body are filled, and a number stays one",
       w.sent == [("PUT", "http://192.0.2.7/home/shades/positions", {"ids": 5}, {"positions": {"primary": 0.2}})], w.sent)
 READ = {"method": "GET", "path": "/home/shades/{gateway_id}"}
 for what, address, shade in (("a host that is none", "192.0.2.7/x?", 5), ("an id that climbs", "192.0.2.7", "..")):
     w = Wire()
     try:
-        act._http("read", address, {"session": w, "gateway_id": shade}, spec=READ, driver=SHADE)
+        calls._http("read", address, {"session": w, "gateway_id": shade}, spec=READ, driver=SHADE)
         why = None
     except refusals.Refused as e:
         why = e
@@ -110,8 +111,8 @@ w = Wire()
 check("a driver module refuses one too", refused(tesla.read, w, "192.0.2.7@evil.example") and w.sent == [], w.sent)
 
 before = set(sys.modules)
-for fn in (lambda: act.member_reading("this", {}, "k"), lambda: act.gateway_of_members("antigravity", {}),
-           lambda: act.gateway_reread("../x")):
+for fn in (lambda: readings.member_reading("this", {}, "k"), lambda: readings.gateway_of_members("antigravity", {}),
+           lambda: readings.gateway_reread("../x")):
     try:
         fn()
         why = None
@@ -190,7 +191,7 @@ check("  ...and a sentence", joins('say(f"the set at {a} did not answer / was of
 # Each join that is left, and why it is none of a value from outside. A new one fails here and is read.
 LEFT = {
     # words for a person or the journal: nothing is sent to them
-    "api/act.py": ["f\"{driver['transport']}://{address}{spec['path']}\""],
+    "api/calls.py": ["f\"{driver['transport']}://{address}{spec['path']}\""],
     "api/tesla.py": ["f'GET http://{address}/api/1/version'"],
     "api/wire_http.py": ["f'{p.scheme}://{p.netloc}{p.path}'"],
     "api/estate.py": ["f\"/v1/register/devices#{d['key']}\""],

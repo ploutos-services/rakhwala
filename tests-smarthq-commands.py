@@ -15,7 +15,6 @@ import sys
 
 sys.path.insert(0, "api")
 
-import act
 import entry
 import lookup
 import ownership
@@ -185,12 +184,12 @@ print("\nthe door's dispatch")
 VALUES = {"smarthq": ("user", "password"), "gateway_id": MAC}
 w = Stand()
 with ownership.reach_of_call(REACH):
-    status, payload = act._smarthq("set_cook", None, dict(VALUES, session=w, mode="warm"))
+    status, payload = smarthq.arm("set_cook", None, dict(VALUES, session=w, mode="warm"))
 check("act's set_cook reaches the driver with its params", status == 200
       and payload["value"].startswith("0f0000"), payload)
 with ownership.reach_of_call(REACH):
-    act._smarthq("set_light", None, dict(VALUES, session=w, on=True))
-    act._smarthq("oven_off", None, dict(VALUES, session=w))
+    smarthq.arm("set_light", None, dict(VALUES, session=w, on=True))
+    smarthq.arm("oven_off", None, dict(VALUES, session=w))
 check("act's set_light and oven_off reach the driver",
       [p["json"]["erd"] for p in w.posts()] == ["0x5100", "0x5111", "0x5100"], w.posts())
 for label, stand, params, reason in (
@@ -200,12 +199,12 @@ for label, stand, params, reason in (
          {"mode": "bake", "temperature_f": 525}, "out-of-range")):
     try:
         with ownership.reach_of_call(REACH):
-            act._smarthq("set_cook", None, dict(VALUES, session=stand, **params))
+            smarthq.arm("set_cook", None, dict(VALUES, session=stand, **params))
         check(label, False)
     except refusals.Refused as e:
         check(label, e.reason == reason and not stand.posts(), e.reason)
 try:
-    act._smarthq("self_clean", None, dict(VALUES))
+    smarthq.arm("self_clean", None, dict(VALUES))
     check("a verb the driver has no call for is refused before any sign-in", False)
 except refusals.Refused as e:
     check("a verb the driver has no call for is refused before any sign-in",

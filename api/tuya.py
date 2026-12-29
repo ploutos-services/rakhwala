@@ -14,8 +14,21 @@ verify is the read-back; the driver keeps no read of its own after a write.
 """
 import time
 
+import refusals
+import seam
+import wire
+
 DP_QUERY = 0x0A
 CONTROL = 0x07
+
+# THE FIREPLACE'S NAMED DATA POINTS (the register's `fireplace` type owns the map). DP 14 is the
+# Fahrenheit setpoint, 67..86 by the device's own Tuya specification (`temp_set_f`, in whole degrees); DP 107
+# and DP 108 are the secondary heating elements.
+DP_SETPOINT_F = "14"
+
+SETPOINT_F_RANGE = (67, 86)
+
+DP_SECONDARY = ("107", "108")
 
 
 class WireError(Exception):
@@ -23,17 +36,9 @@ class WireError(Exception):
 
 
 class CannotExpress(Exception):
-    """A value this device has no way to hold. NOT a transport fault — act.py maps the two onto
+    """A value this device has no way to hold. NOT a transport fault — `arm` maps the two onto
     different refusals, and a caller told 'unreachable' looks at the network for a fault that is
     in their own request."""
-
-
-# THE FIREPLACE'S NAMED DATA POINTS (the register's `fireplace` type owns the map). DP 14 is the
-# Fahrenheit setpoint, 67..86 by the device's own Tuya specification (`temp_set_f`, in whole degrees); DP 107
-# and DP 108 are the secondary heating elements.
-DP_SETPOINT_F = "14"
-SETPOINT_F_RANGE = (67, 86)
-DP_SECONDARY = ("107", "108")
 
 
 def status(w, address, key, gw_id, version="3.3"):
@@ -93,3 +98,32 @@ def set_dp(w, address, key, gw_id, dp, value, version="3.3"):
     import ownership
     ownership.assert_may_write(f"tuya: set_dp dp={dp} value={value} at {address}")
     return _control(w, address, key, gw_id, {str(dp): value}, version)
+
+
+def arm(verb, address, values, **_):
+    """The Tuya kind. Its wire (`wire_tcp_tuya.py`) holds the frame and the cipher. An act is
+    one exchange: the ack carries no state and the door's verify is the read-back."""
+    key, gw, version = values["key"], values["gw_id"], values.get("version") or "3.3"
+    w = seam._held_or_new("tcp-tuya", values)
+    w.secrets.add(key, "{key}")
+    try:
+        if verb == "read":
+            return 200, status(w, address, key, gw, version=version)
+        if verb == "set_on":
+            return 200, set_dp(w, address, key, gw, 1, bool(values["on"]), version=version)
+        if verb == "set_temperature":
+            return 200, set_temperature_f(w, address, key, gw, values["fahrenheit"],
+                                               version=version)
+        if verb == "set_heater":
+            return 200, set_heater(w, address, key, gw, bool(values["on"]), version=version)
+        raise refusals.Refused("driver-cannot", f"the tuya driver has no wire call for {verb!r}")
+    except CannotExpress as e:
+        raise refusals.Refused("out-of-range", str(e)) from e
+    except WireError as e:
+        raise refusals.Refused("unreachable", str(e)) from e
+    except seam.wire_kind("tcp-tuya").ConnectFailed as e:
+        # NOTHING WAS SENT: the connect failed, so a caller may send again without
+        # sending twice — named apart from `unreachable`, which the wire raises after the send.
+        raise refusals.Refused("connect-failed", str(e)) from e
+    except wire.WireFailure as e:
+        raise seam._refuse(e) from e

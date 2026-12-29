@@ -28,6 +28,7 @@ os.environ["RAKHWALA_REACH_DIRECTORY"] = "{}"
 
 import act
 import acts
+import calls
 import compose
 import entry
 import gateway_keys
@@ -101,7 +102,7 @@ gateway_keys.hue_key = lambda env: KEY
 
 
 def send(bridge, reach=REACH):
-    return act._call(DRIVER, "lights_off", ADDR, {"key": KEY, "light_id": None, "session": bridge}, reach=reach)
+    return calls._call(DRIVER, "lights_off", ADDR, {"key": KEY, "light_id": None, "session": bridge}, reach=reach)
 
 
 print("the command")
@@ -110,7 +111,7 @@ status, payload = send(b)
 check("the lamps are read, then one PUT to the bridge's group of everything",
       [(s[1], s[2].split(KEY)[1], s[3]) for s in b.sent]
       == [("GET", "/lights", None), ("PUT", "/groups/0/action", {"on": False})], b.sent)
-check("the bridge's answer is accepted", act._accepted("hue", status, payload) == (True, None), payload)
+check("the bridge's answer is accepted", calls._accepted("hue", status, payload) == (True, None), payload)
 check("every request goes to that one bridge", all(s[2].startswith(f"http://{ADDR}/") for s in b.sent), b.sent)
 
 for kind in ("On/Off plug-in unit", "Smart plug"):

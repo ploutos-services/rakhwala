@@ -174,7 +174,7 @@ def session_key(key, local_nonce, remote_nonce):
 
 class ConnectFailed(wire.Unanswered):
     """The TCP connect itself failed — refused, timed out, unroutable — so nothing was sent.
-    act.py refuses it as `connect-failed`, apart from `unreachable`, which the wire raises after
+    `tuya.arm` refuses it as `connect-failed`, apart from `unreachable`, which the wire raises after
     the send; every other caller reads it as the Unanswered it also is."""
 
 
@@ -187,6 +187,17 @@ class TuyaWire:
 
     def close(self):
         pass
+
+    def _connect(self, address: str, timeout: float) -> socket.socket:
+        try:
+            opened = socket.create_connection((address, PORT), timeout=timeout)
+        except OSError as e:
+            raise ConnectFailed(
+                f"{address}:{PORT} did not answer: {e}. Tuya firmware accepts ONE local "
+                f"connection at a time, so a phone app talking to it on the same LAN looks "
+                f"exactly like a device that is switched off.") from e
+        self.connections += 1
+        return opened
 
     def talk(self, cls, address, key, cmd, obj, version="3.3"):
         """One connection: `obj` enciphered and framed as `cmd`, the reply opened. A CONTROL's ack
@@ -204,14 +215,7 @@ class TuyaWire:
         enc = encrypt(key, body)
         if cmd == CONTROL:
             enc = b"3.3" + b"\x00" * 12 + enc
-        try:
-            s = socket.create_connection((address, PORT), timeout=timeout)
-        except OSError as e:
-            raise ConnectFailed(
-                f"{address}:{PORT} did not answer: {e}. Tuya firmware accepts ONE local "
-                f"connection at a time, so a phone app talking to it on the same LAN looks "
-                f"exactly like a device that is switched off.") from e
-        self.connections += 1
+        s = self._connect(address, timeout)
         try:
             s.sendall(frame(cmd, enc))
             s.settimeout(timeout)
@@ -268,14 +272,7 @@ class TuyaWire:
                 separators=(",", ":")).encode()
         else:
             raise wire.Unanswered(f"no 3.5 form for Tuya command {cmd:#x}")
-        try:
-            s = socket.create_connection((address, PORT), timeout=timeout)
-        except OSError as e:
-            raise ConnectFailed(
-                f"{address}:{PORT} did not answer: {e}. Tuya firmware accepts ONE local "
-                f"connection at a time, so a phone app talking to it on the same LAN looks "
-                f"exactly like a device that is switched off.") from e
-        self.connections += 1
+        s = self._connect(address, timeout)
         try:
             s.settimeout(timeout)
             local = os.urandom(16)

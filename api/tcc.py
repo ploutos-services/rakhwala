@@ -20,8 +20,13 @@ callers.
 
 
 import ownership
+import refusals
+import seam
 import web_address
 import wire
+
+# THE REGISTER'S MODE WORDS -> THE CLIENT'S (the type's `mode` is the register's enum).
+_SETPOINT_KEY = {"cool": "CoolSetpoint", "heat": "HeatSetpoint"}
 
 
 class WireError(Exception):
@@ -119,10 +124,6 @@ class TCC:
         return self._submit(did, FanMode=self.FAN.index(mode))
 
 
-# THE REGISTER'S MODE WORDS -> THE CLIENT'S (the type's `mode` is the register's enum).
-_SETPOINT_KEY = {"cool": "CoolSetpoint", "heat": "HeatSetpoint"}
-
-
 def act(c, verb, did, reading, values):
     """THE TCC ACT ARM: `set_and_hold`, `release`, `set_mode` and `set_fan`
     through the client, each write sent once whatever it met. The mode, the bound and the fan modes
@@ -208,3 +209,28 @@ def fields(c, did):
                       if fan else None),
     }
 
+
+def arm(verb, address, values, **_):
+    """Total Connect Comfort — the thermostats' portal, on its kind's wire.
+
+    HELD: the reach's session is a client on the kind's wire — its cookie jar, its re-login arm,
+    its sign-in floor. A thermostat is read by the route's `gateway_id`, the portal's device id:
+    one `raw`, and no account listing on the owner's cycle or act. THE ACT ARM: the three
+    writes go through the driver, the mode and the bound taken from the door's `requires` read
+    of the device (`reading`), and the driver opens no read of its own."""
+    held = values.get("session")
+    c = held if held is not None else TCC(values["user"], values["password"],
+                                              seam.wire_for("https-tcc"))
+    with seam.named({Refusal: None, CannotExpress: "out-of-range", WireError: "unreachable"}):
+        if verb == "read":
+            return 200, fields(c, values["gateway_id"])
+        if verb in ("set_and_hold", "release", "set_mode", "set_fan"):
+            return 200, act(c, verb, values["gateway_id"], values.get(seam._DOOR_READING), values)
+        raise refusals.Refused(
+            "driver-cannot", f"the https-tcc driver has no wire call for {verb!r}")
+
+
+def sign_in(values):
+    """The portal's client on its wire. Nothing is sent here: the first read that lands on the
+    sign-in page signs in through the wire's arm, under the floor."""
+    return TCC(values["user"], values["password"], seam.wire_for("https-tcc"))

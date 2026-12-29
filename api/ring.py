@@ -23,14 +23,22 @@ A GARAGE DOOR OPENER CAN APPEAR IN A RING ACCOUNT, kind `third_party_gdo`. It is
 and this driver does not command it.
 """
 
-import json
-import os
 
+import refusals
+import seam
+import token_cache
 import web_address
 import wire
 
 BASE = "https://api.ring.com/clients_api"
 OAUTH = "https://oauth.ring.com/oauth/token"
+
+DEVICES_API = "https://api.ring.com/devices/v1"
+
+# The chime volume the register offers. The library allows 0..11; the register offers 0..10.
+CHIME_VOLUME = (0, 10)
+
+TEST_SOUND_KINDS = ("ding", "motion")
 
 
 class WireError(Exception):
@@ -46,30 +54,13 @@ class TokenLost(Exception):
     is softer here only because Ring grants a grace window. It is still a decay."""
 
 
-def _cache_read(path):
-    try:
-        with open(path) as fh:
-            return json.load(fh)
-    except FileNotFoundError:
-        return {}
-    except (ValueError, OSError) as e:
-        raise WireError(f"the Ring token cache at {path} is unreadable: {e}") from e
+def _cache_read(path: str) -> dict:
+    return token_cache.read(path, "Ring", WireError)
 
 
 def _cache_write(path, value):
-    tmp = f"{path}.new"
     try:
-        d = os.path.dirname(path)
-        if d:
-            os.makedirs(d, exist_ok=True)
-        # 0600 AT CREATION, not after the rename: between replace and chmod
-        # the live token sat at the umask's mercy — and the manifest promises the cache is
-        # written 0600 through a rename. os.open carries the mode into creation itself.
-        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as fh:
-            json.dump(value, fh)
-            fh.flush()
-            os.fsync(fh.fileno())
-        os.replace(tmp, path)
+        token_cache.write(path, value)
     except OSError as e:
         raise TokenLost(
             f"Ring returned a NEW refresh token and it could not be written to {path}: {e}. "
@@ -192,11 +183,6 @@ def reading_of(found):
 # the `/devices/v1` path. The refresh token rotates, and its
 # cache is the owner's one live credential.
 
-DEVICES_API = "https://api.ring.com/devices/v1"
-# The chime volume the register offers. The library allows 0..11; the register offers 0..10.
-CHIME_VOLUME = (0, 10)
-TEST_SOUND_KINDS = ("ding", "motion")
-
 
 class OutOfRange(Exception):
     """A param this driver will not send as given: refused, never clamped."""
@@ -287,3 +273,43 @@ def set_motion_detection(w, token, device_id, enabled):
         json={"motion_settings": {"motion_detection_enabled": enabled}},
         headers={"User-Agent": w.kind.USER_AGENT}))
     return {"motion_detection": enabled}
+
+
+def arm(verb, address, values, **_):
+    """Ring's cloud: the listing, and the chime and doorbell writes of
+    design/rakhwala-every-command.md section 3 (api/ring.py)."""
+    seed, cache = values["ring"]
+    with seam.named({OutOfRange: "out-of-range",
+                     DeviceCannot: "driver-cannot",
+                     TokenLost: "credential-lost",
+                     CannotExpress: "no-such-device",
+                     WireError: "unreachable"}):
+        held = values.get("session")
+        w = held if held is not None else seam.wire_for("https-ring")
+        if verb == "list":
+            # THE ACCOUNT LISTING: one request, serving every device on the reach.
+            token = held.bearer if held is not None else access_token(w, seed, cache)
+            return 200, {"readings": {str(d["id"]): reading_of(d)
+                                      for d in devices(w, token)}}
+        if verb == "read":
+            token = held.bearer if held is not None else access_token(w, seed, cache)
+            return 200, read(w, token, values["gateway_id"])
+        writes = {"set_volume": (set_volume, "volume"),
+                  "test_sound": (test_sound, "kind"),
+                  "set_motion_detection": (set_motion_detection, "enabled")}
+        if verb in writes:
+            fn, param = writes[verb]
+            token = held.bearer if held is not None else access_token(w, seed, cache)
+            return 200, fn(w, token, values["gateway_id"], values[param])
+        raise refusals.Refused(
+            "driver-cannot",
+            f"the ring driver has no wire call for {verb!r}. It reads, sets a chime's volume, "
+            f"plays its test sound and turns a doorbell's motion detection on or off. Ring's "
+            f"location modes are not built: no endpoint for them could be confirmed.")
+
+
+def sign_in(values):
+    seed, cache = values["ring"]
+    w = seam.wire_for("https-ring")
+    return seam._bearer_session(w, access_token(w, seed, cache, values.get("cause")), cache,
+                           _cache_read, _cache_write)

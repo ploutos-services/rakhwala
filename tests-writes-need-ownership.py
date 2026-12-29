@@ -236,7 +236,9 @@ for mod in DRIVERS:
     src = f.read_text()
     lines = src.splitlines()
     for node in ast.walk(ast.parse(src)):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and WRITES.match(node.name):
+        # `arm` is what the gated dispatcher calls; section 3 grades that nothing else does.
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and WRITES.match(node.name) \
+                and node.name != "arm":
             seen += 1
             body = "\n".join(lines[node.lineno - 1:node.end_lineno])
             if "assert_may_write" not in body and f"{mod}.{node.name}" not in NOT_A_DEVICE_WRITE:
@@ -251,65 +253,53 @@ print("     declared non-writes, with reasons: " +
 
 # ── 3. THE DOOR'S TRANSPORTS: one gated way in, and no second way ─────────────────────
 #
-# api/act.py dispatches every /v1/act command through one function, `_call`, which holds the
+# api/calls.py dispatches every /v1/act command through one function, `_call`, which holds the
 # gate. That is only worth anything if `_call` is the ONLY caller of each transport — a second
 # caller would be a second route to a wire, with no gate on it. This asserts the shape rather
 # than trusting it, and it is computed from the source so a new transport or a new caller is
 # caught the day it is written.
-act_src = (REPO / "api" / "act.py").read_text()
-act_tree = ast.parse(act_src)
-act_lines = act_src.splitlines()
-# THE TRANSPORTS ARE WHAT THE GATED DISPATCHER DISPATCHES TO — read off
-# `_call`'s own returns, never a list of names typed here. A transport is a function that puts a
-# command on a vendor's wire, and `_call` is the one place that hands a verb to one; a helper
-# that reads through `_call` (the state readers, the owner's identity read) is not a transport
-# and needs no excuse, because it is not in that list. A transport somebody calls from anywhere
-# else is a second route to a wire with no gate on it, and that is what this grades.
-call_fn = next(n for n in act_tree.body
-               if isinstance(n, ast.FunctionDef) and n.name == "_call")
-# `_call` gates, then hands every call to `_dispatch`; the pair is the one way in.
-dispatch_fn = next(n for n in act_tree.body
-                   if isinstance(n, ast.FunctionDef) and n.name == "_dispatch")
-# `_call` dispatches through the WIRES table (wire -> (its stub, its wire module)), the generic
-# client a branch like any other; both are read off the source.
-wires_node = next(n for n in act_tree.body if isinstance(n, ast.AnnAssign)
-                  and isinstance(n.target, ast.Name) and n.target.id == "WIRES")
-TRANSPORTS = sorted({v.elts[0].id for v in wires_node.value.values
-                     if isinstance(v, ast.Tuple) and isinstance(v.elts[0], ast.Name)}
-                    | {r.value.func.id for fn in (call_fn, dispatch_fn) for r in ast.walk(fn)
-                       if isinstance(r, ast.Return) and isinstance(r.value, ast.Call)
-                       and isinstance(r.value.func, ast.Name) and r.value.func.id.startswith("_")
-                       and r.value.func.id != "_dispatch"})
-check("the dispatcher's transports are read from its table and its own returns",
-      len(TRANSPORTS) >= 10, str(TRANSPORTS))
+calls_src = (REPO / "api" / "calls.py").read_text()
+calls_tree = ast.parse(calls_src)
+functions = {n.name: n for n in calls_tree.body if isinstance(n, ast.FunctionDef)}
+# THE TRANSPORTS ARE WHAT THE GATED DISPATCHER DISPATCHES TO — read off its table, never a list
+# of names typed here: a driver module's `arm`, and the generic client. A transport somebody
+# calls from anywhere else is a second route to a wire with no gate on it, and that is what
+# this grades.
+arms_node = next(n for n in calls_tree.body if isinstance(n, ast.AnnAssign)
+                  and isinstance(n.target, ast.Name) and n.target.id == "_ARMS")
+TRANSPORTS = sorted(ast.unparse(v) for v in arms_node.value.values)
+check("the dispatcher's transports are read from its table", len(TRANSPORTS) >= 10
+      and all(t == "_http" or t.endswith(".arm") for t in TRANSPORTS), str(TRANSPORTS))
 check("...and `_call` reaches the table it is graded by, through `_dispatch`",
-      "_dispatch(" in ast.unparse(call_fn) and "WIRES.get(" in ast.unparse(dispatch_fn))
+      "_dispatch(" in ast.unparse(functions["_call"]) and "WIRES.get(" in ast.unparse(functions["_dispatch"]))
 
-# THERE IS NO BROKER ROUTE: no read path leaves this door for another.
-check("no broker route survives in the door", "_through_broker" not in act_src
-      and "BROKER_URL_ENV" not in act_src)
-callers = {t: set() for t in TRANSPORTS}
-for n in ast.walk(act_tree):
-    if isinstance(n, ast.FunctionDef):
-        body = "\n".join(act_lines[n.lineno - 1:n.end_lineno])
-        for t in TRANSPORTS:
-            # A CALL OF `t`, never a longer name ending in it (`_sign_in_adc(` is not `_adc(`).
-            if re.search(r"(?<![\w.])" + re.escape(t) + r"\(", body) and n.name != t:
-                callers[t].add(n.name)
 
-call_body = "\n".join(act_lines[call_fn.lineno - 1:call_fn.end_lineno])
+def calls_of(tree, names):
+    """[(the function that holds it, the name called)] of each call of one of `names`."""
+    out = []
+    for fn in ast.walk(tree):
+        if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            out += [(fn.name, ast.unparse(n.func)) for n in ast.walk(fn)
+                    if isinstance(n, ast.Call) and ast.unparse(n.func) in names]
+    return out
+
+
+others = []
+for path in [*sorted((REPO / "api").glob("*.py")), *sorted((REPO / "logic").glob("*.py")), REPO / "rakhwala.py"]:
+    own = {"arm"} if f"{path.stem}.arm" in TRANSPORTS else set()
+    others += [f"{path.name}:{where} calls {what}"
+               for where, what in calls_of(ast.parse(path.read_text()), {*TRANSPORTS, *own})]
+check("no transport is called by name anywhere: the gated dispatcher takes each from its table",
+      not others, str(others))
+planted = "def back():\n    return gree.arm('set_on', None, {})\n"
+check("...and the scan sees a planted call", calls_of(ast.parse(planted), TRANSPORTS) == [("back", "gree.arm")])
+
+call_body = ast.unparse(functions["_call"])
 check("the door's dispatcher `_call` holds the gate — the selector, before `_dispatch`",
       "_select(" in call_body
       and call_body.index("_select(") < call_body.index("_dispatch("))
-d_callers = {n.name for n in ast.walk(act_tree) if isinstance(n, ast.FunctionDef)
-             and n.name != "_dispatch"
-             and "_dispatch(" in "\n".join(act_lines[n.lineno - 1:n.end_lineno])}
+d_callers = {where for where, _what in calls_of(calls_tree, {"_dispatch"})}
 check("`_dispatch`'s only caller is `_call`", d_callers == {"_call"}, str(d_callers))
-
-others = {t: sorted(c) for t, c in callers.items() if c and c != {"_dispatch"}}
-check("every transport's only caller is that gated dispatcher", not others, str(others))
-check("and there are transports to speak of — an empty list proves nothing",
-      len(TRANSPORTS) >= 10, f"{len(TRANSPORTS)}: {TRANSPORTS}")
 
 # ── 4. THE WORKER'S OWN WIRE WRITES ───────────────────────────────────────────────────────────
 # The subcommands do not go through the door: they hold the wire themselves for the thermostats

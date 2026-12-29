@@ -11,6 +11,7 @@ import door_app
 import fastapi
 import lookup
 import ownership
+import readings
 import refusals
 import who_may
 
@@ -118,7 +119,7 @@ async def device_state_by_key(key: str, fresh: bool = False, driver: str | None 
         except (refusals.Unreachable, refusals.NotConfigured) as e:
             return door_app._composition_503(e)
     try:
-        return act.state_by_key(key)
+        return readings.state_by_key(key)
     except refusals.Refused as e:
         raise _refusal(e)
     except (refusals.Unreachable, refusals.NotConfigured) as e:
@@ -128,7 +129,7 @@ async def device_state_by_key(key: str, fresh: bool = False, driver: str | None 
 @door_app.app.get("/v1/state/{device_name}", dependencies=[door_app.ANYONE])
 async def device_state(device_name: str):
     try:
-        return act.state(device_name)
+        return readings.state(device_name)
     except refusals.Refused as e:
         raise _refusal(e)
     except (refusals.Unreachable, refusals.NotConfigured) as e:

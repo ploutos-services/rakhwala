@@ -31,10 +31,11 @@ the next field added.
 import concurrent.futures
 import datetime
 import json
+import typing
 
-import act
 import compose
 import gateway_members
+import readings
 import refusals
 import register
 
@@ -159,39 +160,9 @@ def _remember(row):
     _LAST[row["key"]] = (row["reading"], datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"))
 
 
-def _structure_only(device):
-    """The row `read=false` serves: no driver is called, and the last reading is offered as
-    what it is."""
-    row = {
-        "name": device["name"],
-        "key": device["key"],
-        "state_url": f"/v1/state/by-key/{device['key']}",
-        "room": device.get("room"),
-        "house": device.get("house"),
-        "model": device.get("model"),
-        "serial": (device.get("ids") or {}).get("serial"),
-        "identity_note": device.get("identity_note"),
-        "reading": None,
-        "unread": "not read: this request asked for structure only",
-        "unread_scope": "request",
-        "last_reading": None,
-        "last_read_at": None,
-    }
-    remembered = _LAST.get(device["key"])
-    if remembered:
-        row["last_reading"], row["last_read_at"] = remembered
-        row["unread"] = (
-            f"not read: this request asked for structure only. The value shown is the LAST "
-            f"KNOWN one, read at {row['last_read_at']} — it is not a current reading and must "
-            f"not be rendered as one.")
-    return row
-
-
-def _read_one(device, types):
-    """One device's headline reading, or the reason there is none. Never raises."""
-    type_row = types.get(device["type"], {})
-    headline = type_row.get("headline")
-    row = {
+def _cell(device: dict, **reading: typing.Any) -> dict:
+    """A device's row: what it is, and `reading`, what was read of it."""
+    return {
         "name": device["name"],
         "key": device["key"],
         # THE CELL'S OWN ADDRESS, so a caller filling cells one at a time never has to build
@@ -208,12 +179,32 @@ def _read_one(device, types):
         # that the vendor's wire carries no such field.
         "identity_note": device.get("identity_note"),
         "reading": None,
-        "unread": None,
-        # Whose reason `unread` is: this DEVICE's, or the category's, or null when it read.
-        # Carried on every row so a consumer never has to guess how wide the sentence
-        # reaches.
-        "unread_scope": None,
+        **reading,
     }
+
+
+def _structure_only(device):
+    """The row `read=false` serves: no driver is called, and the last reading is offered as
+    what it is."""
+    row = _cell(device, unread="not read: this request asked for structure only",
+                unread_scope="request", last_reading=None, last_read_at=None)
+    remembered = _LAST.get(device["key"])
+    if remembered:
+        row["last_reading"], row["last_read_at"] = remembered
+        row["unread"] = (
+            f"not read: this request asked for structure only. The value shown is the LAST "
+            f"KNOWN one, read at {row['last_read_at']} — it is not a current reading and must "
+            f"not be rendered as one.")
+    return row
+
+
+def _read_one(device, types):
+    """One device's headline reading, or the reason there is none. Never raises."""
+    type_row = types.get(device["type"], {})
+    headline = type_row.get("headline")
+    # Whose reason `unread` is: this DEVICE's, or the category's, or null when it read.
+    # Carried on every row so a consumer never has to guess how wide the sentence reaches.
+    row = _cell(device, unread=None, unread_scope=None)
     if not headline:
         # A type with no state is not a failure — it is a type whose things do not report.
         #
@@ -242,7 +233,7 @@ def _read_one(device, types):
         row["unread_scope"] = "device"
         return row
     try:
-        state = act.state_of(device)
+        state = readings.state_of(device)
     except refusals.Refused as e:
         row["unread"] = f"{e.reason}: {e.detail}"
         row["unread_scope"] = "device"

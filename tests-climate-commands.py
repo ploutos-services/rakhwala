@@ -23,6 +23,7 @@ import gree
 import nexia
 import ownership
 import refusals
+import seam
 import tcc
 import wire
 
@@ -88,7 +89,7 @@ for verb, values, opt, p in (("set_fan", {"speed": 3}, ["WdSpd"], [3]),
                              ("set_quiet", {"on": True}, ["Quiet"], [1])):
     w = Gree()
     with ownership.reach_of_call("lan:cottage:gree"):
-        status, _ = act._gree(verb, "unit", dict(V, session=w, **values))
+        status, _ = gree.arm(verb, "unit", dict(V, session=w, **values))
     check(f"{verb} {values} writes {opt}={p} in one exchange and the unit's r is the status",
           status == 200 and w.sent == [("write", {"opt": opt, "p": p, "t": "cmd",
                                                   "mac": V["mac"]})], w.sent)
@@ -99,7 +100,7 @@ for verb, values in (("set_fan", {"speed": 6}), ("set_fan", {"speed": -1}),
                      ("set_turbo", {"on": "true"}), ("set_quiet", {"on": None})):
     w = Gree()
     with ownership.reach_of_call("lan:cottage:gree"):
-        why = refused(act._gree, verb, "unit", dict(V, session=w, **values))
+        why = refused(gree.arm, verb, "unit", dict(V, session=w, **values))
     check(f"{verb} {values} is refused out-of-range before the wire, never clamped",
           why == "out-of-range" and not w.sent, (why, w.sent))
 
@@ -171,7 +172,7 @@ def nexia_act(verb, it, **values):
     w = Cloud()
     with ownership.reach_of_call("cloud:nexia"):
         try:
-            act._nexia(verb, None, dict(values, session=w, gateway_id="1000001", row=it))
+            nexia.arm(verb, None, dict(values, session=w, gateway_id="1000001", row=it))
             return None, w.sent
         except refusals.Refused as e:
             return e.reason, w.sent
@@ -265,8 +266,8 @@ check("no fanData reads both null, never a guessed auto",
 p = Portal()
 c = tcc.TCC("u", "p", p)
 with ownership.reach_of_call("cloud:tcc"):
-    status, _ = act._tcc("set_fan", None, {"session": c, "gateway_id": "2000001", "mode": "circulate",
-                                           act._DOOR_READING: f})
+    status, _ = tcc.arm("set_fan", None, {"session": c, "gateway_id": "2000001", "mode": "circulate",
+                                           seam._DOOR_READING: f})
 body = p.sent[-1][3]
 check("set_fan submits FanMode as the portal's index and nothing else set",
       status == 200 and len(p.sent) == 1 and body["FanMode"] == 2
@@ -276,9 +277,9 @@ for mode, reading, want in (("follow_schedule", f, "out-of-range"),
                             ("on", None, "stale-precondition")):
     p = Portal()
     with ownership.reach_of_call("cloud:tcc"):
-        why = refused(act._tcc, "set_fan", None, {"session": tcc.TCC("u", "p", p),
+        why = refused(tcc.arm, "set_fan", None, {"session": tcc.TCC("u", "p", p),
                                                   "gateway_id": "2000001", "mode": mode,
-                                                  act._DOOR_READING: reading})
+                                                  seam._DOOR_READING: reading})
     check(f"set_fan {mode} with offered {(reading or {}).get('fan_modes')} is refused {want} "
           f"before the wire", why == want and not p.sent, (why, p.sent))
 

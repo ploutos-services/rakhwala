@@ -26,6 +26,8 @@ Input selection is not built.
 
 import xml.etree.ElementTree as ET
 
+import refusals
+import seam
 import web_address
 import wire
 
@@ -239,3 +241,36 @@ def identity(w, address):
         "source": f"GET {address}:11000/SyncStatus",
         "serial_note": "BluOS serves no serial number on /SyncStatus; the MAC is its identity.",
     }
+
+
+def arm(verb, address, values, **_):
+    """BluOS players. No credential exists — the vendor serves port 11000 to the LAN."""
+    w = seam._held_or_new("http-bluos", values)
+    with seam.named({CannotExpress: "out-of-range",
+                     Declined: "device-declined",
+                     WireError: "unreachable"}):
+        if verb == "read":
+            return 200, read(w, address)
+        if verb == "identity":
+            return 200, identity(w, address)
+        if verb == "set_volume":
+            return 200, set_volume(w, address, values["volume"])
+        if verb == "play":
+            return 200, play(w, address)
+        if verb == "pause":
+            return 200, pause(w, address)
+        if verb == "stop":
+            return 200, stop(w, address)
+        if verb == "skip":
+            return 200, skip(w, address)
+        if verb == "back":
+            return 200, back(w, address)
+        if verb == "set_mute":
+            return 200, set_mute(w, address, values["muted"])
+        if verb == "preset":
+            return 200, preset(w, address, values["id"])
+        raise refusals.Refused(
+            "driver-cannot",
+            f"the bluos driver has no wire call for {verb!r}. It reads, sets volume and mute, "
+            f"plays, pauses, stops, skips, goes back and loads a preset; input selection exists "
+            f"on the wire and is NOT built.")

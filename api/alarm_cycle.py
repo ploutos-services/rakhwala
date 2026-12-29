@@ -8,18 +8,20 @@ import reaches as _reaches
 def _alarm_cycle(reach, devs, drivers):
     """cloud:alarm.com: the held controller's one `async_update()`, the stream past its bound
     closed and reopened, the partition, the watched sensor and the doors subscribed."""
-    import act
+    import calls
+    import seam
+    import sessions
     route_dev = [(d, r) for d in devs for r in d.get("routes") or []
                  if r.get("reach") == reach.key and drivers.get(r.get("driver"), {}).get("wire")
                  == "adc"]
     d0, r0 = route_dev[0]
-    values = act._wire_values(drivers[r0["driver"]], d0, r0)
+    values = calls._wire_values(drivers[r0["driver"]], d0, r0)
     with reach.lock:
-        handle = reach.held_session(act.SIGN_IN["adc"], dict(values, mint=exchanges.mint_inputs()))
+        handle = reach.held_session(sessions.SIGN_IN["adc"], dict(values, mint=exchanges.mint_inputs()))
     if handle.expired():
         # The keep-alive task ended: one unanswered cycle; the next session restarts it.
         reach.drop_session()
-        raise act.wire_kind("adc").WireError("the keep-alive task ended")
+        raise seam.wire_kind("adc").WireError("the keep-alive task ended")
     by_name = {}
     for d, r in route_dev:
         kind = ("partition" if d.get("type") == "alarm-partition" else

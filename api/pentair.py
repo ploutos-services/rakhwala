@@ -64,6 +64,8 @@ the number was taken.
 
 import struct
 
+import refusals
+import seam
 import wire
 
 CONFIG, CONFIG_REPLY = 12532, 12533
@@ -108,7 +110,7 @@ def _int(buf, off):
     """Signed on purpose: the pump's own state field returns -1 and unpacking it unsigned
     would report 4294967295, which reads like a plausible counter rather than a flag.
 
-    A SHORT MESSAGE IS A WireError, NOT A struct.error. The dispatch in act.py catches this
+    A SHORT MESSAGE IS A WireError, NOT A struct.error. The arm catches this
     module's own two exceptions and turns them into named refusals; a struct.error would walk
     straight past both and reach the caller as a 500 with a traceback about buffer sizes,
     which says nothing about a pool. Found by truncating a fixture rather than by reading it.
@@ -314,7 +316,7 @@ def read_on(s):
 def _version_held(s):
     """THE DRIVER CARRIES `model` AND `firmware`, so the read serves them, as the identity verb
     does: the adapter's model IS its firmware text, the only identity its wire gives
-    (`act._pentair`). The version does not change while the connection is held, so it is asked
+    (`pentair.arm`). The version does not change while the connection is held, so it is asked
     once per held connection. A version the controller does not answer leaves both null for
     this read; the next read asks again."""
     held = getattr(s, "_pentair_version", None)
@@ -419,3 +421,58 @@ def set_color_lights(s, mode):
                             + ", ".join(COLOR))
     _send(s, LIGHT_COMMAND, struct.pack("<II", 0, COLOR.index(mode)), "set_color_lights")
     return {"sent": "set_color_lights", "mode": mode}
+
+
+def arm(verb, address, values, **_):
+    """The pool controller's ScreenLogic protocol — the first BINARY transport in this door.
+
+    No credential is fetched and none exists: the sixteen-byte password field is not checked
+    on a local connection; see api/pentair.py. A write with a field to read
+    back returns what the status read after it says, as `reads`.
+    """
+    if verb not in ("read", "identity", "set_circuit", "set_heat_temp", "set_heat_mode",
+                    "set_color_lights"):
+        raise refusals.Refused("driver-cannot",
+                               f"the pentair driver has no wire call for {verb!r}")
+    held = values.get("session")
+    s = held if held is not None else seam._wire_module("tcp-screenlogic").connect(
+        address, getattr(seam._SESSION, "recorder", None))
+    try:
+        if verb == "read":
+            return 200, read_on(s)
+        if verb == "identity":
+            # THE ADAPTER'S VERSION RIDES THE HELD CONNECTION: the reach stays
+            # the single connection.
+            v = version_on(s)
+            return 200, {
+                # The adapter's model IS its firmware text — the only identity its wire gives.
+                "model": v.get("firmware"), "serial": None, "firmware": v.get("firmware"),
+                "source": f"ScreenLogic version at {address}",
+                "serial_note": "the ScreenLogic adapter answers with firmware and its own MAC; "
+                               "it carries no serial on the wire."}
+        if verb == "set_circuit":
+            return 200, set_circuit(s, values["circuit"], bool(values["on"]))
+        if verb == "set_heat_temp":
+            return 200, set_heat_temp(s, values["body"], values["temperature_f"])
+        if verb == "set_heat_mode":
+            return 200, set_heat_mode(s, values["body"], values["mode"])
+        return 200, set_color_lights(s, values["mode"])
+    except CannotExpress as e:
+        raise refusals.Refused("out-of-range", str(e)) from e
+    except s.Refused as e:
+        if verb in seam.READ_VERBS:
+            raise
+        # The controller's bad-parameter answer to a write: it declined what was sent.
+        raise refusals.Refused("device-declined", str(e)) from e
+    except WireError as e:
+        raise refusals.Refused("unreachable", str(e)) from e
+    except wire.WireFailure as e:
+        raise seam._refuse(e) from e
+    finally:
+        if held is None:
+            s.close()
+
+
+def sign_in(values):
+    return seam._wire_module("tcp-screenlogic").connect(values["address"],
+                                                   getattr(seam._SESSION, "recorder", None))

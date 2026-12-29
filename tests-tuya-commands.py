@@ -14,7 +14,6 @@ import sys
 
 sys.path.insert(0, "api")
 
-import act
 import entry
 import ownership
 import refusals
@@ -78,7 +77,7 @@ check("the plug, with no DP 14 and no DP 107, still reads on and dps alone",
 print("\nset_temperature")
 w = Stand(FIREPLACE)
 with ownership.reach_of_call(REACH):
-    status, payload = act._tuya("set_temperature", ADDR,
+    status, payload = tuya.arm("set_temperature", ADDR,
                                 {"key": KEY, "gw_id": GW, "fahrenheit": 72, "session": w})
 check("one CONTROL writing DP 14 alone", controls(w) == [{"14": 72}] and status == 200, w.sent)
 check("the read then serves setpoint_f 72", tuya.status(w, ADDR, KEY, GW)["setpoint_f"] == 72)
@@ -86,7 +85,7 @@ for bad in (66, 87, 72.5, True):
     w = Stand(FIREPLACE)
     try:
         with ownership.reach_of_call(REACH):
-            act._tuya("set_temperature", ADDR, {"key": KEY, "gw_id": GW, "fahrenheit": bad,
+            tuya.arm("set_temperature", ADDR, {"key": KEY, "gw_id": GW, "fahrenheit": bad,
                                                 "session": w})
         check(f"{bad!r} F is refused, never clamped", False)
     except refusals.Refused as e:
@@ -96,12 +95,12 @@ for bad in (66, 87, 72.5, True):
 print("\nset_heater")
 w = Stand(FIREPLACE)
 with ownership.reach_of_call(REACH):
-    act._tuya("set_heater", ADDR, {"key": KEY, "gw_id": GW, "on": True, "session": w})
+    tuya.arm("set_heater", ADDR, {"key": KEY, "gw_id": GW, "on": True, "session": w})
 check("one CONTROL writing DP 107 and DP 108 together",
       controls(w) == [{"107": True, "108": True}], w.sent)
 check("the read then serves secondary_heat true", tuya.status(w, ADDR, KEY, GW)["secondary_heat"] is True)
 with ownership.reach_of_call(REACH):
-    act._tuya("set_heater", ADDR, {"key": KEY, "gw_id": GW, "on": False, "session": w})
+    tuya.arm("set_heater", ADDR, {"key": KEY, "gw_id": GW, "on": False, "session": w})
 check("off writes both false", controls(w)[-1] == {"107": False, "108": False}, w.sent)
 
 print("\nthe gate")
@@ -111,7 +110,7 @@ for verb, values in (("set_temperature", {"fahrenheit": 70}), ("set_heater", {"o
     w = Stand(FIREPLACE)
     try:
         with ownership.reach_of_call(REACH):
-            act._tuya(verb, ADDR, dict(values, key=KEY, gw_id=GW, session=w))
+            tuya.arm(verb, ADDR, dict(values, key=KEY, gw_id=GW, session=w))
         check(f"{verb} is gated: a process that does not own {REACH} writes nothing", False)
     except ownership.NotOwner as e:
         check(f"{verb} is gated: a process that does not own {REACH} writes nothing",

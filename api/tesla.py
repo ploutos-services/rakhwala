@@ -26,6 +26,8 @@ A car can be connected for days without charging: connected, contactor open, ses
 Reporting either alone as "charging" would be wrong half the time.
 """
 
+import refusals
+import seam
 import web_address
 import wire
 
@@ -109,3 +111,24 @@ def identity(w, address):
     return {"model": v.get("part_number"), "serial": v.get("serial_number"),
             "firmware": v.get("firmware_version"),
             "source": f"GET http://{address}/api/1/version"}
+
+
+def arm(verb, address, values, **_):
+    """The Wall Connector's local API. READ ONLY because the hardware has no write.
+
+    No credentials are fetched here and none exist: the unit serves JSON on port 80 to
+    anything on its LAN. That is Tesla's design, and a driver that pretended to hold a
+    secret for it would be inventing one.
+    """
+    w = seam._held_or_new("http-tesla", values)
+    with seam.named({CannotExpress: "out-of-range", WireError: "unreachable"}):
+        if verb == "read":
+            return 200, read(w, address)
+        if verb == "identity":
+            return 200, identity(w, address)
+        raise refusals.Refused(
+            "driver-cannot",
+            f"the tesla driver has no wire call for {verb!r}, and it is the HARDWARE that "
+            f"has none: the Wall Connector's local API exposes vitals, lifetime and version "
+            f"and nothing that writes. Charging is commanded through the CAR — the charger "
+            f"is a meter and a relay the vehicle negotiates with.")

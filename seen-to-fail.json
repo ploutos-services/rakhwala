@@ -134,7 +134,7 @@
  },
  {
   "test": "tests-environment-gate.py",
-  "file": "api/act.py",
+  "file": "api/calls.py",
   "from": "        return ownership.select(reach, action)\n",
   "to": "        return None\n",
   "red": "a WRITE to an unowned reach (production) is refused `not-owner`, never `wrong-environment`"
@@ -247,14 +247,14 @@
  },
  {
   "test": "tests-loop-reads.py",
-  "file": "api/act.py",
+  "file": "api/readings.py",
   "from": "    return (fn(members_value, key), True) if fn is not None else (None, False)\n",
   "to": "    return (fn(members_value, key), True) if fn is not None else (None, True)\n",
   "red": "a routed gateway's own row is never read as a device"
  },
  {
   "test": "tests-miele-commands.py",
-  "file": "api/act.py",
+  "file": "api/calls.py",
   "from": "    if driver_name == \"hue\":\n",
   "to": "    if not (driver_name == \"hue\"):\n",
   "red": "a 5xx is accepted as for every miele write; the vendor forwards what it 5xxs"
@@ -262,8 +262,8 @@
  {
   "test": "tests-miele-seed.py",
   "file": "api/miele.py",
-  "from": "    tmp = f\"{path}.new\"\n    try:\n        d = os.path.dirname(path)\n        if d:\n            os.makedirs(d, exist_ok=True)\n        # 0600 AT CREATION, not after the rename: between replace and chmod\n        # the live token sat at the umask's mercy — and the manifest promises the cache is\n        # written 0600 through a rename. os.open carries the mode into creation itself.\n        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), \"w\") as fh:\n            json.dump(value, fh)\n            fh.flush()\n            os.fsync(fh.fileno())\n        os.replace(tmp, path)\n    except OSError as e:\n        raise TokenLost(\n            f\"Miele returned a NEW refresh token and it could not be written to {path}: {e}. \"\n            f\"The token that was just sent is now retired by Miele, so this is not \"\n            f\"recoverable by retrying — its owner must re-authorise at developer.miele.com.\"\n        ) from e\n",
-  "to": "    return None\n",
+  "from": "        token_cache.write(path, value)\n",
+  "to": "        pass\n",
   "red": "and the rotated token is persisted as the cache's own"
  },
  {
@@ -289,7 +289,7 @@
  },
  {
   "test": "tests-ownership-door.py",
-  "file": "api/act.py",
+  "file": "api/calls.py",
   "from": "    if spec is None:\n",
   "to": "    if not (spec is None):\n",
   "red": "`_call` refuses a write to an unowned reach `not-owner` before dispatch"
@@ -360,7 +360,7 @@
  },
  {
   "test": "tests-route-address.py",
-  "file": "api/act.py",
+  "file": "api/calls.py",
   "from": "    if route.get(\"address\"):\n",
   "to": "    if not (route.get(\"address\")):\n",
   "red": "a LAN route on a device whose preferred route is the cloud reads the lease, not the cloud host"
@@ -423,9 +423,9 @@
  },
  {
   "test": "tests-smartthings-rotation.py",
-  "file": "api/smartthings.py",
-  "from": "        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), \"w\") as fh:\n",
-  "to": "        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 385), \"w\") as fh:\n",
+  "file": "api/token_cache.py",
+  "from": "os.O_TRUNC, 0o600)",
+  "to": "os.O_TRUNC, 385)",
   "red": "...and the cache is not world-readable"
  },
  {
@@ -493,8 +493,8 @@
  },
  {
   "test": "tests-web-address.py",
-  "file": "api/act.py",
-  "from": "    mod = _driver_module(driver_name)\n    fn = getattr(mod, \"reading_of\", None)\n    return (fn(members_value, key), True) if fn is not None else (None, False)\n",
+  "file": "api/readings.py",
+  "from": "    mod = seam._driver_module(driver_name)\n    fn = getattr(mod, \"reading_of\", None)\n    return (fn(members_value, key), True) if fn is not None else (None, False)\n",
   "to": "    return None\n",
   "red": "a driver that is not in the table is `no-such-driver`"
  },
@@ -643,14 +643,14 @@
  },
  {
   "test": "tests-wire-dispatch.py",
-  "file": "api/act.py",
-  "from": "    \"telnet-wattbox\": (_wattbox, ",
-  "to": "    \"telnet-other\": (_wattbox, ",
+  "file": "api/calls.py",
+  "from": "kind: (arm, seam.WIRE_MODULES[kind])",
+  "to": "kind + \"-other\": (arm, seam.WIRE_MODULES[kind])",
   "red": "every branch name of _call's dispatch table is a wire of the enum"
  },
  {
   "test": "tests-write-safety.py",
-  "file": "api/act.py",
+  "file": "api/calls.py",
   "from": "        w.secrets.add(values.get(\"key\"), \"{key}\")\n    if verb == \"members\":\n",
   "to": "        w.secrets.add(values.get(\"key\"), \"{key}\")\n    if not (verb == \"members\"):\n",
   "red": "...and the template path IS there, so the refusal still says which door"

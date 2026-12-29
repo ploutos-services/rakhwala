@@ -18,8 +18,9 @@ ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "api"))
 
 sys.path.insert(0, str(ROOT / "tests-fixtures"))
-import act
+import calls
 import register_store
+import seam
 
 FAILED = []
 
@@ -45,10 +46,10 @@ def j(v):
 
 print("the dispatch table against the enum")
 check("every branch name of _call's dispatch table is a wire of the enum",
-      sorted(set(act.WIRES) - WIRE_ENUM), [])
+      sorted(set(calls.WIRES) - WIRE_ENUM), [])
 check("the generic client is a wire of the enum too", "http" in WIRE_ENUM)
 check("every wire of the enum has a dispatch branch",
-      sorted(WIRE_ENUM - set(act.WIRES)), [])
+      sorted(WIRE_ENUM - set(calls.WIRES)), [])
 UPS = ("tcp-nut", "telnet-wattbox")
 check("the `transport` enum carries the two UPS kinds, and no NIS kind",
       "tcp-apc-nis" not in DRV["transport"]["enum"] and "tcp-apc-nis" not in WIRE_ENUM)
@@ -58,10 +59,10 @@ check("the two UPS kinds' own driver rows exist, `wire` and `transport` each its
       "exchange", {r["driver"]: (r["wire"], r["transport"], r["session"]) for r in rows
                    if r["driver"] in UPS}, {k: (k, k, "per-exchange") for k in UPS})
 check("each UPS kind's branch names its wire module and the map its driver module",
-      {k: (act.WIRES[k][1], act.DRIVER_MODULES[k]) for k in UPS},
+      {k: (calls.WIRES[k][1], seam.DRIVER_MODULES[k]) for k in UPS},
       {"tcp-nut": ("wire_tcp_nut", "nut"), "telnet-wattbox": ("wire_telnet_wattbox", "wattbox")})
 check("`tcp-nut-runtime` is the NUT driver module on the NUT wire",
-      act.DRIVER_MODULES["tcp-nut-runtime"] == "nut"
+      seam.DRIVER_MODULES["tcp-nut-runtime"] == "nut"
       and {r["driver"]: (r["wire"], r["transport"], r["session"]) for r in rows}
       .get("tcp-nut-runtime") == ("tcp-nut", "tcp-nut", "per-exchange"))
 
@@ -69,7 +70,7 @@ print("\nthe driver rows against the enum and the dispatch")
 check("every driver row names a wire", [r["driver"] for r in rows if not r.get("wire")], [])
 check("...of the enum", sorted({r["wire"] for r in rows} - WIRE_ENUM), [])
 check("...that the dispatch reaches: a branch, or the generic client",
-      sorted(r["driver"] for r in rows if r["wire"] not in act.WIRES and r["wire"] != "http"), [])
+      sorted(r["driver"] for r in rows if r["wire"] not in calls.WIRES and r["wire"] != "http"), [])
 check("the TCC and Enphase rows exist, each on its own wire",
       {r["driver"]: r["wire"] for r in rows if r["driver"] in ("https-tcc", "http-enphase")},
       {"https-tcc": "https-tcc", "http-enphase": "http-enphase"})
@@ -109,11 +110,11 @@ check("...and the samsung route alone carries power_state and token_auth",
       [True, False])
 
 print("\nnegative control")
-_real = dict(act.WIRES)
-act.WIRES["https-nowhere"] = act.WIRES["adc"]
-check("a branch outside the enum is caught", sorted(set(act.WIRES) - WIRE_ENUM), ["https-nowhere"])
-act.WIRES.clear()
-act.WIRES.update(_real)
+_real = dict(calls.WIRES)
+calls.WIRES["https-nowhere"] = calls.WIRES["adc"]
+check("a branch outside the enum is caught", sorted(set(calls.WIRES) - WIRE_ENUM), ["https-nowhere"])
+calls.WIRES.clear()
+calls.WIRES.update(_real)
 
 print(f"\n{len(FAILED)} failed" if FAILED else "\nall wire checks pass")
 sys.exit(1 if FAILED else 0)

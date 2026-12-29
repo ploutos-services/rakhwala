@@ -14,6 +14,21 @@ decided that deliberately. A rule that uses it carries its own gate, and the typ
 refuses an `open` while the alarm is armed. That read is of the held session, so `command` asks
 once more on the update it makes just before the door is moved.
 """
+import refusals
+import seam
+
+# The register's verb, the library's coroutine on the partition, and the option list the panel
+# offers for it (`extendedArmingOptions`, read by the library as `attributes`).
+PARTITION_VERBS = {
+    "arm_stay": ("async_arm_stay", "arm_stay"),
+    "arm_away": ("async_arm_away", "arm_away"),
+    "arm_night": ("async_arm_night", "arm_night"),
+    "disarm": ("async_disarm", None),
+}
+
+# Each option the arm verbs take, by the panel's own ExtendedArmingOption name.
+ARM_OPTIONS = {"force_bypass": "BYPASS_SENSORS", "no_entry_delay": "NO_ENTRY_DELAY",
+               "silent_arming": "SILENT_ARMING"}
 
 
 class CannotExpress(Exception):
@@ -115,18 +130,6 @@ def command(held, door_id, verb):
 
 # ── the partition's four verbs ─────────────────────────────────────────────────────────────
 
-# The register's verb, the library's coroutine on the partition, and the option list the panel
-# offers for it (`extendedArmingOptions`, read by the library as `attributes`).
-PARTITION_VERBS = {
-    "arm_stay": ("async_arm_stay", "arm_stay"),
-    "arm_away": ("async_arm_away", "arm_away"),
-    "arm_night": ("async_arm_night", "arm_night"),
-    "disarm": ("async_disarm", None),
-}
-# Each option the arm verbs take, by the panel's own ExtendedArmingOption name.
-ARM_OPTIONS = {"force_bypass": "BYPASS_SENSORS", "no_entry_delay": "NO_ENTRY_DELAY",
-               "silent_arming": "SILENT_ARMING"}
-
 
 def partition_call(verb, options):
     """What `verb` sends to the partition: a function of the controller, run under the reach's
@@ -167,7 +170,7 @@ def partition_call(verb, options):
     return call
 
 
-def arm(held, verb, options):
+def arm_partition(held, verb, options):
     """arm_stay, arm_away, arm_night or disarm the house's one partition, on the reach's held
     session. Returns the partition's state read on the held controller after the command."""
     # THE WRITE GATE, AT THE WIRE. Ownership, asked of the reach the door
@@ -178,3 +181,61 @@ def arm(held, verb, options):
     call = partition_call(verb, dict(options))
     held.run(held.owner.partition_command(call))
     return held.call(partition_of, held.owner.controller)
+
+
+def arm(verb, address, values, **_):
+    """The alarm.com kind: a library-held session (`wire_adc.py`); the panel is the only way in.
+
+    THE ONLY PHYSICAL-ACCESS VERB IN THIS DOOR. The policy that decides WHEN a garage may open
+    lives in the caller (for example, on what the panel reports), not here —
+    a driver's job is to reach the device, not to hold a rule somebody could bypass by calling
+    the driver directly."""
+    w = seam.wire_kind("adc")
+    door = values["gateway_id"]
+    kind = values.get("type")
+    held = values.get("session")
+    try:
+        if held is not None:
+            # IN THE OWNER NO READ SIGNS IN: the held controller serves the
+            # partition, the sensors and the doors, refreshed by the reach's confirmation read; a
+            # command is one exchange on the reach's loop.
+            c = held.owner.controller
+            if verb == "read" and kind == "alarm-partition":
+                return 200, held.call(partition_of, c)
+            if verb == "read" and kind == "sensor":
+                return 200, held.call(sensor_of, c, door)
+            if verb == "read":
+                return 200, held.call(door_of, c, door)
+            if verb in ("open", "close"):
+                return 200, command(held, door, verb)
+            if verb in PARTITION_VERBS:
+                # The house's one partition; the options
+                # are the arm verbs' booleans, as the type declares them.
+                return 200, arm_partition(held, verb, {n: values[n] for n in ARM_OPTIONS
+                                                       if n in values})
+            raise refusals.Refused("driver-cannot",
+                                   f"the adc driver has no wire call for {verb!r}")
+        # NO PROCESS BUT THE OWNER SIGNS IN: the per-call arm left with `arrive`
+        # and the walk, so a read or a command with no held session is the reach not yet held.
+        raise refusals.Refused("unreachable", "the cloud:alarm.com reach holds no session yet — "
+                                              "the owner's loop has not signed in")
+    except OutOfRange as e:
+        raise refusals.Refused("out-of-range", str(e)) from e
+    except Armed as e:
+        raise refusals.Refused("precondition-unmet", str(e)) from e
+    except CannotExpress as e:
+        if "partition" in str(e):
+            raise refusals.Refused("unknown-precondition", str(e)) from e
+        raise refusals.Refused("out-of-range", str(e)) from e
+    except w.WireError as e:
+        raise refusals.Refused("unreachable", str(e)) from e
+
+
+def sign_in(values):
+    # THE OWNER'S ONE HOLDER OF `cloud:alarm.com`: one session, one
+    # controller, its keep-alive and its stream, on the reach's own loop. The mint's mailbox read
+    # and the device name it enrols under are the owner's, handed in as `mint`.
+    read_code, device_name = values.get("mint") or (None, None)
+    return seam.wire_kind("adc").Handle(values["user"], values["password"], values.get("cookie_path"),
+                                   read_code=read_code, device_name=device_name,
+                                   recorder=getattr(seam._SESSION, "recorder", None))

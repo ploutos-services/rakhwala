@@ -22,10 +22,11 @@ import sys
 REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
-import act
+import calls
 import lookup
 import powerview
 import refusals
+import seam
 import wire
 
 FAILURES = []
@@ -85,8 +86,8 @@ DOOR_SHADE = shade(8, "Door Shade", 0, 1, 0)
 
 
 def http(w, verb, values):
-    act._held_or_new = lambda kind, v: w
-    return act._http(verb, ADDR, values, spec=CALLS[verb], driver=DRIVER)
+    seam._held_or_new = lambda kind, v: w
+    return calls._http(verb, ADDR, values, spec=CALLS[verb], driver=DRIVER)
 
 
 print("the read")

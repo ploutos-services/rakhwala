@@ -14,13 +14,14 @@ import reaches as _reaches
 def default_deadline(plan):
     """`deadline`'s DEFAULT for an act sent with none: the action's per-reach ceiling less
     the terms after the write take; None — never dropped — where the ceiling is absent."""
-    import act
+    import calls
     import ceilings
+    import seam
     rt = owner.runtime()
     reach = rt.get(plan["reach"]) if rt else None
-    if reach is None or reach.depth is None or plan["driver"].get("wire") not in act.WIRES:
+    if reach is None or reach.depth is None or plan["driver"].get("wire") not in calls.WIRES:
         return None
-    got = ceilings.action(act.wire_kind(plan["driver"]["wire"]), plan["action"], reach.depth,
+    got = ceilings.action(seam.wire_kind(plan["driver"]["wire"]), plan["action"], reach.depth,
                           reach.listing_houses,
                           plan["driver"].get("session") in ("held", "held-loop"))
     return None if got is None else got["deadline_default"]
@@ -138,25 +139,10 @@ async def _requires_async(plan, deadline=None):
     import refusals
     device, action, route = plan["device"], plan["action"], plan["route"]
     graded, self_reading = [], None
-    marked = bool(action.get("physical_access"))
     for spec in action.get("requires") or []:
-        if not isinstance(spec, dict) or not {"device", "field", "equals"} <= set(spec):
-            raise refusals.Refused(
-                "unknown-precondition",
-                f"{device['name']}: a requires entry this door cannot evaluate: {spec!r}")
-        target = act._resolve_required_device(spec, device, route)
-        field = spec["field"]
-        carried = act._carries(target)
-        if carried is not None and field not in carried:
-            if marked:
-                raise refusals.Refused(
-                    "not-carried",
-                    f"{device['name']}: {action['verb']!r} is a physical-access verb and "
-                    f"requires {target['name']}.{field}, which its route's driver does not "
-                    f"carry — a physical-access verb never fires on a precondition it cannot "
-                    f"read")
-            graded.append({"device": target["name"], "field": field, "equals": spec["equals"],
-                           "verdict": "not-carried"})
+        target, already = act._required(spec, device, action, route)
+        if already:
+            graded.append(already)
             continue
         troute = lookup.pick_route(target)
         treach = owner.runtime().get(troute.get("reach"))
@@ -167,26 +153,11 @@ async def _requires_async(plan, deadline=None):
                     pass
         try:
             reading, _how = await fresh_reads.fresh_reading(
-                target, troute, floor=not marked,
+                target, troute, floor=not action.get("physical_access"),
                 entered=(troute.get("reach") == plan["reach"]), deadline=deadline)
         except refusals.Refused as e:
-            raise refusals.Refused(
-                "stale-precondition",
-                f"{device['name']}: the requires read of {target['name']}.{field} could not "
-                f"be taken ({e.reason}: {e.detail})") from e
-        value = reading.get(field) if isinstance(reading, dict) else None
-        if value is None:
-            raise refusals.Refused(
-                "stale-precondition",
-                f"{device['name']}: {target['name']}.{field} read null — a precondition that "
-                f"cannot be read is never taken as met")
-        if value != spec["equals"]:
-            raise refusals.Refused(
-                "precondition-unmet",
-                f"{device['name']}: {action['verb']!r} requires {target['name']}.{field} "
-                f"= {spec['equals']!r}; it reads {value!r}")
+            raise act._not_taken(device, target, spec, e) from e
+        graded.append(act._met(spec, device, action, target, reading))
         if spec.get("device") == "self":
             self_reading = reading
-        graded.append({"device": target["name"], "field": field, "equals": spec["equals"],
-                       "read": value, "verdict": "met"})
     return graded, self_reading

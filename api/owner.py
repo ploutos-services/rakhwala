@@ -118,8 +118,8 @@ def _read_listings(turn: _Turn) -> bool:
     """THE ACCOUNT-LISTING REACHES: one listing a cycle on the held session, serving
     every device on the reach from its answer — the driver row's `list` verb, no per-device
     call. True where the cycle stops."""
-    import act
-    for name in sorted({r["driver"] for d in turn.devs for r in turn.routes(d) if act.lists(turn.drivers.get(r["driver"]))}):
+    import calls
+    for name in sorted({r["driver"] for d in turn.devs for r in turn.routes(d) if calls.lists(turn.drivers.get(r["driver"]))}):
         try:
             turn.listed[name] = listings._take_listing(turn.reach, turn.drivers[name], turn.devs)
         except Exception as e:
@@ -152,13 +152,14 @@ def _read_gateway(turn: _Turn, d: dict) -> bool:
 
 def _read_route(turn: _Turn, d: dict, route: dict, driver: dict) -> bool:
     """One device's own read through one route. True where the cycle stops."""
-    import act
+    import calls
+    import readings
     reach, key = turn.reach, (d["key"], route["driver"])
     try:
-        address = act._address(driver, d, route)
+        address = calls._address(driver, d, route)
         # RETRY IS PER CYCLE, AND THE WIRE'S: every exchange is sent once; the one
         # re-send is the wire's own re-login arm. The loop re-sends nothing.
-        st = exchanges._on_reach(reach, act._state, driver, address, d, route)
+        st = exchanges._on_reach(reach, readings._state, driver, address, d, route)
         reach.readings[key] = {"at": time.time(), "as_of": _reaches.now_iso(), "state": st, "error": None}
         reach.last_answered[d["key"]] = time.time()
         reach.asleep.discard(d["key"])
@@ -317,8 +318,8 @@ def _held_tz(reach, devs):
 
 def _queue_history(reach, devs, drivers, started):
     """One cycle's history rows, queued as one call on the reach's writer."""
-    import act
     import history
+    import readings
     due = []
     for d in devs:
         every, fields = _history_every(d.get("type"))
@@ -350,7 +351,7 @@ def _queue_history(reach, devs, drivers, started):
     for d, route, every, fields in due:
         if not w.due(d["key"], started, every):
             continue
-        got, serves = act.member_reading(route["driver"], value, d["key"])
+        got, serves = readings.member_reading(route["driver"], value, d["key"])
         if not serves or not isinstance(got, dict):
             continue
         rows.append({"key": d["key"], "as_of": as_of, "tz": tz,
@@ -363,10 +364,11 @@ def _ceilings(reach, devs, drivers):
     """THE REACH'S CEILINGS, per type and verb on it, from its kind's constants, its depth
     and its last listing's house count: computed, or `absent` where a term is (a listing kind
     before its first listing)."""
-    import act
+    import calls
     import ceilings
     import refusals
     import register
+    import seam
     out: dict = {}
     if reach.depth is None:
         return out
@@ -377,9 +379,9 @@ def _ceilings(reach, devs, drivers):
     for d in devs:
         for r in d.get("routes") or []:
             drv = drivers.get(r.get("driver"))
-            if r.get("reach") != reach.key or drv is None or drv.get("wire") not in act.WIRES:
+            if r.get("reach") != reach.key or drv is None or drv.get("wire") not in calls.WIRES:
                 continue
-            mod = act.wire_kind(drv["wire"])
+            mod = seam.wire_kind(drv["wire"])
             for a in (types.get(d.get("type")) or {}).get("actions") or []:
                 key = f"{d.get('type')}.{a.get('verb')}"
                 if key in out:
@@ -407,7 +409,7 @@ def _pushed_event(reach, oid, value, at):
 
 
 def _meta(reach, device, driver, route, prev_answered):
-    import act
+    import calls
     import identity
     if route.get("driver") not in identity.PROBES:
         return
@@ -420,8 +422,8 @@ def _meta(reach, device, driver, route, prev_answered):
     if not read_now:
         return
     try:
-        address = act._address(driver, device, route)
-        status, got = exchanges._on_reach(reach, act._call, driver, "identity", address, {}, reach.key)
+        address = calls._address(driver, device, route)
+        status, got = exchanges._on_reach(reach, calls._call, driver, "identity", address, {}, reach.key)
         if status != 200 or not isinstance(got, dict):
             raise exchanges.BadAnswer(f"the identity call answered {status}")
         reach.meta[device["key"]] = {"answered": True, "as_of": _reaches.now_iso(),

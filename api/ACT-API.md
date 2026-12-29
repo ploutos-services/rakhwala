@@ -114,4 +114,4 @@ In the grid, `unknown_because` says that a cell is empty because a gateway did n
 1. A row in `api/data/register/drivers.json`: its verbs as wire calls, its read, its error codes.
 2. A row in `api/data/register/device-types.json`, if the kind is new: verbs, params, how long it takes, what proves it.
 3. Routes: in `devices.json`, or in a template of `homes.json`.
-4. Where its answers need reading, an arm in `act._accepted` and one in `act._state`. "Did it work" is the vendor's own language, and is written once.
+4. Where its answers need reading, an arm in `calls._accepted` and one in `readings._state`. "Did it work" is the vendor's own language, and is written once.

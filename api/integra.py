@@ -21,6 +21,8 @@ waking.
 import re
 
 import ownership
+import refusals
+import seam
 
 PORT = 60128
 
@@ -206,3 +208,34 @@ def key(w, address, button):
     if (answer or "").upper() == "N/A":
         raise Declined(f"the receiver at {address} refused {line} (N/A) as it stands")
     return {"key": button}
+
+
+def arm(verb, address, values, **_):
+    """Integra and Onkyo receivers over eISCP. No credential exists: the receiver commands for the LAN."""
+    w = seam._held_or_new("tcp-eiscp", values)
+    with seam.named({CannotExpress: "out-of-range",
+                     Declined: "device-declined",
+                     WireError: "unreachable"}):
+        if verb == "read":
+            return 200, read(w, address)
+        if verb == "set_on":
+            return 200, set_on(w, address, bool(values["on"]))
+        if verb == "set_volume":
+            return 200, set_volume(w, address, values.get("volume"))
+        if verb in ("volume_up", "volume_down"):
+            return 200, step_volume(w, address, verb == "volume_up")
+        if verb == "set_mute":
+            return 200, set_mute(w, address, values.get("muted"))
+        if verb == "set_input":
+            return 200, set_input(w, address, values.get("input"))
+        if verb == "set_sound_mode":
+            return 200, set_sound_mode(w, address, values.get("mode"))
+        if verb == "set_subwoofer":
+            return 200, set_subwoofer(w, address, values.get("level"))
+        if verb == "set_display_light":
+            return 200, set_display_light(w, address, values.get("light"))
+        if verb == "set_sleep":
+            return 200, set_sleep(w, address, values.get("minutes"))
+        if verb == "key":
+            return 200, key(w, address, values.get("button"))
+        raise refusals.Refused("driver-cannot", f"the integra driver has no wire call for {verb!r}")

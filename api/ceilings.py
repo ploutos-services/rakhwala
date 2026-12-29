@@ -27,8 +27,8 @@ with no `deadline` is never dropped.
 
 
 def kind(name):
-    import act
-    return act.wire_kind(name)
+    import seam
+    return seam.wire_kind(name)
 
 
 def per_class(mod):
@@ -96,9 +96,9 @@ def action(mod, act_row, depth, houses=None, holds_session=True):
 
 def table():
     """{kind: {class: (timeout, exchanges)}, login term} — what `--check` prints per wire."""
-    import act
+    import calls
     out = {}
-    for name in sorted(act.WIRES):
+    for name in sorted(calls.WIRES):
         mod = kind(name)
         out[name] = {"classes": per_class(mod), "login": login_term(mod)}
     return out
