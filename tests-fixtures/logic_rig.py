@@ -21,21 +21,20 @@ import datetime
 import http.server
 import json
 import os
+import pathlib
 import socket
 import socketserver
-import tempfile
-import pathlib
 import sys
+import tempfile
 import threading
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-import khajana_stub   # noqa: E402
-
+import khajana_stub
 
 
 def now_iso(offset=0.0):
-    return (datetime.datetime.now(datetime.timezone.utc)
+    return (datetime.datetime.now(datetime.UTC)
             + datetime.timedelta(seconds=offset)).isoformat(timespec="seconds")
 
 
@@ -89,7 +88,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 # ── the door ────────────────────────────────────────────────────────────────────────────────────
 
 class _DoorHandler(_Handler):
-    def do_GET(self):                                            # noqa: N802
+    def do_GET(self):
         rig = self.server.rig
         path = self.path.split("?")[0]
         rig.requests.append(("GET", path))
@@ -108,7 +107,7 @@ class _DoorHandler(_Handler):
             return self._send(200, {"devices": rig.devices, "lost": rig.lost})
         return self._send(404, {"detail": "suite: no such door"})
 
-    def do_POST(self):                                           # noqa: N802
+    def do_POST(self):
         return self._send(404, {"detail": "suite: an act is the socket's"})
 
 
@@ -134,7 +133,7 @@ class _SocketHandler(_Handler):
             return
         super().handle()
 
-    def do_GET(self):                                            # noqa: N802
+    def do_GET(self):
         rig = self.server.rig
         path = self.path.split("?")[0]
         rig.requests.append(("SOCKET GET", path))
@@ -143,7 +142,7 @@ class _SocketHandler(_Handler):
             return self._send(200, rig.health)
         return self._send(404, {"detail": "suite: the socket serves acts and health"})
 
-    def do_POST(self):                                           # noqa: N802
+    def do_POST(self):
         rig = self.server.rig
         rig.requests.append(("POST", self.path))
         if self.path != "/v1/act":

@@ -18,11 +18,10 @@ import types
 REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
-import act  # noqa: E402
-import adc  # noqa: E402
-import ownership  # noqa: E402
-import register  # noqa: E402
-import wire_adc  # noqa: E402
+import act
+import ownership
+import register
+import wire_adc
 
 ownership.assert_may_write = lambda *_a, **_k: None
 FAILURES = []

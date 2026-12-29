@@ -22,7 +22,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "api"))
 
-import actuator  # noqa: E402
+import actuator
 
 FAILED = []
 
@@ -85,7 +85,7 @@ check("a store hold whose first attempt failed is failed, never warming",
 print("\nstatus beside the field")
 _real_state, _real_build = actuator._composition_state, actuator.catalog.build
 try:
-    actuator.catalog.build = lambda: {}
+    actuator.catalog.build = dict
     actuator._composition_state = lambda: state(**{"register-store": DEAD})
     h = actuator.health()
     check("failed: DEGRADED, the register broken, the input named",

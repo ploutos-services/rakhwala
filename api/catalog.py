@@ -44,8 +44,9 @@ import socket
 import threading
 import time
 
-import homes
 import register
+
+import homes
 
 HERE = pathlib.Path(__file__).parent
 

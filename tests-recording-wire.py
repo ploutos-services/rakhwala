@@ -19,18 +19,18 @@ import urllib.parse
 REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
-import gree                # noqa: E402
-import lutron              # noqa: E402
-import smartthings         # noqa: E402
-import tuya                # noqa: E402
-import wire                # noqa: E402
-import wire_http           # noqa: E402
-import wire_https_miele    # noqa: E402
-import wire_https_smartthings  # noqa: E402
-import wire_https_tcc      # noqa: E402
-import wire_tcp_tuya       # noqa: E402
-import wire_telnet_lutron  # noqa: E402
-import wire_udp_gree       # noqa: E402
+import gree
+import lutron
+import smartthings
+import tuya
+import wire
+import wire_http
+import wire_https_miele
+import wire_https_smartthings
+import wire_https_tcc
+import wire_tcp_tuya
+import wire_telnet_lutron
+import wire_udp_gree
 
 FAILED = []
 
@@ -77,7 +77,8 @@ REFRESH, MINTED = "suite-refresh-token-0123456789", "suite-minted-access-0123456
 wire_http.HttpWire._send_urllib = answering(lambda m, u, h, b: (
     200, {}, json.dumps({"access_token": MINTED, "refresh_token": REFRESH + "-next",
                          "expires_in": 3600}).encode()))
-import miele  # noqa: E402
+import miele
+
 miele._refresh(w, "cid", "suite-client-secret-0123", REFRESH)
 blob = json.dumps(served(rec))
 check("a minted token in a body, and the rotated refresh token, are served with their "
@@ -138,9 +139,11 @@ class TuyaSock:
 
 real_tuya_socket = wire_tcp_tuya.socket
 wire_tcp_tuya.socket = types.SimpleNamespace(create_connection=TuyaSock, timeout=TimeoutError)
-import entry      # noqa: E402
-import ownership  # noqa: E402
-import os         # noqa: E402
+import os
+
+import entry
+import ownership
+
 os.environ["RAKHWALA_ENVIRONMENT"] = "production"
 os.environ["RAKHWALA_OWNS_REACHES"] = '["lan:cottage:tuya"]'
 os.environ["RAKHWALA_REACH_DIRECTORY"] = "{}"
@@ -149,7 +152,6 @@ ownership.reset()
 for _ in range(3):
     tuya.status(tw, "fire.suite", TUYA_KEY, "gw-1")
 n_read = len(served(rec))
-import time  # noqa: E402
 real_time = tuya.time
 for t in (1800000001, 1800000002):
     tuya.time = types.SimpleNamespace(time=lambda t=t: t)
@@ -234,11 +236,11 @@ check("  ...an event the stub hands `recv` between segments is stamped as an eve
 held.close()
 
 # alarm.com: ten keep-alive GETs at the library's interval are one recording key.
-import wire_adc  # noqa: E402
+import wire_adc
 
 
 class KeepAlive(http.server.BaseHTTPRequestHandler):
-    def do_GET(self):                                            # noqa: N802
+    def do_GET(self):
         self.send_response(200)
         self.send_header("content-type", "text/plain")
         self.end_headers()
@@ -325,7 +327,7 @@ check("Lutron's members report replays as XML bytes on the HTTP wire and the dri
 # alarm.com: its library's exchanges, a constructed vendor half served to the library's own
 # session — the wire's aiohttp session, its host turned to a loopback that answers from the half —
 # and the real driver maps what the library makes of them.
-import adc  # noqa: E402
+import adc
 
 LOGIN_PAGE = "".join(f'<input id="{f}" value="v-{f}"/>' for f in (
     "__VIEWSTATE", "__VIEWSTATEGENERATOR", "__EVENTVALIDATION", "__PREVIOUSPAGE"))
@@ -389,7 +391,7 @@ class AdcHalf(http.server.BaseHTTPRequestHandler):
         pass
 
 
-import aiohttp  # noqa: E402
+import aiohttp
 
 srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), AdcHalf)
 threading.Thread(target=srv.serve_forever, daemon=True).start()

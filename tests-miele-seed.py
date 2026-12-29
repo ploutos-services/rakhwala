@@ -13,9 +13,9 @@ import time
 
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "api"))
-import miele  # noqa: E402
-import wire  # noqa: E402
-import wire_https_miele  # noqa: E402
+import miele
+import wire
+import wire_https_miele
 
 FAILED = []
 

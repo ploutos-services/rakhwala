@@ -21,7 +21,7 @@ import threading
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "api"))
 
-import keep   # noqa: E402
+import keep
 
 KEYS = {"api": "suite-api", "logic": "suite-logic", "jobs": "suite-jobs",
         "move": "suite-move"}   # pragma: allowlist secret
@@ -97,7 +97,7 @@ def _form(kind, field, ty, v, asked=False):
             raise _wrong(f"{kind}.{field} is not a time") from None
         if t.tzinfo is None:
             raise _wrong(f"{kind}.{field} is a time without its zone")
-        return t.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+        return t.astimezone(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
     return _plain(v)
 
 

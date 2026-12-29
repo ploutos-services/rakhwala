@@ -19,8 +19,8 @@ import sys
 
 sys.path.insert(0, "api")
 
-import register_publish as rp  # noqa: E402
-import register_store as rs  # noqa: E402
+import register_publish as rp
+import register_store as rs
 
 HERE = pathlib.Path(__file__).resolve().parent
 # THE CURATED SEED IS A TEST FIXTURE, NOT THE APPLICATION'S DATA: the store is the only authority the
@@ -67,7 +67,8 @@ else:
 # THE SNAPSHOT IS THE STORE'S OWN ROWS, so the reader is graded against them directly: served the way
 # the door serves them, read back through register_store, and flattened again by the publisher —
 # which must give the snapshot's rows back, cell for cell.
-import register_snapshot as sn  # noqa: E402
+import register_snapshot as sn
+
 snap, _stamp = sn.load(DATA)
 snap["ha_device_type"], snap["ha_driver"] = rs.shipped()["device_types"], rs.shipped()["drivers"]
 SNAP = {"device_types": "ha_device_type", "drivers": "ha_driver", "knowledge": "ha_knowledge"}

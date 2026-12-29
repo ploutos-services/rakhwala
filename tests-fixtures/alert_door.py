@@ -57,7 +57,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-    def do_POST(self):                                      # noqa: N802
+    def do_POST(self):
         rig = self.server.rig
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         peer = self.connection.getpeercert() or {}

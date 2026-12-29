@@ -18,8 +18,8 @@ ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "api"))
 
 sys.path.insert(0, str(ROOT / "tests-fixtures"))
-import act                      # noqa: E402
-import register_store           # noqa: E402
+import act
+import register_store
 
 FAILED = []
 

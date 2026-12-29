@@ -17,7 +17,7 @@ import sys
 
 sys.path.insert(0, "api")
 
-import main  # noqa: E402
+import main
 
 FAILURES = []
 
@@ -92,6 +92,7 @@ try:
     # LOGGING_CONFIG — the same dict the server applies at startup — and then asks whether this
     # application can be heard, so a future uvicorn that moves its handler fails here.
     import logging.config
+
     from uvicorn.config import LOGGING_CONFIG
     logging.config.dictConfig(LOGGING_CONFIG)
     check("under uvicorn's OWN logging config the wiring attaches",

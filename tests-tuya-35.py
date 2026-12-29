@@ -27,11 +27,11 @@ import threading
 REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
-import act  # noqa: E402
-import register  # noqa: E402
-import tuya  # noqa: E402
-import wire  # noqa: E402
-import wire_tcp_tuya as W  # noqa: E402
+import act
+import register
+import tuya
+import wire
+import wire_tcp_tuya as W
 
 FAILED = []
 KEY = b"0123456789abcdef"

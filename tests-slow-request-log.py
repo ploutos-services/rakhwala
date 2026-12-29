@@ -21,10 +21,9 @@ import time
 
 sys.path.insert(0, "api")
 
-import fastapi  # noqa: E402
-from fastapi.testclient import TestClient  # noqa: E402
-
-import main as app_main  # noqa: E402
+import fastapi
+import main as app_main
+from fastapi.testclient import TestClient
 
 FAILURES = []
 
@@ -95,7 +94,8 @@ print("a request STILL IN FLIGHT is already named — the line does not wait for
 # This is the whole point: during the outage the journal must say something WHILE the door
 # is hung, not afterwards. So the request is left running and the journal read mid-flight.
 handler.lines.clear()
-import threading  # noqa: E402
+import threading
+
 flight = threading.Thread(target=lambda: client.get("/hangs"), daemon=True)
 flight.start()
 time.sleep(0.8)                                    # past the threshold, far short of the handler

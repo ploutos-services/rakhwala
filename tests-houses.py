@@ -8,8 +8,9 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(ROOT), str(ROOT / "api")]
-import homes  # noqa: E402
-import main   # noqa: E402
+import main
+
+import homes
 
 FAILED = []
 

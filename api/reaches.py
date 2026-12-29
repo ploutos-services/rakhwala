@@ -32,6 +32,7 @@ import threading
 import time
 
 import wire
+
 import request_trace
 
 _log = logging.getLogger("rakhwala")
@@ -51,7 +52,7 @@ POOL_THREADS_CEILING = 256
 
 def now_iso(t=None):
     return datetime.datetime.fromtimestamp(time.time() if t is None else t,
-                                           datetime.timezone.utc).isoformat(timespec="seconds")
+                                           datetime.UTC).isoformat(timespec="seconds")
 
 
 class Busy(Exception):

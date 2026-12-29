@@ -94,7 +94,7 @@ def write(rows, world, read_at=None, out=None):
     """Write the fourteen files and the stamp. Returns the stamp."""
     out = pathlib.Path(out or DIR)
     out.mkdir(parents=True, exist_ok=True)
-    read_at = read_at or datetime.datetime.now(datetime.timezone.utc).isoformat(
+    read_at = read_at or datetime.datetime.now(datetime.UTC).isoformat(
         timespec="seconds")
     for t in TABLES:
         (out / f"{t}.json").write_text(

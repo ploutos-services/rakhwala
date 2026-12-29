@@ -22,11 +22,7 @@ act. A second such answer is the shade's LEFT OFF verdict.
 """
 import threading
 
-from logic import alert
-from logic import door
-from logic import memory
-from logic import process
-from logic import settings
+from logic import alert, door, memory, process, settings
 
 # TWO RULES, ONE LEDGER NAME: the jog's rows are the scheduled watcher's memory too, so a verdict
 # the jog found keeps its key and is not said again an hour later.

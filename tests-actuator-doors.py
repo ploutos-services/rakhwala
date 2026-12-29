@@ -18,7 +18,7 @@ import sys
 
 REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
-import actuator  # noqa: E402
+import actuator
 
 failures = []
 
@@ -30,7 +30,7 @@ def check(name, ok, detail=""):
 
 
 sys.path.insert(0, str(REPO / "tests-fixtures"))
-import khajana_stub  # noqa: E402
+import khajana_stub
 
 os.environ.pop("KHAJANA_URL", None)
 row = actuator._probe_store()

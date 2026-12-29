@@ -37,8 +37,8 @@ os.environ["RAKHWALA_SETTINGS"] = str(HOME)
 for p in ("", "api", "tests-fixtures"):
     sys.path.insert(0, str(REPO / p))
 
-import logic_rig  # noqa: E402
-from logic_rig import cell  # noqa: E402
+import logic_rig
+from logic_rig import cell
 
 FAILED = []
 
@@ -52,9 +52,10 @@ def check(label, ok, detail=""):
 door = logic_rig.StubDoor().env()
 store = logic_rig.StubStore().env()
 
-from logic import alert  # noqa: E402
-from logic import arrive  # noqa: E402
-from logic import memory  # noqa: E402
+from logic import (
+    alert,
+    arrive,
+    )
 
 GARAGE, USE = arrive.GARAGE, arrive.USE
 door.readings = {arrive.PARTITION: {"state": cell("DISARMED")}, GARAGE: {"state": cell("CLOSED")}}

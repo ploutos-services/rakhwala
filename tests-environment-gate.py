@@ -23,7 +23,7 @@ import types
 REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
-import environment  # noqa: E402
+import environment
 
 fail = 0
 
@@ -42,10 +42,11 @@ check("the environment module holds no write gate: `may_act`, `assert_may_act` a
 check("  ...and the store-world guard stays", callable(environment.store_world_verdict))
 
 # ── 2 · THE DISPATCHER — refused before any wire is touched, reads never gated ────────────────
-import act        # noqa: E402
-import entry      # noqa: E402
-import ownership  # noqa: E402
-import register   # noqa: E402
+import act
+import entry
+import ownership
+import register
+
 entry.pin(entry.API)
 
 wire = types.SimpleNamespace(calls=[])
@@ -197,7 +198,7 @@ check("  ...and reports a MISSING marker as not-found, which the checks above tu
 # process that does not own the reach submits nothing and mints nothing. This grades the source: the
 # behaviour needs a real vendor account, and tests-alarm-owner.py grades the mint against stubs.
 sys.path.insert(0, str(REPO / "tests-fixtures"))
-import programs  # noqa: E402
+import programs
 
 _wire_src = (REPO / "api" / "wire_adc.py").read_text()
 _mint = _wire_src[_wire_src.index("    async def mint(self):"):

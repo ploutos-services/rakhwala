@@ -20,8 +20,8 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "api"))
 
-import register_publish as rp  # noqa: E402
-import register_store as rs  # noqa: E402
+import register_publish as rp
+import register_store as rs
 
 FAILED = []
 

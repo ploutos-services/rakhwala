@@ -9,14 +9,13 @@ Each case is built on a scratch repository and the flag is read after each chang
 SEEN to answer differently: clean, then residue, then a real modification.
 """
 import json
-import os
 import pathlib
 import subprocess
 import sys
 import tempfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "api"))
-import actuator  # noqa: E402
+import actuator
 
 failures = []
 

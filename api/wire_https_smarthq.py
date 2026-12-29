@@ -4,8 +4,9 @@ reads `Location` with redirects off. HELD: the session is the bearer and the coo
 one listing and one ERD read per appliance; a 401 or 403 is the kind's lost session."""
 import sys
 
-import homes
 import wire_http
+
+import homes
 
 KIND = "https-smarthq"
 SHAPE = "http"

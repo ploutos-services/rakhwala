@@ -18,10 +18,8 @@ rule is the right one: a gate a caller must remember is a gate with as many hole
 callers.
 """
 
-import json
 
 import ownership
-
 import wire
 
 

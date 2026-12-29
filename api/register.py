@@ -35,19 +35,14 @@ the one outcome this must not have.
 import functools
 import json
 import logging
-import os
 import pathlib
 import threading
 
-import adc
-import estate_publish
-import homes
 import lutron
-import nexia
-import somfy
-import tuya  # noqa: F401  (the wire; act.py drives it)
 import register_store
-import store_cache
+import tuya  # noqa: F401  (the wire; act.py drives it)
+
+import homes
 
 _log = logging.getLogger("rakhwala")
 
@@ -1549,7 +1544,7 @@ def _compose_now(include_shades=True, include_hue=True, include_lutron=True,
         raise Unreachable("the register is incomplete — " + "; ".join(refused[:5])
                           + (f"; and {len(refused) - 5} more" if len(refused) > 5 else ""))
 
-    by_name = lambda d: ((d["house"] or ""), (d["name"] or "").lower())     # noqa: E731
+    by_name = lambda d: ((d["house"] or ""), (d["name"] or "").lower())
     _validate(sorted(out, key=by_name))
     return sorted(out + _carried(theirs), key=by_name), unreachable
 

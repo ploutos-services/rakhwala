@@ -80,7 +80,7 @@ class Clash(KeepError):
 
 # ── the tables, and what khajana is told of them ───────────────────────────────────────────────
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def tables():
     """{table: its entry} as schema.json declares them."""
     return {t: v for t, v in json.loads(SCHEMA.read_text())["tables"].items()
@@ -100,14 +100,14 @@ def kind_of(name):
     return table_of(name).removeprefix("ha_")
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def columns(table):
     """The columns a row of the table carries and a writer may write, in order."""
     return tuple(c for c, v in tables()[table_of(table)]["columns"].items()
                  if v.get("class") != "store-assigned")
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def persons(table):
     """The columns that are a person's in every row."""
     return frozenset(c for c, v in tables()[table_of(table)]["columns"].items()
@@ -123,7 +123,7 @@ def identity_of(table):
     return tuple(t.get("identity") or t["key"])
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _types(table):
     """{column: (khajana's type, whether readers get it as text)}"""
     t = tables()[table_of(table)]

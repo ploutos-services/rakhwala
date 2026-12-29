@@ -30,16 +30,15 @@ import json
 import os
 import pathlib
 import sys
-import tempfile
 
 REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
-import act        # noqa: E402
-import entry      # noqa: E402
-import ledger     # noqa: E402
-import ownership  # noqa: E402
-import register   # noqa: E402
+import act
+import entry
+import ledger
+import ownership
+import register
 
 fail = 0
 

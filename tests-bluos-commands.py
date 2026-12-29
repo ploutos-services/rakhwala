@@ -20,11 +20,11 @@ import sys
 REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
-import act        # noqa: E402
-import bluos      # noqa: E402
-import ownership  # noqa: E402
-import register   # noqa: E402
-import wire       # noqa: E402
+import act
+import bluos
+import ownership
+import register
+import wire
 
 failures = []
 
@@ -169,8 +169,9 @@ ownership.assert_may_write = real_gate
 
 # ── 4. the rows ──────────────────────────────────────────────────────────────────────────────
 sys.path.insert(0, str(REPO / "tests-fixtures"))
-import shipped  # noqa: E402
-import register_publish  # noqa: E402
+import register_publish
+import shipped
+
 rows = {"corrections": register_publish.declared_corrections() + shipped.shipped_rows()}
 audio = next(c for c in rows["corrections"]
              if c["table"] == "haDeviceType" and c["match"].get("type") == "audio")

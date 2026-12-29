@@ -25,7 +25,6 @@ and this driver does not command it.
 
 import json
 import os
-import time
 
 import wire
 

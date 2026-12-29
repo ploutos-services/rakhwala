@@ -8,7 +8,6 @@ waiting its verify. Graded against a stub door: no house is touched.
     python3 tests-command-check.py
 """
 import datetime
-import os
 import pathlib
 import sys
 
@@ -17,8 +16,8 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "api"))
 sys.path.insert(0, str(REPO / "tests-fixtures"))
 
-import logic_rig  # noqa: E402
-from logic_rig import cell  # noqa: E402
+import logic_rig
+from logic_rig import cell
 
 fail = 0
 
@@ -33,8 +32,10 @@ def check(label, ok, detail=""):
 
 door = logic_rig.StubDoor().env()
 store = logic_rig.StubStore().env()
-from logic import command_check  # noqa: E402
-from logic import memory         # noqa: E402
+from logic import (
+    command_check,
+    memory,
+)
 
 DEVICES = [
     {"key": "powerview:1", "name": "Test Shade", "type": "shade", "house": "COTTAGE"},
@@ -140,7 +141,7 @@ check("`watcher-skipped` acts on nothing and is complete", r["decision"] == {"ou
       and r["complete"] is True)
 
 print("\n--report")
-now = datetime.datetime.now(datetime.timezone.utc)
+now = datetime.datetime.now(datetime.UTC)
 old = (now - datetime.timedelta(days=40)).isoformat()
 recent = (now - datetime.timedelta(days=1)).isoformat()
 ROWS = [{"device": "Test Shade", "verb": "set_position", "by": "command-check", "at": recent,

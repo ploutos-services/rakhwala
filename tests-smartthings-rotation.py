@@ -19,16 +19,14 @@ what is being measured is what the driver DOES with the answer.
 """
 import json
 import os
-import pathlib
 import sys
 import tempfile
-import types
 
 sys.path.insert(0, "api")
-import urllib.parse  # noqa: E402
+import urllib.parse
 
-import smartthings  # noqa: E402
-import wire  # noqa: E402
+import smartthings
+import wire
 
 fail = 0
 

@@ -26,11 +26,7 @@ Alertmanager says a BAD once and its resolution once.
 """
 import os
 
-from logic import alert
-from logic import door
-from logic import memory
-from logic import process
-from logic import settings
+from logic import alert, door, memory, process, settings
 
 # It commands nothing, so it acts on no reach.
 RULE = memory.Rule("ups", converges=True, every_seconds=3600, offset_seconds=24 * 60)

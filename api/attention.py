@@ -13,8 +13,7 @@ THE UPS AND THE SHADES ARE JUDGED BY THEIR OWN RULES (logic/ups.py, logic/shades
 """
 import datetime
 
-from logic import memory
-from logic import settings
+from logic import memory, settings
 
 # A HOME THAT DOES NOT RUN A RULE says nothing of it in rules.json, and has no such device to judge.
 # A rule the file half tells stops this program, by name.
@@ -152,7 +151,7 @@ def calls(rows, state):
             devices.append({"key": d["key"], "name": d.get("name"), "house": d.get("house"),
                             "room": d.get("room"), "type": d.get("type"), "reasons": reasons})
     devices.sort(key=lambda d: (d["house"] or "", d["name"] or "", d["key"]))
-    return {"generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(
+    return {"generated_at": datetime.datetime.now(datetime.UTC).isoformat(
                 timespec="seconds"),
             "devices": devices,
             "gateways": [{"family": u.get("family"), "reason": u.get("reason"),

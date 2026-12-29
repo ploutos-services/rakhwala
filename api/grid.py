@@ -33,8 +33,9 @@ import datetime
 import json
 
 import act
-import homes
 import register
+
+import homes
 
 # The three ways a value can relate to the thing it describes. Declared per field in
 # the device_type rows; this is only the vocabulary and the order of trust.
@@ -58,7 +59,7 @@ class Unstamped(Exception):
 
 
 def _now():
-    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _reading(field, value, as_of, freshness):
@@ -149,7 +150,7 @@ def _remember(row):
     """Keep a successful reading so `read=false` has something true to say about this cell."""
     if row.get("reading") is None:
         return
-    _LAST[row["key"]] = (row["reading"], datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"))
+    _LAST[row["key"]] = (row["reading"], datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"))
 
 
 def _structure_only(device):

@@ -38,7 +38,7 @@ class NoCT(Exception):
 
 
 def ct_of(key):
-    return key[len(KEY_PREFIX):] if key.startswith(KEY_PREFIX) else key
+    return key.removeprefix(KEY_PREFIX)
 
 
 def instant(v):
@@ -47,7 +47,7 @@ def instant(v):
         d = v
     else:
         d = datetime.datetime.fromisoformat(str(v).replace("Z", "+00:00").replace(" ", "T", 1))
-    return d if d.tzinfo else d.replace(tzinfo=datetime.timezone.utc)
+    return d if d.tzinfo else d.replace(tzinfo=datetime.UTC)
 
 
 def zone(tz):

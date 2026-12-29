@@ -63,7 +63,7 @@ class NutWire:
                 if not chunk:
                     break
                 buf += chunk
-        except (socket.timeout, TimeoutError, OSError) as e:
+        except (TimeoutError, OSError) as e:
             raise wire.Unanswered(f"upsd at {host}:{port} accepted the connection and did not "
                                   f"finish its reply in {timeout}s") from e
         finally:
@@ -111,7 +111,7 @@ class NutWire:
                 out.append((shown, self.secrets(answer)))
                 if not answer.startswith("OK"):
                     break
-        except (socket.timeout, TimeoutError, OSError) as e:
+        except (TimeoutError, OSError) as e:
             raise wire.Unanswered(f"upsd at {host}:{port} accepted the connection and did not "
                                   f"answer the command in {timeout}s") from e
         finally:

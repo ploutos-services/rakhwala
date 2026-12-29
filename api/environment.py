@@ -6,7 +6,6 @@ is production with another name on it.
 """
 
 import os
-import sys
 
 ENV_KEY = "RAKHWALA_ENVIRONMENT"
 PRODUCTION = "production"

@@ -26,14 +26,14 @@ os.environ["RAKHWALA_ENVIRONMENT"] = "production"
 os.environ["RAKHWALA_OWNS_REACHES"] = json.dumps([REACH])
 os.environ["RAKHWALA_REACH_DIRECTORY"] = "{}"
 
-import act        # noqa: E402
-import entry      # noqa: E402
-import hue        # noqa: E402
-import owner      # noqa: E402
-import ownership  # noqa: E402
-import register   # noqa: E402
-import register_store  # noqa: E402
-import wire       # noqa: E402
+import act
+import entry
+import hue
+import owner
+import ownership
+import register
+import register_store
+import wire
 
 ownership.reset()
 entry.pin("api")

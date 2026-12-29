@@ -36,7 +36,6 @@ ITS WIRE IS `wire_https_miele.py`: this module imports no network client.
 
 import json
 import os
-import time
 import urllib.parse
 
 import wire

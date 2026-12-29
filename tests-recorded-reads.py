@@ -28,8 +28,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 sys.path.insert(0, "api")
 
-import act          # noqa: E402
-import register     # noqa: E402
+import act
+import register
 
 HERE = pathlib.Path(__file__).resolve().parent
 FAILURES = []
@@ -82,7 +82,7 @@ class Replay(BaseHTTPRequestHandler):
 
     served = []
 
-    def do_GET(self):                                            # noqa: N802
+    def do_GET(self):
         Replay.served.append(self.path)
         path = urllib.parse.unquote(self.path)
         if path == "/v1/register/partial":
@@ -109,7 +109,7 @@ class Replay(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
-    def log_message(self, *a):                                   # noqa: A003
+    def log_message(self, *a):
         pass
 
 
@@ -129,7 +129,7 @@ def witness_state_of(device):
 act.state_of = witness_state_of
 register.find_device = lambda name: {"key": "unused", "name": name}
 
-import front  # noqa: E402
+import front
 
 os.environ["RAKHWALA_FRONT_URL"] = f"http://127.0.0.1:{srv.server_address[1]}"
 

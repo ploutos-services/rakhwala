@@ -195,7 +195,7 @@ def session(w, user, password):
         return w
     except (WireError, wire.WireFailure):
         raise
-    except Exception as e:                          # noqa: BLE001 — every failure is named
+    except Exception as e:
         raise WireError(f"GE's sign-in did not complete: {type(e).__name__}: {e}") from e
 
 

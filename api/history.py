@@ -38,7 +38,7 @@ WRITE_TIMEOUT_SECONDS = ledger.WRITE_TIMEOUT_SECONDS
 
 
 def _iso(t):
-    return datetime.datetime.fromtimestamp(t, datetime.timezone.utc).isoformat(timespec="seconds")
+    return datetime.datetime.fromtimestamp(t, datetime.UTC).isoformat(timespec="seconds")
 
 
 def depth_for(period, timeout=WRITE_TIMEOUT_SECONDS):

@@ -35,7 +35,7 @@ STATUS = {"code": 503}
 
 
 class Token(http.server.BaseHTTPRequestHandler):
-    def do_POST(self):                                           # noqa: N802
+    def do_POST(self):
         self.rfile.read(int(self.headers.get("content-length") or 0))
         self.send_response(STATUS["code"])
         self.send_header("content-type", "application/json")

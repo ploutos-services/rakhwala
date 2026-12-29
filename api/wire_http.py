@@ -185,7 +185,7 @@ class HttpWire:
             r = self._requests.request(method, url, headers=hdrs, data=body, timeout=timeout,
                                        allow_redirects=redirects,
                                        verify=self._verifies(url))
-        except Exception as e:                                   # noqa: BLE001 — no answer
+        except Exception as e:
             raise wire.Unanswered(f"{self.safe(url)} did not answer: {type(e).__name__}") from e
         return wire.Answer(r.status_code, {k.lower(): v for k, v in r.headers.items()},
                            r.content, r.url)

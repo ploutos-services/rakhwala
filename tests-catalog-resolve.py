@@ -26,7 +26,7 @@ import time
 
 sys.path.insert(0, "api")
 
-import catalog  # noqa: E402
+import catalog
 
 FAILURES = []
 

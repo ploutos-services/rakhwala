@@ -40,7 +40,6 @@ import hmac
 import http.server
 import json
 import os
-import sys
 import threading
 import time
 import urllib.parse
@@ -48,12 +47,7 @@ import urllib.parse
 import edge
 import liveness
 import request_trace
-from logic import alert
-from logic import door
-from logic import memory
-from logic import once
-from logic import process
-from logic import settings
+from logic import alert, door, memory, once, process, settings
 
 SAID = settings.of("arrive", "home", "reaches", "lights", "garage", "sun", "panel", "lights_minutes")
 HOME = SAID["home"]
@@ -188,7 +182,7 @@ class Arrive:
         due = self.clock() + HOLD_MINUTES * 60
         # THE SWITCH-OFF IS OWED ONCE THE LIGHTS WERE TAKEN ON: a refused ON owes nothing.
         owed = ({"device": LIGHTS, "verb": "set_level", "params": {"level": 0},
-                 "due": datetime.datetime.fromtimestamp(due, datetime.timezone.utc).isoformat(
+                 "due": datetime.datetime.fromtimestamp(due, datetime.UTC).isoformat(
                      timespec="seconds")} if out.get("accepted") else None)
         r = self.book.row(LIGHTS, on, seen, {"dark": True, "detail": detail, "level": 100,
                                              "because": f"arrival from {source}"},
@@ -460,7 +454,7 @@ def serve(rule=None, out=print, stop=None):
             self.end_headers()
             self.wfile.write(said)
 
-        def do_POST(self):                                       # noqa: N802
+        def do_POST(self):
             if rule.once and urllib.parse.urlsplit(self.path).path == COMMAND_PATH:
                 return self._command()
             presented = (self.headers.get("Authorization") or "").removeprefix("Bearer ").strip()
@@ -499,7 +493,7 @@ def serve(rule=None, out=print, stop=None):
 
             threading.Thread(target=request_trace.carried(run), daemon=False).start()
 
-        def do_GET(self):                                        # noqa: N802
+        def do_GET(self):
             # The declared health route answers here too (liveness.py); every other GET is 405.
             if liveness.is_health(self.path):
                 payload = liveness.body(["ARRIVE_TOKEN is not set"] if not token else [])

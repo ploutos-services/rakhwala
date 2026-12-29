@@ -93,7 +93,7 @@ def _key(iss, kid):
             keys = _cached(uri, force=force).get("keys") or []
         except NotAdmitted:
             raise
-        except Exception as e:                                   # noqa: BLE001
+        except Exception as e:
             raise NotAdmitted(f"the issuer's keys could not be read: {e}") from e
         for k in keys:
             if k.get("kid") == kid and k.get("kty") == "RSA":
@@ -129,7 +129,7 @@ def admit(authorization, now=None):
         header = json.loads(_b64(parts[0]))
         claims = json.loads(_b64(parts[1]))
         sig = _b64(parts[2])
-    except Exception as e:                                       # noqa: BLE001
+    except Exception as e:
         raise NotAdmitted(f"the bearer does not decode: {e}") from e
     if header.get("alg") != "RS256" or not header.get("kid"):
         raise NotAdmitted(f"the token's header is alg {header.get('alg')!r} kid "

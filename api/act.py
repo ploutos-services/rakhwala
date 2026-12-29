@@ -50,32 +50,32 @@ import time
 
 import adc
 import bluos
+import eero
 import gree
 import hue
 import integra
+import ledger
 import lutron
 import miele
 import nexia
 import nut
+import ownership
 import pentair
 import powerview
 import register
 import ring
-import samsung
-import sony
-import eero
 import rinnai
-import thinq
-import smartthings
+import samsung
 import smarthq
+import smartthings
 import somfy
+import sony
 import tesla
+import thinq
 import tuya
 import wattbox
 import wire
 
-import ledger
-import ownership
 import request_trace
 
 # ------------------------------------------------------------------ wire rendering
@@ -1647,7 +1647,7 @@ def _read(driver, address, device, route):
 
 def _read_none(driver, address, device, route):
     """Somfy RTS is one-way — it reports no state, ever."""
-    return None
+    return
 
 
 def _read_hue(driver, address, device, route):

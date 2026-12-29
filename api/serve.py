@@ -39,9 +39,8 @@ def bind():
 def config(app, host, port, protocol=None):
     """The server's configuration: one loop, `http=` the H11Protocol subclass itself — never a
     string, so `auto` is never consulted — and no forwarded header rewrites `client`."""
-    import uvicorn
-
     import listeners
+    import uvicorn
     return uvicorn.Config(app, host=host, port=port, http=protocol or listeners.IdentityProtocol,
                           loop="asyncio", lifespan="on", proxy_headers=False)
 
@@ -117,10 +116,10 @@ async def serve_both(primary, primary_socks, entry_server, entry_socks):
 
 def run():
     """Resolve every need, make the three listeners, log them, and serve until stopped."""
-    import uvicorn
-
     import listeners
     import main
+    import uvicorn
+
     import request_trace
     ent, adm, tls, unix, tcp, host, port = listeners_of()
     # Each config configures uvicorn's logging anew, so both are built before a line is logged,

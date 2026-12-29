@@ -14,12 +14,11 @@ import sys
 
 sys.path.insert(0, "api")
 
-import act        # noqa: E402
-import entry      # noqa: E402
-import miele      # noqa: E402
-import ownership  # noqa: E402
-import register   # noqa: E402
-import wire       # noqa: E402
+import act
+import entry
+import ownership
+import register
+import wire
 
 FAILURES = []
 TOKEN = "MieleSuiteAccessToken000"  # pragma: allowlist secret
@@ -116,9 +115,11 @@ os.environ["RAKHWALA_OWNS_REACHES"] = json.dumps([REACH])
 ownership.reset()
 
 print("\nthe register's rows")
-import register_publish  # noqa: E402
+import register_publish
+
 sys.path.insert(0, "tests-fixtures")
-import shipped  # noqa: E402
+import shipped
+
 decl = register_publish.declared_corrections() + shipped.shipped_rows()
 t = next(c for c in decl if c["table"] == "haDeviceType"
          and (c.get("match") or {}).get("type") == "coffee-machine")

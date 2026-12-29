@@ -298,7 +298,7 @@ class Held:
             return self.rows
         try:
             rows = read(self.budget)
-        except Exception as e:                          # noqa: BLE001 — refused by name
+        except Exception as e:
             if self.reraise:
                 raise
             raise self._unavailable(f"did not answer a read of its newest rows: {e}") from e

@@ -150,8 +150,8 @@ def mode(name):
 
 # The vendor's own bounds for the columns below, read on four units. A value
 # outside them is refused, never clamped: a clamp is a unit set to something nobody asked for.
-FAN_SPEEDS = range(0, 6)        # WdSpd: 0 = auto, 1..5 low to high
-SWING_POSITIONS = range(0, 12)  # SwUpDn: 0 = default, 1 = full swing, 2..11 fixed and partial
+FAN_SPEEDS = range(6)        # WdSpd: 0 = auto, 1..5 low to high
+SWING_POSITIONS = range(12)  # SwUpDn: 0 = default, 1 = full swing, 2..11 fixed and partial
 
 
 def _step(name, value, allowed, column):

@@ -24,7 +24,7 @@ import sys
 
 sys.path.insert(0, ".")
 
-import rakhwala  # noqa: E402
+import rakhwala
 
 FAILURES = []
 

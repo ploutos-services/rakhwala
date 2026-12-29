@@ -43,7 +43,7 @@ def lift(first, last):
     start = src.index(first)
     end = src.index(last)
     assert start < end, f"{first!r} no longer precedes {last!r} in rakhwala.py"
-    return "\n".join(l[4:] if l.startswith("    ") else l for l in src[start:end].splitlines())
+    return "\n".join(l.removeprefix("    ") for l in src[start:end].splitlines())
 
 
 # Two runs, because everything between them closes over fcntl, sockets and a thread pool

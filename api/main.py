@@ -9,9 +9,6 @@ read from the store. This assembles them and states which is which.
 No login for these reads. That is a decision, not an absence.
 """
 
-import fastapi
-import pydantic
-
 import asyncio
 import concurrent.futures
 import functools
@@ -21,14 +18,17 @@ import act
 import actuator
 import catalog
 import estate
+import fastapi
 import grid
-import homes
 import listeners
 import ownership
+import pydantic
 import register
 import register_publish
-import request_trace
 import store_cache
+
+import homes
+import request_trace
 
 # THE OWNER'S INSTANCE HOLDS THE api KEY: its holds read the register's tables
 # with it, and it writes no register table.
@@ -621,8 +621,8 @@ async def keyless_state():
     """`state()` with no key: every held reading of every device with its `as_of`,
     from memory, paying no vendor — the partial shape: each lost family named with its reason,
     never refused for one family."""
-    import owner
     import front
+    import owner
     if owner.runtime() is None and not ownership.owned():
         try:
             return front.held_keyless()

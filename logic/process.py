@@ -25,9 +25,7 @@ import sys
 import time
 
 import heartbeat
-from logic import alert
-from logic import door
-from logic import memory
+from logic import alert, door, memory
 
 # The longest sleep: a changed clock is seen within it, and a stop at once.
 NAP_SECONDS = 5

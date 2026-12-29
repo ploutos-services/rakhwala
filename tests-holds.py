@@ -16,7 +16,6 @@
 
     python3 tests-holds.py
 """
-import json
 import pathlib
 import sys
 import time
@@ -24,10 +23,9 @@ import time
 REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
-import estate_publish  # noqa: E402
-import estate_store    # noqa: E402
-import register_store  # noqa: E402
-import store_cache     # noqa: E402
+import estate_store
+import register_store
+import store_cache
 
 FAILED = []
 

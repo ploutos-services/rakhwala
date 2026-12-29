@@ -30,10 +30,7 @@ import sys
 import threading
 import time
 
-from logic import door
-from logic import memory
-from logic import process
-from logic import settings
+from logic import door, memory, process, settings
 
 SAID = settings.of("presence", "home", "reaches", "panel", "away")
 RULE = memory.Rule("presence", converges=True, watch_seconds=2, retry_seconds=300,
@@ -299,7 +296,7 @@ class Presence:
             if got is not None:
                 acts.append(got)
         elif regime not in ("home", "away"):
-            self.out(f"    door: the house's newest row carries no regime — the mode alone")
+            self.out("    door: the house's newest row carries no regime — the mode alone")
         if not acts:
             self.out(f"    door: {CLOSED}, already {target} with the {regime} hold — needed none")
         r = self._row(DOOR, on, seen, decision, acts, [])
@@ -510,7 +507,6 @@ def check(out=print):
     """Read the devices by keyless `state()` at the door and nothing else; rc 1 on the ground's
     faults, rc 0 holding every cell the door serves. Each FAIL line goes to stderr as
     well: the deploy's failure message carries stderr and cuts stdout."""
-    import sys
     plain = out
 
     def out(line):

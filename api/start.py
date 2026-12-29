@@ -29,6 +29,7 @@ import pathlib
 
 import entry
 import ownership
+
 from settings_folder import FOLDER
 
 MANIFEST = FOLDER / "service.json"

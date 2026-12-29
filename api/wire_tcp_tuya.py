@@ -37,9 +37,8 @@ import os
 import socket
 import struct
 
-from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
-
 import wire
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 KIND = "tcp-tuya"
 SHAPE = "socket"
@@ -146,7 +145,7 @@ def unframe35(key, raw):
         iv, body, tag = raw[i + 18:i + 30], raw[i + 30:end - 16], raw[end - 16:end]
         try:
             plain = _gcm(key, iv, raw[i + 4:i + 18], body, tag)
-        except Exception as e:                                   # noqa: BLE001
+        except Exception as e:
             raise wire.Unanswered(f"a 3.5 frame this key cannot open ({type(e).__name__})") from e
         code = None
         if len(plain) >= 4:
@@ -211,7 +210,7 @@ class TuyaWire:
             s.sendall(frame(cmd, enc))
             s.settimeout(timeout)
             raw = s.recv(4096)
-        except (socket.timeout, TimeoutError, OSError) as e:
+        except (TimeoutError, OSError) as e:
             raise wire.Unanswered(f"{address}:{PORT} accepted the connection and did not "
                                   f"reply in {timeout}s") from e
         finally:
@@ -229,7 +228,7 @@ class TuyaWire:
         else:
             try:
                 got = json.loads(decrypt(key, payload).decode())
-            except Exception as e:                               # noqa: BLE001
+            except Exception as e:
                 raise wire.Unanswered(
                     f"{address} replied with something this key cannot open "
                     f"({type(e).__name__}). The local key is per device and is re-issued by "
@@ -287,7 +286,7 @@ class TuyaWire:
             skey = session_key(key, local, remote)
             s.sendall(frame35(skey, ncmd, body, seq=3))
             code, payload = self._answer35(s, skey, address, ncmd)
-        except (socket.timeout, TimeoutError) as e:
+        except TimeoutError as e:
             raise wire.Unanswered(f"{address}:{PORT} accepted the connection and did not "
                                   f"reply in {timeout}s") from e
         except ConnectionResetError as e:

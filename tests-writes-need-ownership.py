@@ -32,8 +32,8 @@ import sys
 
 sys.path.insert(0, "api")
 
-import entry  # noqa: E402
-import ownership  # noqa: E402
+import entry
+import ownership
 
 REPO = pathlib.Path(__file__).resolve().parent
 FAILURES = []
@@ -50,17 +50,17 @@ def check(label, ok, detail=""):
 # AN UNROUTABLE ADDRESS ON PURPOSE (192.0.2.1 is reserved for documentation and answers nothing):
 # if the gate did not fire, these would block until their timeout, so a fast refusal
 # is itself part of the evidence.
-import adc  # noqa: E402
-import bluos  # noqa: E402
-import lutron  # noqa: E402
-import miele  # noqa: E402
-import nexia  # noqa: E402
-import somfy  # noqa: E402
-import samsung  # noqa: E402
-import integra  # noqa: E402
-import sony  # noqa: E402
-import eero  # noqa: E402
-import tuya  # noqa: E402
+import adc
+import bluos
+import eero
+import integra
+import lutron
+import miele
+import nexia
+import samsung
+import somfy
+import sony
+import tuya
 
 DEAD = "192.0.2.1"
 
@@ -73,7 +73,7 @@ class DeadWire:
     """A wire every use of which raises Reached: a driver is handed its wire, so
     a verb that got past its gate meets this at once — the refusal has to come first."""
 
-    class secrets:                                               # noqa: N801
+    class secrets:
         @staticmethod
         def add(*_a):
             pass

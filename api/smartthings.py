@@ -37,7 +37,6 @@ differently on purpose.
 
 import json
 import os
-import time
 
 import wire
 

@@ -21,7 +21,6 @@ THE FOUR RULES, each enforced where it is stated:
 """
 
 import hashlib
-import hmac
 import json
 import logging
 import os
@@ -34,6 +33,7 @@ import estate_store
 import register
 import register_store
 import store_cache
+
 from settings_folder import FOLDER
 
 _log = logging.getLogger("rakhwala")
@@ -595,7 +595,7 @@ def composition_field(state):
                 if st.get("aged") else (st.get("last_error")
                                         or "its first cycle passed its timeout")))})
         elif st.get("aged"):
-            failed.append((name, f"its members reading is past its max_age_seconds"
+            failed.append((name, "its members reading is past its max_age_seconds"
                                  + (f" — {st.get('last_error')}" if st.get("last_error") else "")))
         elif not st.get("held") and (st.get("last_error") or st.get("failed")):
             failed.append((name, st.get("last_error") or "its first cycle passed its timeout"))

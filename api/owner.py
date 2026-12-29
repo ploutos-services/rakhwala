@@ -19,7 +19,6 @@
 Nothing here runs in a process that owns no reach.
 """
 import asyncio
-import threading
 import time
 
 import reaches as _reaches
@@ -576,6 +575,7 @@ def mint_inputs():
     client in a module of its own — and the host's own name, the device name the mint enrols
     under. The alarm.com wire reads neither."""
     import socket
+
     import otp_mailbox
     return otp_mailbox.read_code, socket.gethostname()
 
@@ -936,7 +936,7 @@ def _fresh_read_sync(reach, driver, device, route, deadline=None, started=None):
         drivers = {d["driver"]: d for d in register.drivers()}
         try:
             _gateway_read(reach, device, drivers, started or time.time())
-        except Exception as e:                                   # noqa: BLE001 — kept held
+        except Exception as e:
             _gateway_failed(reach, device, drivers, e)
             if _stops_cycle(e):
                 raise
@@ -1216,6 +1216,7 @@ def start(owned, store_holds):
     RUNTIME["rt"] = rt
     # A copy of each rotating credential kept elsewhere, where the household has a `mirror` of its own.
     import os
+
     import homes
     mirror = homes.own("mirror")
     for key, reach_key in mirror.marked() if mirror else ():

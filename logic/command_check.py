@@ -23,8 +23,7 @@ import json
 import sys
 
 import homes
-from logic import door
-from logic import memory
+from logic import door, memory
 
 RULE = memory.Rule("command-check", converges=False)
 
@@ -51,8 +50,7 @@ def plan_for(t, value):
         return None
     up = value + delta
     nudged = up if up <= hi else value - delta
-    if nudged < lo:
-        nudged = lo
+    nudged = max(nudged, lo)
     nudged = round(nudged, 3) if hi <= 1.0 else round(nudged)
     if nudged == value:
         return None
@@ -208,7 +206,7 @@ def report(house, stale_days, list_never=False, out=print, rows=None, partial=No
         return 1
     devs = [d for d in devs_all if not house or (d.get("house") or "").upper() == house]
     known = {d.get("name") for d in devs}
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
 
     def age_days(when):
         t = memory.parse_at(when)

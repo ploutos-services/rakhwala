@@ -24,9 +24,9 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "api"))
 sys.path.insert(0, str(REPO / "tests-fixtures"))
 
-import alert_door  # noqa: E402
-import logic_rig  # noqa: E402
-from logic_rig import absent, cell  # noqa: E402
+import alert_door
+import logic_rig
+from logic_rig import absent, cell
 
 FAILED = []
 
@@ -40,8 +40,10 @@ def check(label, ok, detail=""):
 
 door = logic_rig.StubDoor().env()
 store = logic_rig.StubStore().env()
-from logic import memory  # noqa: E402
-from logic import shades  # noqa: E402
+from logic import (
+    memory,
+    shades,
+)
 
 
 def shade(pos=0.5, bat=3, sig=-50):

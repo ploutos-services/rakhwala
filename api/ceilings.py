@@ -24,7 +24,6 @@ A Nexia write lists before it and its verify lists after it; a listing is the se
 one per house, so before the reach's first listing its ceiling is ABSENT, and an act sent then
 with no `deadline` is never dropped.
 """
-import wire
 
 
 def kind(name):

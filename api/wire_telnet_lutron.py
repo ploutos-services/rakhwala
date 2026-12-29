@@ -119,7 +119,7 @@ class Connection:
         while needle not in buf:
             try:
                 chunk = self.sock.recv(4096)
-            except (socket.timeout, TimeoutError) as e:
+            except TimeoutError as e:
                 raise wire.Unanswered(f"the processor stopped answering after {timeout}s") from e
             except OSError as e:
                 raise wire.SessionLost(f"the processor at {self.address}: {e}") from e

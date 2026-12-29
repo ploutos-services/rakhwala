@@ -16,7 +16,7 @@ import sys
 REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
-import register  # noqa: E402
+import register
 
 FAILURES = []
 

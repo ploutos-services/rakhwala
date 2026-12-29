@@ -28,17 +28,16 @@ atom; sharing a file must not merge the checks. `rakhwala.py solar-day --check` 
 Environment is handed in, never inferred, and there are no defaults — see each subcommand's own
 --check for the variables it needs by name.
 """
-import sys
-
 # Only what the DISPATCHER itself needs. Every subcommand still imports its own inside
 # its function — this file is one program per subcommand by design, and hoisting their
 # imports here would make a broken dependency in one break all eleven.
 import json
 import logging
 import os
-import platform
 import re
+import sys
 import time
+from datetime import UTC
 
 from settings_folder import FOLDER
 
@@ -341,14 +340,13 @@ Contract:
     import csv
     import fcntl
     import ipaddress
-    import json
     import os
     import re
     import socket
     import subprocess
     import sys
     from concurrent.futures import ThreadPoolExecutor
-    from datetime import datetime, timezone
+    from datetime import datetime
 
     # NO FILE IS READ OR WRITTEN but the lock. The names file and its
     # need are gone: the sweep merges onto the store's own rows, and a person's name is a
@@ -839,7 +837,7 @@ Contract:
                         "ARP-only local sweep that publishes nothing."
                     )
 
-            now = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+            now = datetime.now(UTC).replace(microsecond=0).isoformat()
             live, seen_on = {}, {}
             for cidr, own_ip in networks.items():
                 print(f"sweeping {cidr} from {own_ip} ...", file=sys.stderr)
@@ -875,10 +873,8 @@ Contract:
     main(argv)
 
 
-# THE ALERT AND ITS ALERT-LOG LINE LIVE IN logic/alert.py: the
-# logic's one outbound call beside the door, imported here by every other subcommand that posts.
-from logic import alert   # noqa: E402
-from verdict import UNARMED as _VERDICT_UNARMED, verdict as _verdict   # noqa: E402
+from verdict import UNARMED as _VERDICT_UNARMED
+from verdict import verdict as _verdict
 
 
 class _SkipComparison(Exception):
@@ -1666,7 +1662,7 @@ WHEN IT RUNS. On the front's ground, from one schedule after the last of the hom
                 served = {"meta_error": f"the front refused the read: {e}"}
             except front.Unreachable as e:
                 served = {"meta_error": str(e)}
-        at = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+        at = datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
         r = identity.row(d, served, held.get(mac.upper(), {}), at)
         if r:
             rows.append((d, r))
@@ -1766,6 +1762,7 @@ def cmd_register(argv):
         bad = []
         tape = sys.stdout = _CheckTape(sys.stdout)
         import time as _time
+
         import estate_publish
         import estate_store
         import front
@@ -2573,6 +2570,7 @@ Exit codes: 0 both steps passed; 1 a step failed (the step is named); 2 a need i
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "api"))
     import ledger
     import solar_day
+
     from logic import door
 
     ap = argparse.ArgumentParser(description=DOC,

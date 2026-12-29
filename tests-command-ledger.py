@@ -82,7 +82,8 @@ check("a refusal writes NOTHING — the ledger records commands taken, not tries
 
 # ONE SENDER AT A TIME: the writer's thread is sending the head row, slowly, when an exit's
 # flush() drains the same queue. The row is sent once, and flush() returns only after it landed.
-import threading  # noqa: E402
+import threading
+
 sent, in_put, release = [], threading.Event(), threading.Event()
 
 

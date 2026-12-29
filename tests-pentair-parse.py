@@ -16,7 +16,7 @@ import sys
 
 sys.path.insert(0, "api")
 
-import pentair  # noqa: E402
+import pentair
 
 # Controller config, 12533 — the whole 728 bytes.
 CONFIG = bytes.fromhex(

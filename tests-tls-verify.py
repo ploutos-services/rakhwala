@@ -16,8 +16,8 @@ import urllib.parse
 REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
-import enphase  # noqa: E402
-import wire_http_enphase  # noqa: E402
+import enphase
+import wire_http_enphase
 
 FAILURES = []
 
@@ -37,8 +37,8 @@ check("a name that only ends like the cloud's is not taken for it",
       w._verifies("https://entrez.enphaseenergy.com.example.org/login") is False)
 
 # WHAT IS SENT: the context each request is opened with, read as urllib is handed it.
-import ssl  # noqa: E402
-import urllib.request  # noqa: E402
+import ssl
+import urllib.request
 
 seen = []
 
@@ -63,7 +63,7 @@ check("the gateway's request carries the unchecked context, the cloud's carries 
       seen == [[ssl.CERT_NONE], []], repr(seen))
 
 off = sorted(p.name for p in (REPO / "api").glob("wire*.py")
-             if re.search(r"^TLS_VERIFY = False", p.read_text(), re.M))
+             if re.search(r"^TLS_VERIFY = False", p.read_text(), re.MULTILINE))
 check("only the two kinds with a box of their own turn it off",
       off == ["wire_http_enphase.py", "wire_https_tahoma.py"], repr(off))
 

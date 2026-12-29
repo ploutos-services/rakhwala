@@ -10,14 +10,13 @@
 """
 import pathlib
 import sys
-import time
 
 REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
-import act      # noqa: E402
-import owner    # noqa: E402
-import reaches  # noqa: E402
+import act
+import owner
+import reaches
 
 FAILED = []
 
@@ -71,7 +70,7 @@ src = (REPO / "api" / "owner.py").read_text()
 check("no loop retry remains in the owner", "_loop_read" not in src)
 
 # ── a routed gateway's own row is answered by the members read ────────────────────────────────
-import register  # noqa: E402
+import register
 
 gw = {"key": "mac:suite-repeater", "name": "Suite repeater", "type": "lighting-gateway",
       "routes": [{"kind": "direct", "driver": "lutron-ra2", "reach": "lan:cottage:suite"}]}
@@ -82,7 +81,7 @@ read_keys = []
 real = (register.members_templates, register.read_members, register.devices_partial,
         register.drivers, act._state, act._address, owner._type_fields, owner._meta,
         owner._period, register._sweep_rows)
-register._sweep_rows = lambda: {}
+register._sweep_rows = dict
 register.members_templates = lambda overlay=None: {"lan:cottage:suite": "lutron_output"}
 register.read_members = lambda tmpl, overlay=None: {"outputs": [1]}
 register.devices_partial = lambda **k: ([gw, out], [])

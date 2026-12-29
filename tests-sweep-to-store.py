@@ -8,11 +8,8 @@ SO THE CASES BELOW ARE ABOUT LOSS: a row the other home wrote must survive this 
 row's earlier attributes must survive, and two scans at one moment must both land whole.
 """
 import importlib.util
-import json
-import os
 import pathlib
 import sys
-import types
 
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "api"))
@@ -27,8 +24,8 @@ def check(what, got, want=True):
         FAILED.append(what)
 
 
-import estate_publish as ep          # noqa: E402
-import register_publish as rp        # noqa: E402
+import estate_publish as ep
+import register_publish as rp
 
 
 # ── THE MERGE, WITH THE STORE AS ITS SOURCE ───────────────────────────────────────────
@@ -62,7 +59,7 @@ check("...and data/sweep/ holds no file at all",
 # Discovery needs the router's doors, so the sightings are handed in; everything after them is
 # the code the sweep runs.
 sys.path.insert(0, str(ROOT / "tests-fixtures"))
-import khajana_stub   # noqa: E402
+import khajana_stub
 
 store = khajana_stub.Khajana().env()
 _m = src[src.index("    def merge(site, live, seen_on"):src.index("    def publish_to_store(site")]
@@ -70,7 +67,7 @@ _ns = {}
 exec(compile("\n".join(l[4:] for l in _m.splitlines()), "<merge>", "exec"), _ns)  # noqa: S102
 merge, OUI = _ns["merge"], {"00005E": "Acme"}
 M1, M2, M3 = "00:00:5E:00:53:01", "00:00:5E:00:53:02", "02:00:5E:00:53:03"
-lease = lambda mac, addr, **k: {"mac": mac, "address": addr, "hostname": None, "comment": "",      # noqa: E731
+lease = lambda mac, addr, **k: {"mac": mac, "address": addr, "hostname": None, "comment": "",
                                 "static": False, **k}
 
 
@@ -81,8 +78,8 @@ def sweep(site, macs, at, leases=None, names=None, said=None, oui=OUI):
         leases=leases, echo=(said if said is not None else []).append)
 
 
-feed = lambda: {r["mac"]: r for r in ep.read_rows(sets=["sweep_macs"])["sweep_macs"]}           # noqa: E731
-leases_of = lambda s: sorted(r["address"] for r in ep.read_rows(sets=["sweep_leases"])["sweep_leases"]    # noqa: E731
+feed = lambda: {r["mac"]: r for r in ep.read_rows(sets=["sweep_macs"])["sweep_macs"]}
+leases_of = lambda s: sorted(r["address"] for r in ep.read_rows(sets=["sweep_leases"])["sweep_leases"]
                              if r["site"] == s)
 said = []
 sweep("COTTAGE", [M1, M2], "2026-12-01T04:00:00+00:00", [lease(M1, "192.0.2.1"), lease(M2, "192.0.2.2")],

@@ -48,12 +48,7 @@ import fcntl
 import os
 
 import homes
-from logic import alert
-from logic import clock
-from logic import door
-from logic import memory
-from logic import process
-from logic import settings
+from logic import alert, clock, door, memory, process, settings
 
 SAID = settings.of("timed", "name", "home", "reaches", "device", "on", "off")
 NAME = SAID["name"]                          # what its rows, its ledger and its alerts call it
@@ -194,7 +189,7 @@ class Timed:
         self.book = book or memory.Book(RULE)
         self.act = act or door.act
         self.state = state or door.state
-        self.now = now or (lambda: datetime.datetime.now(datetime.timezone.utc))
+        self.now = now or (lambda: datetime.datetime.now(datetime.UTC))
         self.zone = zone
         self.out = out
         self.flush_budget = flush_budget
@@ -490,7 +485,7 @@ class Timed:
         """Today's debt: `off` at the window's local end today, its `day` and its UTC `due`."""
         due = datetime.datetime.combine(today, WINDOW[1], tzinfo=local.tzinfo)
         return {"device": DEVICE, "verb": "off", "params": {}, "day": today.isoformat(),
-                "due": due.astimezone(datetime.timezone.utc).isoformat(timespec="seconds")}
+                "due": due.astimezone(datetime.UTC).isoformat(timespec="seconds")}
 
 
 # ── the entry ───────────────────────────────────────────────────────────────────────────────────

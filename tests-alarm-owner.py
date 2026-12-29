@@ -33,9 +33,9 @@ import time
 REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
-import wire_adc as adc  # noqa: E402  (the kind's wire: the library-held session)
-from pyalarmdotcomajax.exceptions import OtpRequired  # noqa: E402
-from pyalarmdotcomajax.websockets.client import WebSocketClient  # noqa: E402
+import wire_adc as adc
+from pyalarmdotcomajax.exceptions import OtpRequired
+from pyalarmdotcomajax.websockets.client import WebSocketClient
 
 FAILED = []
 
@@ -262,7 +262,7 @@ async def run(tmpdir):
     await o3.close_stream()
 
 
-import tempfile  # noqa: E402
+import tempfile
 
 asyncio.run(run(pathlib.Path(tempfile.mkdtemp(prefix="adc-owner-"))))
 
@@ -280,9 +280,10 @@ check("the cancel limit is above the HTTP library's socket close wait, read off 
 check("the stream's bound is 1200s and the mint has a deadline",
       adc.SOCKET_MAX_SECONDS == 1200 and adc.MINT_DEADLINE_SECONDS > 0)
 reqs = (REPO / "api" / "requirements.txt").read_text()
-import importlib.metadata as md  # noqa: E402
+import importlib.metadata as md
+
 for lib in ("pyalarmdotcomajax", "aiohttp"):
-    m = re.search(rf"^{lib}==(\S+)$", reqs, re.M)
+    m = re.search(rf"^{lib}==(\S+)$", reqs, re.MULTILINE)
     check(f"{lib} is pinned in api/requirements.txt and the suite venv has that version",
           bool(m) and md.version(lib) == m.group(1),
           f"pinned {m.group(1) if m else None} installed {md.version(lib)}")

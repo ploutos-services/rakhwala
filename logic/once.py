@@ -53,7 +53,7 @@ class Once:
             if not self.enabled():
                 return None, "it is not enabled: it opens once, until a person enables it again"
             due = datetime.datetime.fromtimestamp(self.clock() + self.minutes * 60,
-                                                  datetime.timezone.utc)
+                                                  datetime.UTC)
             r = self.book.row(self.subject, on, decision={"enabled": False, "used": True},
                               owed={"answer": self.subject, "due": due.isoformat(timespec="seconds")})
             why = self.book.write_now(r)

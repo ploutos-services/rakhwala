@@ -255,7 +255,7 @@ def offset(home, now_utc=None):
         local = datetime.datetime.strptime(f"{date_s} {time_s}", "%m/%d/%Y %H:%M")
     except ValueError as e:
         raise wire.Unanswered(f"the gateway's clock came back as {date_s!r} {time_s!r}") from e
-    utc = (now_utc or datetime.datetime.now(datetime.timezone.utc)).replace(tzinfo=None)
+    utc = (now_utc or datetime.datetime.now(datetime.UTC)).replace(tzinfo=None)
     minutes = round((local - utc).total_seconds() / 60 / 15) * 15
     if abs(minutes) > 14 * 60:
         raise wire.Unanswered(f"the gateway's clock is {minutes} minutes from UTC, which is no "

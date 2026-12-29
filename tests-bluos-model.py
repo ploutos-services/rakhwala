@@ -11,8 +11,8 @@ import sys
 REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
-import bluos  # noqa: E402
-import wire   # noqa: E402
+import bluos
+import wire
 
 failures = []
 

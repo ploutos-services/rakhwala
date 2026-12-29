@@ -43,9 +43,9 @@ import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                                 "api"))
-import ledger   # noqa: E402  — the logic's one `api/` import
+import ledger
 
-from logic import alert   # noqa: E402
+from logic import alert
 
 # ── the retry classes ────────────────────────────────────────────────────────────────────
 
@@ -131,7 +131,7 @@ def parse_at(s):
     except ValueError:
         return None
     if t.tzinfo is None:
-        t = t.replace(tzinfo=datetime.timezone.utc)
+        t = t.replace(tzinfo=datetime.UTC)
     return t
 
 
@@ -139,7 +139,7 @@ def age_seconds(cell, now=None):
     at = parse_at((cell or {}).get("as_of"))
     if at is None:
         return None
-    now = now or datetime.datetime.now(datetime.timezone.utc)
+    now = now or datetime.datetime.now(datetime.UTC)
     return (now - at).total_seconds()
 
 
@@ -298,7 +298,7 @@ class Book:
         with self._lock:
             self._seq += 1
             seq = self._seq
-        at = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="microseconds")
+        at = datetime.datetime.now(datetime.UTC).isoformat(timespec="microseconds")
         r = {"rule": self.rule.name, "at": at, "seq": seq, "subject": subject, "on": on,
              "readings": list(readings), "decision": decision, "ledger_ref": ledger_ref,
              "non_act": non_act, "reason": reason, "complete": bool(complete), "alerted": alerted,

@@ -26,8 +26,9 @@ is false (2301), which a person sets at the machine; the type's `requires` refus
 import base64
 import uuid
 
-import homes
 import wire
+
+import homes
 
 BASE = "https://api-aic.lgthinq.com"
 # The key of LG's own client: the vendor's, so a home's settings supply it.

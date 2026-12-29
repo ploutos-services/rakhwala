@@ -17,9 +17,9 @@ import sys
 REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
-import pentair  # noqa: E402
-import tesla    # noqa: E402
-import wire     # noqa: E402
+import pentair
+import tesla
+import wire
 
 failures = []
 

@@ -10,10 +10,8 @@ Three separately-graded properties:
 
     python3 tests-write-safety.py
 """
-import io
 import os
 import sys
-import types
 
 REPO = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(REPO, "api"))
@@ -23,10 +21,12 @@ os.environ["RAKHWALA_ENVIRONMENT"] = "production"   # the gate is not what is un
 os.environ["RAKHWALA_OWNS_REACHES"] = '["lan:cottage:hue", "lan:cottage:bluos:test"]'
 os.environ["RAKHWALA_REACH_DIRECTORY"] = "{}"
 
-import act        # noqa: E402
-import entry      # noqa: E402
-import homes      # noqa: E402
-import register   # noqa: E402
+import act
+import entry
+import register
+
+import homes
+
 entry.pin("api")
 
 fail = 0
@@ -47,8 +47,9 @@ SECRET = "ZZZ-bridge-" + "key" + "-placeholder-ZZZ"  # pragma: allowlist secret
 # Fail the WIRE, not _http itself — the redaction lives inside _http's except clause and
 # that is exactly what is under test. The wire's own failure names the FILLED url, key and all,
 # so the stub's refusal is what must keep it out.
-import wire  # noqa: E402
-import wire_http  # noqa: E402
+import wire
+import wire_http
+
 _real_send = wire_http.HttpWire._send_urllib
 wire_http.HttpWire._send_urllib = lambda self, method, url, *a: (_ for _ in ()).throw(
     wire.Unanswered(f"{url} did not answer: bridge down"))

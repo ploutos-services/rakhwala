@@ -13,7 +13,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "api"))
-import register_publish as rp  # noqa: E402
+import register_publish as rp
 
 FAILURES = []
 

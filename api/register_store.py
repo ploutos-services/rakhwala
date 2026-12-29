@@ -24,13 +24,12 @@ that silently finds nothing is worse than a refusal.
 
 import json
 import logging
-import os
 import pathlib
-import time
 
-import homes
 import register_publish
 import store_cache
+
+import homes
 
 _log = logging.getLogger("rakhwala")
 

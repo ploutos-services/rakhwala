@@ -44,7 +44,7 @@ class Door(BaseHTTPRequestHandler):
     slow_seconds = 0.0
     seen = []
 
-    def do_GET(self):                                        # noqa: N802
+    def do_GET(self):
         Door.seen.append(self.path)
         if self.path == "/health":
             # The composition's verdict is a FIELD: what api --check reads.
@@ -70,7 +70,7 @@ class Door(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
-    def log_message(self, *a):                               # noqa: A003 — silence the stub
+    def log_message(self, *a):
         pass
 
 

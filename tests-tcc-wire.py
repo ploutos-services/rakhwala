@@ -7,27 +7,23 @@ The owner is the account's one client: `presence` reads the thermostats at its d
 
     python3 tests-tcc-wire.py
 """
-import contextlib
 import http.cookiejar
 import http.server
-import importlib.util
-import io
 import json
 import os
 import pathlib
 import sys
 import tempfile
-import threading
 import time as _real_time
 import urllib.parse
 
 REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
-import tcc             # noqa: E402
-import wire            # noqa: E402
-import wire_http       # noqa: E402
-import wire_https_tcc  # noqa: E402
+import tcc
+import wire
+import wire_http
+import wire_https_tcc
 
 FAILED = []
 
@@ -231,8 +227,9 @@ c, w = client()
 PORTAL["p"].signed_in.add(id(w.jar))
 PORTAL["p"].write_landing = "/portal/Error/Write"
 os.environ["RAKHWALA_ENVIRONMENT"] = "production"
-import entry      # noqa: E402
-import ownership  # noqa: E402
+import entry
+import ownership
+
 os.environ.update(RAKHWALA_OWNS_REACHES='["cloud:tcc"]', RAKHWALA_REACH_DIRECTORY="{}")
 entry.pin(entry.API)
 ownership.reset()

@@ -15,12 +15,12 @@ import sys
 
 sys.path.insert(0, "api")
 
-import act             # noqa: E402
-import entry           # noqa: E402
-import ownership       # noqa: E402
-import register        # noqa: E402
-import smarthq         # noqa: E402
-import wire            # noqa: E402
+import act
+import entry
+import ownership
+import register
+import smarthq
+import wire
 
 FAILURES = []
 MAC = "00005E005320"
@@ -226,8 +226,9 @@ own([REACH])
 
 print("\nthe register's rows")
 sys.path.insert(0, "tests-fixtures")
-import shipped  # noqa: E402
-import register_publish  # noqa: E402
+import register_publish
+import shipped
+
 rows = (register_publish.declared_corrections() + shipped.shipped_rows())
 oven = next(x for x in rows if x["table"] == "haDeviceType" and x.get("door") == "row"
             and x["match"].get("type") == "oven")["columns"]

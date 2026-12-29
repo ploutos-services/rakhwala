@@ -37,8 +37,9 @@ import json
 import os
 import time
 
-import homes
 import wire
+
+import homes
 
 COGNITO = "https://cognito-idp.us-east-1.amazonaws.com/"
 POOL_ID = homes.app("rinnai", "pool_id")
@@ -128,7 +129,7 @@ def password_claim(small_a, user_id, password, salt_hex, srp_b_hex, secret_block
 
 
 def _timestamp(now=None):
-    d = now or datetime.datetime.now(datetime.timezone.utc)
+    d = now or datetime.datetime.now(datetime.UTC)
     return d.strftime("%a %b ") + f"{d.day:d} " + d.strftime("%H:%M:%S UTC %Y")
 
 

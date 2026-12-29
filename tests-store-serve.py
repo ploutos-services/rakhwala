@@ -27,8 +27,8 @@ import time
 
 sys.path.insert(0, "api")
 
-import register_publish  # noqa: E402
-import register_store  # noqa: E402
+import register_publish
+import register_store
 
 FAILURES = []
 

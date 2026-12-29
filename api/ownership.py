@@ -38,6 +38,7 @@ import os
 import sys
 
 import entry
+
 import homes
 import request_trace
 
@@ -162,7 +163,7 @@ def owns(reach):
 
 
 def _journal(line):
-    stamp = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+    stamp = datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
     print(request_trace.prefixed(f"{stamp} {line}"), file=sys.stderr, flush=True)
 
 

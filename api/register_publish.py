@@ -16,8 +16,9 @@ WHAT IS DROPPED, and how loudly:
 import json
 import re
 
-import homes
 import keep
+
+import homes
 from settings_folder import FOLDER
 
 DEVICE_COLUMNS = ("key", "name", "house", "room", "type", "vendor", "model", "firmware",

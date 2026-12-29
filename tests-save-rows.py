@@ -10,8 +10,8 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(ROOT), str(ROOT / "api"), str(ROOT / "tests-fixtures")]
 
-import khajana_stub  # noqa: E402
-import save_rows  # noqa: E402
+import khajana_stub
+import save_rows
 
 FAILED = []
 

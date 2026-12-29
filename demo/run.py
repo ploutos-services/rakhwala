@@ -29,7 +29,7 @@ def certificates(folder):
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
     from cryptography.hazmat.primitives.asymmetric import ec
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
 
     def one(name, by=None, ca=False):
         key = ec.generate_private_key(ec.SECP256R1())

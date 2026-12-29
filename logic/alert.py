@@ -84,7 +84,7 @@ def fire(kind, check, summary, description="", reason=None, ends=None, page=None
     `FAILED(<reason>)`."""
     if kind not in KINDS:
         raise ValueError(f"{kind!r} is none of {', '.join(KINDS)}")
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
     if ends is None:
         ends = ALERT_HOLD_SECONDS if kind == SUBJECT else EVENT_SECONDS
     end = now + datetime.timedelta(seconds=ends)

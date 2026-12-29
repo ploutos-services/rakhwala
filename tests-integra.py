@@ -13,14 +13,14 @@ import threading
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "api"))
 
-import act              # noqa: E402
-import entry            # noqa: E402
-import integra          # noqa: E402
-import ownership        # noqa: E402
-import register         # noqa: E402
-import register_store   # noqa: E402
-import wire             # noqa: E402
-import wire_tcp_eiscp   # noqa: E402
+import act
+import entry
+import integra
+import ownership
+import register
+import register_store
+import wire
+import wire_tcp_eiscp
 
 FAILED = []
 entry.pin("api")
@@ -199,7 +199,7 @@ check("no receiver is unreachable", call("read"), "unreachable")
 
 print("\nthe type and the driver row")
 snap = register_store.shipped()
-j = lambda v: json.loads(v) if isinstance(v, str) else v                                            # noqa: E731
+j = lambda v: json.loads(v) if isinstance(v, str) else v
 kind = next(t for t in snap["device_types"] if t["type"] == "av-receiver")
 row = next(d for d in snap["drivers"] if d["driver"] == "integra")
 params = {a["verb"]: {p["name"]: p.get("range") for p in a.get("params") or []} for a in j(kind["actions"])}

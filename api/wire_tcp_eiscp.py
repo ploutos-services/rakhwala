@@ -105,7 +105,7 @@ class EiscpWire:
             s.settimeout(left)
             try:
                 chunk = s.recv(65536)
-            except (socket.timeout, TimeoutError):
+            except TimeoutError:
                 return None, buf
             if not chunk:
                 raise OSError("closed by the receiver")

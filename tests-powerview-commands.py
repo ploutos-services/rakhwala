@@ -22,10 +22,10 @@ import sys
 REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
-import act        # noqa: E402
-import powerview  # noqa: E402
-import register   # noqa: E402
-import wire       # noqa: E402
+import act
+import powerview
+import register
+import wire
 
 FAILURES = []
 ADDR = "192.0.2.72"
@@ -67,8 +67,9 @@ def json_dumps(v):
 
 
 sys.path.insert(0, str(REPO / "tests-fixtures"))
-import shipped  # noqa: E402
-import register_publish  # noqa: E402
+import register_publish
+import shipped
+
 ROWS = (register_publish.declared_corrections() + shipped.shipped_rows())
 TYPE = next(c["columns"] for c in ROWS if c.get("match", {}).get("type") == "shade")
 DRIVER = dict(next(c["columns"] for c in ROWS if c.get("match", {}).get("driver") == "powerview"),

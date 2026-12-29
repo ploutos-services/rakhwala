@@ -44,6 +44,7 @@ def _trace(recorder, secrets):
     are that session's exchanges — a websocket frame is not an answer. Each kept per key, its
     body as the library read it, substituted when served."""
     import sys
+
     import aiohttp
     import wire_http
     kind = sys.modules[__name__]
@@ -311,7 +312,7 @@ class Owner:
         t.cancel()
         try:
             await asyncio.wait_for(asyncio.shield(t), timeout=STREAM_CANCEL_LIMIT_SECONDS)
-        except (asyncio.CancelledError, asyncio.TimeoutError, Exception):    # noqa: BLE001
+        except (TimeoutError, asyncio.CancelledError, Exception):    # noqa: BLE001
             pass
         self.stream_task = None
 

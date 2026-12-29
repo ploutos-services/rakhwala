@@ -190,7 +190,7 @@ def _iso(t):
 class Answer:
     """One HTTP answer: status, headers (lower-case names), body bytes, the final URL."""
 
-    __slots__ = ("status", "headers", "body", "url")
+    __slots__ = ("body", "headers", "status", "url")
 
     def __init__(self, status, headers, body, url):
         self.status = status

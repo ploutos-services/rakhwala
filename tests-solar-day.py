@@ -23,7 +23,7 @@ import sys
 import urllib.parse
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "api"))
-import solar_day  # noqa: E402
+import solar_day
 
 FAILED = []
 

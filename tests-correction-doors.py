@@ -22,7 +22,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "api"))
 
-import register_publish as rp  # noqa: E402
+import register_publish as rp
 
 FAILED = []
 

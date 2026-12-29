@@ -90,7 +90,7 @@ class WattBoxWire:
             s.settimeout(timeout)
             try:
                 banner = until(b"sername")
-            except (socket.timeout, TimeoutError):
+            except TimeoutError:
                 banner = got
             segments.append(["", banner.decode("utf-8", "replace")])
             if b"sername" not in banner:
@@ -116,7 +116,7 @@ class WattBoxWire:
                     line = talk.send(reply)
                 except StopIteration as done:
                     return done.value
-        except (socket.timeout, TimeoutError, OSError) as e:
+        except (TimeoutError, OSError) as e:
             raise wire.Unanswered(f"the WattBox at {host}:{PORT} stopped answering mid-session: "
                                   f"{e}") from e
         finally:

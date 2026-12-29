@@ -18,7 +18,6 @@ the shape of the failure — a Latin-1 0xe5 inside an otherwise clean JSON docum
 
     python3 tests-lease-undecodable.py
 """
-import io
 import json
 import os
 import pathlib
@@ -31,7 +30,7 @@ src = (REPO / "rakhwala.py").read_text()
 start = src.index("    LEASES_KEYS = (")
 end = src.index("    def site():")
 assert start < end, "cmd_sweep's shape moved"
-block = "\n".join(l[4:] if l.startswith("    ") else l for l in src[start:end].splitlines())
+block = "\n".join(l.removeprefix("    ") for l in src[start:end].splitlines())
 assert "def fetch_leases(" in block, "cmd_sweep's shape moved"
 
 fail = 0

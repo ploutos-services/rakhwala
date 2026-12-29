@@ -31,6 +31,7 @@ import uuid
 
 import keep
 import refusals
+
 import request_trace
 
 # THE DECLARED REFUSAL NAMES, served here so the logic's one `api/` import carries them.
@@ -47,7 +48,7 @@ COLUMNS = ("ledger_ref", "at", "identity", "by", "device", "verb", "params", "ou
 
 
 def now():
-    return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+    return datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
 
 
 def mint():

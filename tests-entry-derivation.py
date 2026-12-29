@@ -22,7 +22,7 @@ import sys
 REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
-import entry  # noqa: E402
+import entry
 
 fail = 0
 

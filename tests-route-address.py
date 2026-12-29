@@ -15,7 +15,7 @@ import sys
 REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
-import act  # noqa: E402
+import act
 
 FAILED = []
 

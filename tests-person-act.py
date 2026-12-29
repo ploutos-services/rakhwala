@@ -31,19 +31,19 @@ import time
 REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
-from cryptography.hazmat.primitives import hashes                 # noqa: E402
-from cryptography.hazmat.primitives.asymmetric import padding, rsa  # noqa: E402
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 ISSUER = "https://door.suite/realms/suite"
 os.environ.update(RAKHWALA_ENVIRONMENT="development", RAKHWALA_OWNS_REACHES='["lan:cottage:sony"]',
                   RAKHWALA_REACH_DIRECTORY="{}", RAKHWALA_OIDC_ISSUER=ISSUER)
 
-import act        # noqa: E402
-import ledger     # noqa: E402
-import main       # noqa: E402
-import owner      # noqa: E402
-import ownership  # noqa: E402
-import person     # noqa: E402
+import act
+import ledger
+import main
+import owner
+import ownership
+import person
 
 fail = 0
 

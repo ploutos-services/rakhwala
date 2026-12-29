@@ -13,9 +13,8 @@ import base64
 import json
 import socket
 
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-
 import wire
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 KIND = "udp-gree"
 SHAPE = "socket"
@@ -78,7 +77,7 @@ class GreeWire:
             raise UnitFault(f"{address} answered without a pack")
         try:
             got = open_(key, reply["pack"], reply.get("tag", ""))
-        except Exception as e:                                   # noqa: BLE001
+        except Exception as e:
             raise UnitFault(
                 f"{address} answered a pack this key cannot open ({type(e).__name__}). The "
                 f"keys are per-device and permanent; a re-bind issues fresh ones.") from e
@@ -96,7 +95,7 @@ class GreeWire:
         try:
             s.sendto(json.dumps(envelope).encode(), (address, PORT))
             raw, _ = s.recvfrom(8192)
-        except (socket.timeout, TimeoutError) as e:
+        except TimeoutError as e:
             raise wire.Unanswered(
                 f"{address}:{PORT} did not answer in {timeout}s. These units are reachable "
                 f"only from their own LAN at Layer 2 — a route through a gateway will "

@@ -15,14 +15,14 @@ import sys
 
 sys.path.insert(0, "api")
 
-import act          # noqa: E402
-import entry        # noqa: E402
-import gree         # noqa: E402
-import nexia        # noqa: E402
-import ownership    # noqa: E402
-import register     # noqa: E402
-import tcc          # noqa: E402
-import wire         # noqa: E402
+import act
+import entry
+import gree
+import nexia
+import ownership
+import register
+import tcc
+import wire
 
 FAILURES = []
 
@@ -280,8 +280,9 @@ for mode, reading, want in (("follow_schedule", f, "out-of-range"),
 # ── the register's rows ───────────────────────────────────────────────────────────────────────
 print("\nthe register's rows")
 sys.path.insert(0, "tests-fixtures")
-import shipped  # noqa: E402
-import register_publish  # noqa: E402
+import register_publish
+import shipped
+
 rows = (register_publish.declared_corrections() + shipped.shipped_rows())
 
 
