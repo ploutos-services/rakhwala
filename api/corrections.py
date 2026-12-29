@@ -111,7 +111,7 @@ def _grade_post(c: Correction, hits: list[Row], addr: str, freed: bool) -> Grade
     if isinstance(listed, str):
         try:
             listed = json.loads(listed)
-        except ValueError:
+        except ValueError:   # no list there: refused below
             listed = None
     if not listed:
         return "outstanding", (_own_key(c["table"], hits[0]), "unlisted")

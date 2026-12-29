@@ -61,7 +61,7 @@ def ended(book: memory.Book, work: collections.abc.Callable[[], int], out: Out,
         rc = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
         if e.code is not None and not isinstance(e.code, int):
             out(str(e.code))
-    except KeyboardInterrupt:
+    except KeyboardInterrupt:   # a person stopped it
         out("interrupted — the rows decided so far are flushed before the exit")
         rc = 130
     finally:

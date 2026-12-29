@@ -8,7 +8,7 @@ import register
 
 import fault_log
 
-logger = fault_log.logger
+went_on_logger = fault_log.went_on_logger
 
 # EVERY PRECONDITION A TYPE MAY DECLARE, and for each one either the check or the reason
 # there is none. A name that is not here is REFUSED — see check_preconditions.
@@ -95,7 +95,7 @@ def find_key(key: str | None) -> dict[str, typing.Any]:
         try:
             reach = ((register._overlay()["defaults"].get(tmpl) or {}).get("routes") or [{}])[0].get("reach")
         except Exception:
-            logger.exception("lookup: find_key")
+            went_on_logger.exception("lookup: find_key")
             reach = None
     gone = next((u for u in lost if reach and reach in (u.get("reaches") or [])), None)
     fam = gone.get("family") if gone else None

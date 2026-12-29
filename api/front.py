@@ -67,7 +67,7 @@ def _ask(path: str, timeout: float, context: ssl.SSLContext, headers: dict[str, 
         body = e.read().decode(errors="replace")[:600]
         try:
             detail = json.loads(body).get("detail", body)
-        except ValueError:
+        except ValueError:   # no JSON: the text is the detail
             detail = body
         raise Refused(e.code, detail) from e
     except (urllib.error.URLError, OSError, TimeoutError, ValueError) as e:

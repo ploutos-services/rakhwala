@@ -64,7 +64,7 @@ def _owned(environ: collections.abc.MutableMapping[str, str] | dict[str, str] | 
         return frozenset()
     try:
         got = json.loads(raw)
-    except ValueError:
+    except ValueError:   # no readable list owns nothing
         return frozenset()
     return frozenset(x for x in got if isinstance(x, str)) if isinstance(got, list) else frozenset()
 
@@ -177,7 +177,7 @@ def required_here(key: str, environ: dict[str, str] | None = None) -> bool:
         return False
     try:
         got = json.loads(pathlib.Path(path).read_text())
-    except (OSError, ValueError):
+    except (OSError, ValueError):   # no manifest names it as required
         return False
     return any(e.get("key") == key and e.get("required") and not e.get("condition")
                for e in got.get("requires", []))

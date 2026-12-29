@@ -19,6 +19,7 @@ import fault_log
 from settings_folder import FOLDER
 
 logger = fault_log.logger
+went_on_logger = fault_log.went_on_logger
 
 MANIFEST = FOLDER / "service.json"
 
@@ -64,7 +65,7 @@ def _git(*args: str) -> str | None:
         )
         return out.stdout.strip() or None
     except Exception:
-        logger.exception("standing: git")
+        went_on_logger.exception("standing: git")
         return None
 
 
@@ -303,7 +304,7 @@ def _doors() -> list[dict[str, typing.Any]]:
     held yet is said as the hold's own warming object, never waited for."""
     try:
         return _held_doors.get()
-    except DoorsUnprobed:
+    except DoorsUnprobed:   # the answer says that nothing is held yet
         return [{"door": "probe", "ok": None, "warming": _held_doors.warming_object()}]
 
 
@@ -350,7 +351,7 @@ def _composition_state() -> dict[str, dict[str, typing.Any]]:
         try:
             gateways = gateway_members.members_templates()
         except Exception:   # the store hold says why
-            logger.exception("standing: composition_state")
+            went_on_logger.exception("standing: composition_state")
             gateways = {}
         for key in sorted(gateways):
             r = rt.get(key)

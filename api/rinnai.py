@@ -43,7 +43,10 @@ import seam
 import web_address
 import wire
 
+import fault_log
 import homes
+
+went_on_logger = fault_log.went_on_logger
 
 COGNITO = "https://cognito-idp.us-east-1.amazonaws.com/"
 POOL_ID = homes.app("rinnai", "pool_id")
@@ -149,6 +152,7 @@ def _cognito(w: typing.Any, target: str, body: dict[str, typing.Any]) -> dict[st
     try:
         got = a.json(f"Cognito {target}")
     except wire.Unanswered:
+        went_on_logger.exception("rinnai: an answer that is no JSON")
         got = None
     if a.status != 200 or not isinstance(got, dict):
         kind = (got or {}).get("__type") if isinstance(got, dict) else None
@@ -250,7 +254,7 @@ def _bool(v: bool | str | None) -> bool | None:
 def _int(v: typing.Any) -> int | None:
     try:
         return int(float(v))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError):   # no number there, so none is given
         return None
 
 

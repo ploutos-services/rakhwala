@@ -7,6 +7,7 @@ import urllib.parse
 import fault_log
 
 logger = fault_log.logger
+went_on_logger = fault_log.went_on_logger
 
 
 def probe(url: str, timeout: float = 30.0) -> str:
@@ -58,7 +59,7 @@ def probe(url: str, timeout: float = 30.0) -> str:
             while sock.recv(65536):
                 pass
         except Exception:
-            logger.exception("store_phases: probe")
+            went_on_logger.exception("store_phases: probe")
         sock.close()
         total = time.monotonic() - t0
         where = ("tls" if t_tls > max(t_ttfb, t_dns, t_tcp)

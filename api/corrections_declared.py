@@ -11,7 +11,10 @@ import keep
 import keep_wire
 import register_publish
 
+import fault_log
 from settings_folder import FOLDER
+
+went_on_logger = fault_log.went_on_logger
 
 _CORRECTIONS_PATH = FOLDER / "row-corrections.json"
 
@@ -30,7 +33,7 @@ def declared_corrections(path: str | os.PathLike | None = None) -> list[Correcti
     try:
         with open(path or _CORRECTIONS_PATH, encoding="utf-8") as f:
             body = json.load(f)
-    except FileNotFoundError:
+    except FileNotFoundError:   # a home may have no corrections
         return []
     except (OSError, ValueError) as e:
         raise register_publish.PublishError(f"row-corrections.json will not read: {e}") from e
@@ -206,6 +209,7 @@ def _row_short(c: Correction) -> list[str]:
     try:
         cols = keep.tables()[keep.table_of(c.get("table") or "")]["columns"]
     except keep_wire.Malformed:
+        went_on_logger.exception("corrections_declared: _left_out")
         return []
     have = set(c.get("columns") or {}) | set(c.get("match") or {})
     return sorted(k for k, v in cols.items() if v.get("class") == "discovered" and k not in have)

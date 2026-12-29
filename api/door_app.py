@@ -14,8 +14,7 @@ import who_may
 import fault_log
 import request_trace
 
-logger = fault_log.logger
-
+went_on_logger = fault_log.went_on_logger
 
 # THREADS OF ITS OWN: synchronous work the process starts for itself
 # runs on an executor it owns, never the loop's default executor and never the handler pool.
@@ -51,7 +50,7 @@ def _warming() -> list[dict]:
         try:
             gateways = gateway_members.members_templates()
         except Exception:
-            logger.exception("door_app: warming")
+            went_on_logger.exception("door_app: warming")
             gateways = {}
         out += [{"hold": r.key, "attempt": r.cycles, "last_error": r.members_error}
                 for k, r in sorted(rt.reaches.items()) if k in gateways and r.members is None]

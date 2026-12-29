@@ -40,6 +40,7 @@ import redact
 import request_trace
 
 logger = fault_log.logger
+went_on_logger = fault_log.went_on_logger
 
 _log = logging.getLogger("rakhwala")
 
@@ -271,7 +272,7 @@ class Reach:
             try:
                 close()
             except Exception:
-                logger.exception("reaches: drop_session")
+                went_on_logger.exception("reaches: drop_session")
 
     # ── the loop ───────────────────────────────────────────────────────────────────────────
     def start(self) -> None:

@@ -58,7 +58,7 @@ def _value(cell: dict[str, typing.Any] | None) -> tuple[bool, typing.Any]:
 def _num(v: typing.Any) -> float | None:
     try:
         return float(v)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError):   # no number there, so none is given
         return None
 
 

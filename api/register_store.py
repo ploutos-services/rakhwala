@@ -196,7 +196,7 @@ def _un(v: list[str] | str | None) -> typing.Any:
         return v
     try:
         return json.loads(v)
-    except ValueError:
+    except ValueError:   # the text itself is the value
         return v
 
 

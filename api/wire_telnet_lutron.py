@@ -23,7 +23,7 @@ import wire
 
 import fault_log
 
-logger = fault_log.logger
+went_on_logger = fault_log.went_on_logger
 
 KIND = "telnet-lutron"
 SHAPE = "socket"
@@ -259,7 +259,7 @@ class HeldConnection:
                     try:
                         self.on_event(int(m.group(1)), float(m.group(2)), at)
                     except Exception:   # never the reader
-                        logger.exception("wire_telnet_lutron: read")
+                        went_on_logger.exception("wire_telnet_lutron: read")
 
     def _die(self, why: str) -> None:
         with self.cond:

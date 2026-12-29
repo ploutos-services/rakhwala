@@ -129,7 +129,7 @@ def _canon(v: list[str] | str | None) -> str | None:
     if isinstance(v, str):
         try:
             v = json.loads(v)
-        except ValueError:
+        except ValueError:   # the text itself is the value
             return v
     if isinstance(v, (dict, list)):
         return json.dumps(v, sort_keys=True, ensure_ascii=False)

@@ -26,6 +26,7 @@ import wire
 import fault_log
 
 logger = fault_log.logger
+went_on_logger = fault_log.went_on_logger
 
 KIND = "http"
 SHAPE = "http"
@@ -83,7 +84,7 @@ class HttpWire:
             try:
                 s.close()
             except Exception:
-                logger.exception("wire_http: close")
+                went_on_logger.exception("wire_http: close")
 
     def safe(self, url: str) -> str:
         """A URL as a refusal may carry it: no query, every secret substituted."""
@@ -176,7 +177,7 @@ class HttpWire:
             try:
                 raw = e.read()
             except Exception:
-                logger.exception("wire_http: send_urllib")
+                went_on_logger.exception("wire_http: send_urllib")
                 raw = b""
             return wire.Answer(e.code, {k.lower(): v for k, v in (e.headers or {}).items()},
                                raw, getattr(e, "url", None) or url)

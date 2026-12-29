@@ -35,7 +35,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import fault_log
 import request_trace
+
+went_on_logger = fault_log.went_on_logger
 
 # A read of held state is memory at the door — a bound on a dead loopback, not a vendor's.
 READ_TIMEOUT_SECONDS = 30
@@ -144,7 +147,7 @@ def _at_socket(method: str, path: str, body: bytes | None = None, timeout: float
 def _detail(raw: bytes | str) -> tuple[str | None, typing.Any]:
     try:
         body = json.loads(raw)
-    except ValueError:
+    except ValueError:   # no JSON: the text is the detail
         return None, raw[:300]
     d = body.get("detail", body) if isinstance(body, dict) else body
     if isinstance(d, dict):
@@ -205,6 +208,7 @@ def ceiling(key: str, verb: str, rows: typing.Any = None, body: typing.Any = Non
         rows = rows if rows is not None else composition()
         body = body if body is not None else health()
     except (Unreachable, Refused):
+        went_on_logger.exception("door: reach of a verb")
         return None
     dev = next((d for d in rows if d.get("key") == key), None)
     if dev is None:

@@ -56,7 +56,7 @@ def _same_id(table: str, thing: dict[str, typing.Any], which: dict[str, str]) ->
             try:
                 if datetime.datetime.fromisoformat(str(mine)) != datetime.datetime.fromisoformat(str(theirs)):
                     return False
-            except (ValueError, TypeError):
+            except (ValueError, TypeError):   # one of them is no time, so they differ
                 return False
         elif mine != theirs:
             return False

@@ -245,7 +245,7 @@ def make_socket(adm: 'Admission', backlog: int = 2048) -> socket.socket:
     path = adm.path
     try:
         st = os.lstat(path)
-    except FileNotFoundError:
+    except FileNotFoundError:   # nothing at the path, so nothing to replace
         st = None
     if st is not None:
         if not stat.S_ISSOCK(st.st_mode):

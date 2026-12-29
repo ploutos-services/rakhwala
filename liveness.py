@@ -35,7 +35,7 @@ def _commit(root: typing.Any = FOLDER) -> str | None:
             if line.endswith(" " + ref):
                 return line.split(" ", 1)[0]
         return None
-    except OSError:
+    except OSError:   # a clone may keep none, and then its commit is not known
         return None
 
 

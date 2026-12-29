@@ -42,7 +42,7 @@ import register_store
 
 import fault_log
 
-logger = fault_log.logger
+went_on_logger = fault_log.went_on_logger
 
 HERE = pathlib.Path(__file__).parent
 DATA = HERE / "data" / "register"
@@ -149,6 +149,7 @@ def _identity_rows() -> dict[str, dict[str, typing.Any]]:
     try:
         rows = estate_store.sweep_identity()
     except estate_store.StoreUnavailable:
+        went_on_logger.exception("register: identity rows")
         return {}
     return {(r.get("mac") or "").upper(): r for r in rows if r.get("mac")}
 
@@ -163,6 +164,7 @@ def _lease_rows() -> dict[str, list[dict[str, typing.Any]]]:
     try:
         return estate_store.lease_rows_by_mac()
     except estate_store.StoreUnavailable:
+        went_on_logger.exception("register: lease rows")
         return {}
 
 

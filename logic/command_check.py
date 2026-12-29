@@ -141,7 +141,7 @@ class Walk:
     def _watcher_skips(self, name: str | None) -> bool:
         try:
             ans = self.ask(f"        WATCH {name}, press Enter to nudge it (s=skip): ")
-        except EOFError:
+        except EOFError:   # it ends and says so
             sys.exit("command-check needs a terminal to supervise; re-run with --yes to "
                      "record without pausing, or run where a person can watch")
         if ans.strip().lower() != "s":
@@ -206,7 +206,7 @@ def _folded(rows: list[dict] | None = None) -> tuple[dict, dict, str | None]:
         if isinstance(o, str):
             try:
                 o = json.loads(o)
-            except ValueError:
+            except ValueError:   # no outcome can be read
                 o = {}
         name, when = r.get("device"), r.get("at")
         if not name or not when:

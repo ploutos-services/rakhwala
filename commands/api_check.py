@@ -246,7 +246,7 @@ def libraries(rows: Rows) -> None:
         try:
             __import__(mod)
             rows.row("py:" + mod, True, "importable")
-        except ImportError:
+        except ImportError:   # the row says it
             rows.row("py:" + mod, False, "not installed — api/requirements.txt")
 
 

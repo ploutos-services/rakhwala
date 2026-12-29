@@ -23,7 +23,7 @@ from logic import memory, settings
 def _rule(name: str) -> typing.Any:
     try:
         return importlib.import_module(f"logic.{name}")
-    except settings.NoSuchRule:
+    except settings.NoSuchRule:   # this home has no such rule
         return None
 
 

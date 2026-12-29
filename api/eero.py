@@ -37,6 +37,10 @@ import seam
 import web_address
 import wire
 
+import fault_log
+
+went_on_logger = fault_log.went_on_logger
+
 BASE = "https://api-user.e2ro.com"
 SESSION_COOKIE = "s"
 MAC_CHARS = set("0123456789abcdef:")
@@ -69,6 +73,7 @@ def _call(w: typing.Any, cls: str, method: str, path: str, token: str, json: dic
     try:
         got = a.json(path)
     except wire.Unanswered:
+        went_on_logger.exception("eero: an answer that is no JSON")
         got = None
     meta = (got or {}).get("meta") if isinstance(got, dict) else None
     error = (meta or {}).get("error")

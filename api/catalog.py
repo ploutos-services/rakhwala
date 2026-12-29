@@ -52,6 +52,7 @@ import fault_log
 import homes
 
 logger = fault_log.logger
+went_on_logger = fault_log.went_on_logger
 
 HERE = pathlib.Path(__file__).parent
 
@@ -171,6 +172,7 @@ def _rules() -> dict[str, typing.Any]:
     try:
         note = (estate_store.item_types_excluded() or {}).get("note")
     except estate_store.StoreUnavailable:
+        went_on_logger.exception("catalog: classifier note")
         note = None
     rules["excluded"]["$comment"] = note or "deliberately not home automation"
     return rules

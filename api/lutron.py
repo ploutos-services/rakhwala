@@ -297,7 +297,7 @@ def arm(verb: str, address: str, values: dict[str, typing.Any], driver: dict[str
             try:
                 return 200, dict(set_level(w, address, user, password, oid,
                                                   values["level"], fade), via="own connection")
-            except seam.wire_kind("telnet-lutron").OpenRefused:
+            except seam.wire_kind("telnet-lutron").OpenRefused:   # the outcome's `via` says which connection it was
                 return 200, dict(set_level_held(held, oid, values["level"], fade),
                                  via="held connection")
         if verb in RAMPS:
@@ -307,7 +307,7 @@ def arm(verb: str, address: str, values: dict[str, typing.Any], driver: dict[str
             try:
                 return 200, dict(ramp(w, address, user, password, oid, verb),
                                  via="own connection")
-            except seam.wire_kind("telnet-lutron").OpenRefused:
+            except seam.wire_kind("telnet-lutron").OpenRefused:   # the outcome's `via` says which connection it was
                 return 200, dict(ramp_held(held, oid, verb), via="held connection")
         raise refusals.Refused(
             "driver-cannot", f"the lutron-ra2 driver has no wire call for {verb!r}")

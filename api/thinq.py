@@ -32,7 +32,10 @@ import seam
 import web_address
 import wire
 
+import fault_log
 import homes
+
+went_on_logger = fault_log.went_on_logger
 
 BASE = "https://api-aic.lgthinq.com"
 # The key of LG's own client: the vendor's, so a home's settings supply it.
@@ -96,6 +99,7 @@ def _call(w: typing.Any, cls: str, method: str, path: str, token: str, json: dic
     try:
         got = a.json(path)
     except wire.Unanswered:
+        went_on_logger.exception("thinq: an answer that is no JSON")
         got = None
     if a.status == 401:
         raise SessionLost("LG's cloud refused the personal access token (401, no body): a person "

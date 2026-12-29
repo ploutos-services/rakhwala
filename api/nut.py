@@ -95,7 +95,7 @@ def status_of(raw: str | None) -> list[str] | None:
 def _float(raw: str | None) -> float | None:
     try:
         return float(str(raw).split()[0]) if raw is not None else None
-    except (ValueError, IndexError):
+    except (ValueError, IndexError):   # no number there, so none is given
         return None
 
 

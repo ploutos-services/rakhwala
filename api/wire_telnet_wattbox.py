@@ -92,7 +92,7 @@ class WattBoxWire:
             s.settimeout(timeout)
             try:
                 banner = until(b"sername")
-            except TimeoutError:
+            except TimeoutError:   # no prompt came: what did is recorded
                 banner = got
             segments.append(["", banner.decode("utf-8", "replace")])
             if b"sername" not in banner:

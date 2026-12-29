@@ -33,8 +33,12 @@ import seam
 import web_address
 import wire
 
+import fault_log
+
 if typing.TYPE_CHECKING:
     import wire_http
+
+went_on_logger = fault_log.went_on_logger
 
 
 # What `evse_state` means. Tesla publishes no table; these are the values this estate has
@@ -106,6 +110,7 @@ def _identity_held(w: 'wire_http.HttpWire', address: str) -> dict[str, typing.An
         try:
             v = identity(w, address)
         except (WireError, wire.Unanswered):
+            went_on_logger.exception("tesla: identity")
             return {"model": None, "serial": None}
         held[address] = {"model": v.get("model"), "serial": v.get("serial")}
     return held[address]

@@ -33,6 +33,7 @@ import store_cache
 import fault_log
 
 logger = fault_log.logger
+went_on_logger = fault_log.went_on_logger
 
 Body = dict[str, typing.Any]
 
@@ -242,7 +243,7 @@ def _put_reaches(out: Body) -> None:
         try:
             out["another_servers"] = gateway_members.another_servers()
         except Exception:   # the store hold says why
-            logger.exception("actuator: health")
+            went_on_logger.exception("actuator: health")
             out["another_servers"] = []
         # THE PORTAL'S KEPT LANDING: the last non-JSON answer the TCC wire met on a
         # read or a write, never the login's — a field `api --check` prints.

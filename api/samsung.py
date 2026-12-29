@@ -145,7 +145,7 @@ def _declined(w: 'wire_http_samsung.SamsungWire', address: str, why: str) -> 'De
     """`why` as Declined when 8001 says the set is on; as WireError (unreachable) otherwise."""
     try:
         power = (_call(w, address).get("device") or {}).get("PowerState")
-    except WireError:
+    except WireError:   # the first refusal is the one given
         return WireError(why)
     if power == "on":
         return Declined(f"{why}; 8001 answers PowerState 'on', so the set is awake and refused it")

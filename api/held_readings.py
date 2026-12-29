@@ -12,8 +12,8 @@ import fault_log
 if typing.TYPE_CHECKING:
     import reaches
 
+went_on_logger = fault_log.went_on_logger
 
-logger = fault_log.logger
 
 # What a held members reading is graded against when no gateway type declares a `members` age —
 # the seed's own number for every gateway type, used only where the types cannot be read.
@@ -61,7 +61,7 @@ def members_max_age() -> int:
                 for f in t.get("state") or [] if f.get("field") == "members"
                 and isinstance(f.get("max_age_seconds"), (int, float))]
     except Exception:
-        logger.exception("held_readings: members_max_age")
+        went_on_logger.exception("held_readings: members_max_age")
         ages = []
     return min(ages) if ages else MEMBERS_MAX_AGE_SECONDS
 
@@ -234,7 +234,7 @@ def lost_family_cells(rows: list[dict[str, typing.Any]], lost: list[dict[str, ty
     try:
         raw = register_store._rows()
     except Exception:   # nothing held
-        logger.exception("held_readings: lost_family_cells")
+        went_on_logger.exception("held_readings: lost_family_cells")
         return {}
     types = {}
     for d in raw.get("devices") or []:

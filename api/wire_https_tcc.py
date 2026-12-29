@@ -90,7 +90,7 @@ def last_login(user: str | None) -> float | None:
     try:
         with open(stamp_path(user)) as fh:
             return float(fh.read().strip() or 0)
-    except (OSError, ValueError):
+    except (OSError, ValueError):   # no sign-in is on record
         return None
 
 

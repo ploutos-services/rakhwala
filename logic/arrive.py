@@ -41,10 +41,7 @@ import os
 import time
 import typing
 
-import fault_log
 from logic import alert, door, memory, once, process, running, settings
-
-logger = fault_log.logger
 
 SAID = settings.of("arrive", "home", "reaches", "lights", "garage", "sun", "panel", "lights_minutes")
 HOME = SAID["home"]
@@ -87,7 +84,7 @@ def darkness(readings: dict[str, typing.Any], now: typing.Any = None) -> tuple[b
         age = memory.age_seconds(cells["clock"], now) or 0
         clock = _hms(cells["clock"]["value"]) + int(max(0.0, age))
         sunset, sunrise = _hms(cells["sunset"]["value"]), _hms(cells["sunrise"]["value"])
-    except (TypeError, ValueError, AttributeError):
+    except (TypeError, ValueError, AttributeError):   # the row says it
         return None, (memory.NO_READING, (f"{PROCESSOR}: the clock or a sun time is not "
                                          f"HH:MM:SS")), cells
     clock %= 86400

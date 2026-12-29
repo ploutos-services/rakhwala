@@ -142,6 +142,13 @@
  {
   "test": "tests-fault-log.py",
   "file": "fault_log.py",
+  "from": "if known and not self.expected_too:",
+  "to": "if known:",
+  "red": "an expected failure is one line, with its class and place"
+ },
+ {
+  "test": "tests-fault-log.py",
+  "file": "fault_log.py",
   "from": "    return \"\\nafter \".join(out)\n",
   "to": "    return None\n",
   "red": "is written, with its class, its line and the error behind it"

@@ -211,7 +211,7 @@ def _http(verb: str, address: str, values: dict[str, typing.Any], spec: typing.A
         raise refusals.Refused("unreachable", f"{safe} did not answer: {e.cost}") from e
     try:
         payload = json.loads(a.body) if a.body else None
-    except ValueError:
+    except ValueError:   # no JSON: the text is carried instead
         payload = {"body": w.secrets(a.text())[:400]}
     return a.status, payload
 

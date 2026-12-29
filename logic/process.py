@@ -143,11 +143,11 @@ def _door_away() -> bool:
     its lists load after a start. Its health answers before that, so the readings are what is asked."""
     try:
         door.state()
-    except door.Unreachable:
+    except door.Unreachable:   # this is the answer that is asked for
         return True
     except door.Refused as e:
         return e.status == 503
-    except door.NotConfigured:
+    except door.NotConfigured:   # no door is named here: there is nothing to wait for
         return False
     return False
 
@@ -205,7 +205,7 @@ def forever(rule: 'memory.Rule', cycle: collections.abc.Callable[..., typing.Any
                 sleep(min(NAP_SECONDS, max(0.0, due - now())))
     except SystemExit as e:
         rc = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
-    except KeyboardInterrupt:
+    except KeyboardInterrupt:   # a person stopped it
         out("interrupted — the rows decided so far are flushed before the exit")
         rc = 130
     finally:

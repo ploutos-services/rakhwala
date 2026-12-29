@@ -43,8 +43,8 @@ import fault_log
 if typing.TYPE_CHECKING:
     import wire_http_enphase
 
+went_on_logger = fault_log.went_on_logger
 
-logger = fault_log.logger
 
 # THE MINT IS ENTREZ'S OWN PAGES: its login sets a session cookie, and its token page answers the
 # owner's token for a serial. Enlighten's JSON route (login.json, then entrez's /tokens) answered
@@ -106,7 +106,7 @@ def _state(cache: str) -> typing.Any:
     there is none or it is not one (a cache holding the bare token is minted past once)."""
     try:
         got = json.loads(pathlib.Path(cache).read_text())
-    except (OSError, ValueError):
+    except (OSError, ValueError):   # no cache yet, or none that can be read: a new token is made
         return {}
     return got if isinstance(got, dict) else {}
 
@@ -212,7 +212,7 @@ def _audience(tok: str) -> str | None:
     try:
         part = tok.split(".")[1]
         return json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4))).get("aud")
-    except (ValueError, IndexError, AttributeError):
+    except (ValueError, IndexError, AttributeError):   # no audience can be read: the caller mints anew
         return None
 
 
@@ -261,7 +261,7 @@ def offset(home: dict[str, str], now_utc: datetime.datetime | None = None) -> st
             import zoneinfo
             return datetime.datetime.now(zoneinfo.ZoneInfo(tz)).strftime("%z")
         except Exception:   # a legacy alias; the clock answers
-            logger.exception("enphase: offset")
+            went_on_logger.exception("enphase: offset")
     if not (date_s and time_s):
         raise wire.Unanswered("the gateway reported neither a resolvable timezone nor its own clock")
     try:

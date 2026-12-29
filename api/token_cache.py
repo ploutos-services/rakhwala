@@ -8,7 +8,7 @@ def read(path: str, vendor: str, error: type[Exception]) -> dict:
     try:
         with open(path) as fh:
             return json.load(fh)
-    except FileNotFoundError:
+    except FileNotFoundError:   # no cache yet
         return {}
     except (ValueError, OSError) as e:
         raise error(f"the {vendor} token cache at {path} is unreadable: {e}") from e

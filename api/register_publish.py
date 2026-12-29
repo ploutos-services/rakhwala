@@ -331,7 +331,7 @@ def _norm_val(v: typing.Any) -> typing.Any:
         if t[:1] in "[{" and t[-1:] in "]}":
             try:
                 return json.dumps(_plain(json.loads(t)), sort_keys=True, ensure_ascii=False)
-            except ValueError:
+            except ValueError:   # the text itself is the value
                 return t
         return t
     if isinstance(v, (int, float)):

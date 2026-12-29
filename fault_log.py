@@ -3,6 +3,9 @@
 The logger decides, not the handler. An expected failure passes in silence, because the handler reports it where its
 reader looks. Anything else is a fault, and is written as its classes and the lines it went through, once an hour for
 each place it comes from. Its message is never written: it can hold a URL, and the key in it.
+
+A handler that goes on without the error, with an empty value or none, reports nothing. It tells `went_on_logger` instead, which
+writes an expected failure too, as `WENT ON`, once an hour for each place.
 """
 import contextlib
 import http.client
@@ -65,8 +68,9 @@ def place(e: typing.Any) -> str:
 class Faults(logging.Filter):
     """On the logger itself, so no process has the logger without it. It never raises: `logging` does not guard a filter."""
 
-    def __init__(self) -> None:
+    def __init__(self, expected_too: bool = False) -> None:
         super().__init__()
+        self.expected_too = expected_too
         self.said: dict[typing.Any, typing.Any] = {}
 
     def filter(self, record: typing.Any) -> bool:
@@ -80,18 +84,22 @@ class Faults(logging.Filter):
         e = record.exc_info[1] if record.exc_info else None
         if e is None:
             return True
-        if expected(e):
+        known = expected(e)
+        if known and not self.expected_too:
             return False
         key = (record.msg, type(e).__name__, place(e))
         now = time.monotonic()
         if now - self.said.get(key, -HOUR) < HOUR:
             return False
         self.said[key] = now
-        record.msg, record.args = "FAULT  {}: {} at {}".format(*key), ()
-        record.exc_text, record.exc_info = steps(e), None
+        record.msg, record.args = ("WENT ON  {}: {} at {}" if known else "FAULT  {}: {} at {}").format(*key), ()
+        record.exc_text, record.exc_info = None if known else steps(e), None
         return True
 
 
 logger = logging.getLogger("rakhwala.fault")
 if not any(isinstance(f, Faults) for f in logger.filters):
     logger.addFilter(Faults())
+went_on_logger = logging.getLogger("rakhwala.went_on")
+if not any(isinstance(f, Faults) for f in went_on_logger.filters):
+    went_on_logger.addFilter(Faults(expected_too=True))

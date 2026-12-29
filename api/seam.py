@@ -14,8 +14,8 @@ import fault_log
 if typing.TYPE_CHECKING:
     import wire_http
 
+went_on_logger = fault_log.went_on_logger
 
-logger = fault_log.logger
 
 # The reach's exchange sets these on the thread that runs the wire call: `provider`, a function
 # (sign_in, values) -> the held session object, and `recorder`, the reach's recording.
@@ -156,7 +156,7 @@ def _bearer_session(w: 'wire_http.HttpWire', token: typing.Any, cache_path: str,
     try:
         state = cache_read(cache_path) or {}
     except Exception:
-        logger.exception("seam: bearer_session")
+        went_on_logger.exception("seam: bearer_session")
         state = {}
     w.expires_at = state.get("expires_at") or None
     if state.get("bypass"):

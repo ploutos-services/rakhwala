@@ -115,7 +115,7 @@ def _in_range(field: dict[str, typing.Any], value: bool | float | str | None) ->
     if m:
         try:
             return float(m.group(1)) <= float(value) <= float(m.group(2))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError):   # no number is in no range
             return False
     return True
 

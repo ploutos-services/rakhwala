@@ -36,7 +36,7 @@ def write(key: str, **row: int | str | None) -> bool:
             f.write(json.dumps({"task": key, "host": platform.node(), **row}) + "\n")
         os.replace(tmp, path)
         return True
-    except OSError:
+    except OSError:   # the caller says that it was not written
         return False
 
 
@@ -49,5 +49,5 @@ def read(key: str) -> dict[str, typing.Any] | None:
         with open(path) as f:
             got = json.load(f)
         return got if isinstance(got, dict) else None
-    except (OSError, ValueError):
+    except (OSError, ValueError):   # no heartbeat to read is what None says
         return None

@@ -73,7 +73,7 @@ def run(tree: typing.Any, test: str, seconds: float = SECONDS, **more: str) -> t
         p = subprocess.run([sys.executable, test], cwd=tree, env=env, capture_output=True, text=True,
                            errors="replace", timeout=seconds, check=False)
         return p.returncode, (p.stdout + "\n" + p.stderr).splitlines()
-    except subprocess.TimeoutExpired:
+    except subprocess.TimeoutExpired:   # no exit code says that it did not end
         return None, []
 
 

@@ -66,7 +66,7 @@ async def act_entry(plan: dict[str, typing.Any], wait: bool = True, deadline: 'D
         try:
             graded, self_reading = await _requires_async(plan, deadline)
             result = await rt.pool.run(_write_sync, reach, plan, graded, self_reading, deadline)
-        except exchanges.DeadlinePassed:
+        except exchanges.DeadlinePassed:   # the outcome says that it was dropped
             return _dropped(plan)
         reach.last_write[plan["device"]["key"]] = time.time()
         if result.get("via") == "held connection":

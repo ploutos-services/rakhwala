@@ -33,8 +33,12 @@ import seam
 import web_address
 import wire
 
+import fault_log
+
 if typing.TYPE_CHECKING:
     import wire_http
+
+went_on_logger = fault_log.went_on_logger
 
 
 PORT = 11000
@@ -88,7 +92,7 @@ def _int(root: xml.etree.ElementTree.Element, tag: str) -> int | None:
     v = _text(root, tag)
     try:
         return int(v or "")
-    except ValueError:
+    except ValueError:   # no number there, so none is given
         return None
 
 
@@ -126,6 +130,7 @@ def _model(w: 'wire_http.HttpWire', address: str) -> str | None:
         try:
             held[address] = identity(w, address)["model"]
         except (WireError, wire.Unanswered):
+            went_on_logger.exception("bluos: model_of")
             return None
     return held[address]
 

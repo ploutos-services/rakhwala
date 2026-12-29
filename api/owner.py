@@ -34,6 +34,7 @@ if typing.TYPE_CHECKING:
 
 
 logger = fault_log.logger
+went_on_logger = fault_log.went_on_logger
 
 RUNTIME: dict[str, typing.Any] = {"rt": None}
 
@@ -60,7 +61,7 @@ def _period(reach_key: str, devs: list[dict[str, typing.Any]]) -> typing.Any:
         got = validate_rules.derived_periods(register.device_types(), register.drivers(),
                                                 devs, register_store_reaches())
     except Exception:
-        logger.exception("owner: period")
+        went_on_logger.exception("owner: period")
         return None
     return (got.get(reach_key) or {}).get("period")
 

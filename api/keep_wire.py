@@ -92,7 +92,7 @@ def ask(method: str, path: str, body: dict[str, typing.Any] | None = None, role:
         raw = e.read().decode(errors="replace")
         try:
             said = json.loads(raw)
-        except ValueError:
+        except ValueError:   # no JSON: the raw text is said below
             said = {}
         said = said if isinstance(said, dict) else {}
         words = said.get("refused") or "; ".join(

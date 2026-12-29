@@ -58,10 +58,7 @@ import refusals
 import register
 import seam
 
-import fault_log
 import request_trace
-
-logger = fault_log.logger
 
 # ------------------------------------------------------------------ wire rendering
 
@@ -170,7 +167,7 @@ def _carries(device: dict[str, typing.Any]) -> typing.Any:
     if isinstance(carries, str):
         try:
             carries = json.loads(carries)
-        except ValueError:
+        except ValueError:   # text that is no JSON carries nothing, and the next line refuses it
             carries = None
     if not isinstance(carries, dict):
         return None
@@ -439,7 +436,7 @@ def verify(plan: dict[str, typing.Any], result: typing.Any, read: typing.Any) ->
             return bool(got) == bool(expected)
         try:
             return abs(float(got) - float(expected)) < 0.02
-        except (TypeError, ValueError):
+        except (TypeError, ValueError):   # not two numbers: compared as text
             return str(got) == str(expected)
 
     flat = _values_of(live)

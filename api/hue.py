@@ -199,5 +199,5 @@ def payload_of(answer: 'wire.Answer') -> typing.Any:
     """The generic wire's answer as the door reads it: the body's JSON, or its text named."""
     try:
         return json.loads(answer.body) if answer.body else None
-    except ValueError:
+    except ValueError:   # no JSON: the text is carried instead
         return {"body": answer.text()[:400]}

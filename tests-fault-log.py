@@ -10,6 +10,7 @@ import io
 import json
 import logging
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -26,6 +27,7 @@ import wire
 import fault_log
 
 logger = fault_log.logger
+went_on_logger = fault_log.went_on_logger
 FAILED = []
 KEY = "made-up-key-" * 4
 
@@ -121,6 +123,27 @@ def deep(n=0):
 text = told(deep)
 check("an endless call writes at most the steps allowed", 1 < len(text.splitlines()) <= fault_log.MOST_STEPS + 3, len(text.splitlines()))
 
+print("\na handler that goes on")
+went = next(f for f in fault_log.went_on_logger.filters if isinstance(f, fault_log.Faults))
+
+
+def told_on(fail):
+    said.seek(0)
+    said.truncate()
+    try:
+        fail()
+    except Exception:
+        went_on_logger.exception("test: a list")
+    return said.getvalue()
+
+
+text = told_on(raises(wire.Unanswered(KEY)))
+check("an expected failure is one line, with its class and place", text.startswith("WENT ON  test: a list: Unanswered at tests-fault-log.py:")
+      and len(text.splitlines()) == 1 and KEY not in text, text)
+check("  the same again within the hour is not written", told_on(raises(wire.Unanswered(KEY))) == "", said.getvalue())
+went.said.clear()
+check("  and a fault there is a fault", told_on(other).startswith("FAULT  test: a list: TypeError"), said.getvalue())
+
 print("\nit never raises")
 real, fault_log.steps = fault_log.steps, raises(ValueError(KEY))
 text = told(raises(LookupError(KEY)))
@@ -141,22 +164,46 @@ def tells(h):
     """Has it the line, with a constant text and no arguments, or does it end by raising the error again?"""
     if isinstance(h.body[-1], ast.Raise) and h.body[-1].exc is None:
         return True
-    return any(isinstance(s, ast.Expr) and isinstance(s.value, ast.Call) and ast.unparse(s.value.func) == "logger.exception"
+    return any(isinstance(s, ast.Expr) and isinstance(s.value, ast.Call) and ast.unparse(s.value.func) in ("logger.exception", WENT_ON)
                and len(s.value.args) == 1 and isinstance(s.value.args[0], ast.Constant) and not s.value.keywords for s in h.body)
+
+
+def goes_on(source):
+    """The handlers that lose an error: they neither raise nor use it, and do not say so. One of every error tells `went_on_logger`;
+    one of a named error does, or gives its reason beside it."""
+    lines, lost = source.split("\n"), []
+    for h in (h for h in ast.walk(ast.parse(source)) if isinstance(h, ast.ExceptHandler)):
+        inside = [n for b in h.body for n in ast.walk(b)]
+        if any(isinstance(n, ast.Raise) or h.name and isinstance(n, ast.Name) and n.id == h.name for n in inside):
+            continue
+        said_so = any(isinstance(n, ast.Call) and ast.unparse(n.func) == WENT_ON for n in inside)
+        reason = any(re.search(r"#.*\w+ \w+", x) for x in lines[h.lineno - 1:h.body[-1].end_lineno])
+        if not said_so and (bare(h.type) or not reason):
+            lost.append(h.lineno)
+    return lost
 
 
 def silent(source):
     return [h.lineno for h in ast.walk(ast.parse(source)) if isinstance(h, ast.ExceptHandler) and bare(h.type) and not tells(h)]
 
 
+WENT_ON = "went_on_logger.exception"
 TRY = "try:\n    f()\nexcept Exception as e:\n    "
 check("one without the line is seen", silent(TRY + "g(e)") == [3])
 check("one with a text made from the error is seen", silent(TRY + 'logger.exception(f"x {e}")') == [3])
 check("one with the line, and one that raises again, are not", silent(TRY + 'logger.exception("x: y")') == silent(TRY + "raise") == [])
+NAMED = "try:\n    f()\nexcept OSError:\n    "
+check("one that goes on with an empty value and tells only the logger is seen", goes_on(TRY + 'logger.exception("x: y"); r = {}') == [3])
+check("  and one of a named error without a reason", goes_on(NAMED + "r = {}") == [3])
+check("one that tells `went_on_logger`, one that uses the error and a named one with its reason are not",
+      goes_on(TRY + 'went_on_logger.exception("x: y"); r = {}') == goes_on(TRY + "r = str(e)") == goes_on(NAMED + "r = {}   # a home has none") == [])
 for home in dict.fromkeys(fault_log.OWN):
     files = [p for p in home.rglob("*.py") if not {"site-packages", ".git", "node_modules"} & set(p.parts)]
     wrong = [f"{p.relative_to(home)}:{n}" for p in files for n in silent(p.read_text())]
     check(f"none of the {len(files)} files has one", files and not wrong, wrong)
+    program = [p for p in files if "tests" not in str(p.relative_to(home))]
+    wrong = [f"{p.relative_to(home)}:{n}" for p in program for n in goes_on(p.read_text())]
+    check(f"  and none of the {len(program)} of the program goes on without a word", program and not wrong, wrong)
 
 print(f"\n{len(FAILED)} failed" if FAILED else "\nall checks pass")
 sys.exit(1 if FAILED else 0)

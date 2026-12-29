@@ -73,7 +73,7 @@ def _bool(v: str | None) -> bool | None:
 def fields(got: dict[str, typing.Any]) -> dict[str, typing.Any]:
     try:
         runtime = float(got.get("runtime_minutes") or "")
-    except (TypeError, ValueError):
+    except (TypeError, ValueError):   # no number there, so none is given
         runtime = None
     return {"runtime_minutes": runtime, "battery_health": got.get("battery_health"),
             "mains_lost": _bool(got.get("power_lost"))}

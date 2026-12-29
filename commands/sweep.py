@@ -162,7 +162,7 @@ def arp_table(cidr: str) -> dict[str, str]:
 def rdns(ip: str) -> str | None:
     try:
         return socket.gethostbyaddr(ip)[0]
-    except (OSError, socket.herror):
+    except (OSError, socket.herror):   # an address without a name
         return None
 
 
@@ -173,7 +173,7 @@ def single_run() -> Iterator[None]:
     with open(__file__) as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
+        except BlockingIOError:   # it ends and says so
             sys.exit("another sweep is running in this clone — exiting")
         yield                 # closing the file lets go of the lock
 

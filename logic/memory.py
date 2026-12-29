@@ -130,7 +130,7 @@ def parse_at(s: str | None) -> datetime.datetime | None:
         return None
     try:
         t = datetime.datetime.fromisoformat(str(s))
-    except ValueError:
+    except ValueError:   # no time can be read
         return None
     if t.tzinfo is None:
         t = t.replace(tzinfo=datetime.UTC)

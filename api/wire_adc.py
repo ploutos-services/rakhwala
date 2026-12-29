@@ -22,6 +22,7 @@ import wire
 import fault_log
 
 logger = fault_log.logger
+went_on_logger = fault_log.went_on_logger
 
 KIND = "adc"
 SHAPE = "library"
@@ -135,7 +136,7 @@ def socket_close_wait() -> typing.Any:
         close = aiohttp.client.DEFAULT_WS_CLIENT_TIMEOUT.ws_close
         return None if close is None else float(close)
     except Exception:
-        logger.exception("wire_adc: socket_close_wait")
+        went_on_logger.exception("wire_adc: socket_close_wait")
         return None
 
 
@@ -197,7 +198,7 @@ class Owner:
                                           twofactorcookie=cookie)
         try:
             await self.controller.async_login()
-        except OtpRequired:
+        except OtpRequired:   # the portal asks for a code: sign in anew
             await self.mint()
         except AuthFailed as e:
             raise WireError("alarm.com refused the credentials — not a cookie problem") from e
@@ -252,7 +253,7 @@ class Owner:
             await asyncio.sleep(interval)
             try:
                 await self.controller.keep_alive()
-            except OtpRequired:
+            except OtpRequired:   # the portal asks for a code: sign in anew
                 await self.mint()
 
     async def update(self) -> None:
@@ -325,7 +326,7 @@ class Owner:
         except asyncio.CancelledError:
             pass          # the stream's normal end
         except Exception:
-            logger.exception("wire_adc: close_stream")
+            went_on_logger.exception("wire_adc: close_stream")
         self.stream_task = None
 
     async def bound_stream(self) -> bool:
@@ -384,6 +385,6 @@ class Handle:
         try:
             self.run(self.owner.close(), timeout=STREAM_CANCEL_LIMIT_SECONDS + 5)
         except Exception:
-            logger.exception("wire_adc: close")
+            went_on_logger.exception("wire_adc: close")
         self.loop.call_soon_threadsafe(self.loop.stop)
 

@@ -63,7 +63,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if d.body is not None:
                 try:
                     size = int(self.headers.get("Content-Length") or 0)
-                except ValueError:
+                except ValueError:   # no number is no size: refused below
                     size = -1
                 if not 0 <= size <= d.body:
                     return self.refused(Refused(413, "no"), size)

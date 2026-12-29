@@ -123,7 +123,7 @@ def _un(v: str | None) -> typing.Any:
     if t[:1] in "[{" and t[-1:] in "]}":
         try:
             return json.loads(t)
-        except ValueError:
+        except ValueError:   # the text itself is the value
             return v
     return v
 

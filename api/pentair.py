@@ -69,8 +69,12 @@ import refusals
 import seam
 import wire
 
+import fault_log
+
 if typing.TYPE_CHECKING:
     import wire_tcp_screenlogic
+
+went_on_logger = fault_log.went_on_logger
 
 
 CONFIG, CONFIG_REPLY = 12532, 12533
@@ -329,6 +333,7 @@ def _version_held(s: 'wire_tcp_screenlogic.Session') -> dict[str, typing.Any]:
         try:
             text = version_on(s).get("firmware")
         except (WireError, s.Refused, wire.Unanswered):
+            went_on_logger.exception("pentair: firmware")
             return {"model": None, "firmware": None}
         held = {"model": text, "firmware": text}
         s._pentair_version = held
