@@ -321,7 +321,7 @@ class HeldConnection:
             try:
                 s.shutdown(socket.SHUT_RDWR)
             except OSError:
-                pass
+                pass   # the other end closed first
             s.close()
 
 

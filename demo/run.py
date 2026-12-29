@@ -71,7 +71,7 @@ def main():
                 if seen and all(x["state"] == "held" for x in seen):          # every gateway was read once
                     break
             except OSError:
-                pass
+                pass   # not up yet; asked again until the time is over
             if server.poll() is not None:
                 break
             time.sleep(0.2)
@@ -85,7 +85,7 @@ def main():
         print("now, in another terminal: python3 demo/try.py     Ctrl-C ends it", flush=True)
         server.wait()
     except KeyboardInterrupt:
-        pass
+        pass   # Ctrl-C is how a person ends it
     finally:
         if server is not None:
             server.terminate()

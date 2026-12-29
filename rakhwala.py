@@ -419,7 +419,7 @@ Contract:
                 if ipaddress.ip_address(ip) not in net:
                     continue
             except ValueError:
-                continue
+                continue   # a neighbour whose address is no address is no device
             seen[mac] = ip
         return seen
 
@@ -1375,7 +1375,7 @@ WHEN IT RUNS. On the front's ground, from one schedule after the last of the hom
             try:
                 vals.append(datetime.datetime.fromisoformat(str(v)))
             except ValueError:
-                continue
+                continue   # a cell that is no time is not the newest one
         return max(vals) if vals else None
 
     if a.check:
@@ -2051,7 +2051,7 @@ def cmd_register(argv):
     try:
         sys.stdout.reconfigure(line_buffering=True)
     except (AttributeError, ValueError):
-        pass
+        pass   # standard output is not a text stream here, and stays as it is
     import register_validate
 
     def arm(published, refusals=(), grade_error=None):

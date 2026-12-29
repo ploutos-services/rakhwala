@@ -70,7 +70,7 @@ class NutWire:
             try:
                 s.sendall(b"LOGOUT\n")
             except OSError:
-                pass
+                pass   # a goodbye to a server that already left; the answer or its error stands
             s.close()
         text = buf.decode("utf-8", "replace")
         if self.recorder is not None:
@@ -118,7 +118,7 @@ class NutWire:
             try:
                 s.sendall(b"LOGOUT\n")
             except OSError:
-                pass
+                pass   # a goodbye to a server that already left; the answer or its error stands
             s.close()
             if self.recorder is not None and out:
                 self.recorder.keep(json.dumps([KIND, [a for a, _ in out] + ["LOGOUT"]],

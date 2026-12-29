@@ -37,13 +37,13 @@ level — and that EVERY fire is announced, a refused one included.
 """
 import datetime
 import hmac
-import http.server
 import json
 import os
 import threading
 import time
 import urllib.parse
 
+import door_server
 import edge
 import fault_log
 import liveness
@@ -409,7 +409,7 @@ def serve(rule=None, out=print, stop=None):
     firing = threading.Lock()
     window = RefusalWindow(rule.event)
 
-    class Handler(http.server.BaseHTTPRequestHandler):
+    class Handler(door_server.Handler):
         trace_id = None
 
         def parse_request(self):
@@ -430,44 +430,41 @@ def serve(rule=None, out=print, stop=None):
         def log_message(self, fmt, *a):
             out(f"{self.caller()} {fmt % a}")
 
-        def _refuse(self, code, why, announce):
-            if announce:
-                window.announce(self.caller(), why)
-            self.send_response(code)
-            self.end_headers()
-            self.wfile.write(why.encode())
+        def refused(self, no, _size):
+            if no.announce:
+                window.announce(self.caller(), no.words)
+            super().refused(no, _size)
 
-        def _command(self):
-            """The chat server's slash command, answered in the words the person sees."""
-            try:
-                size = int(self.headers.get("Content-Length") or 0)
-            except ValueError:
-                size = -1
-            if not 0 <= size <= COMMAND_MAX_BYTES:
-                return self._refuse(413, "no", announce=False)
-            form = urllib.parse.parse_qs(self.rfile.read(size).decode(errors="replace"))
+        def _may_command(self, body):
+            """The chat server's own token, for the one person, and never through the edge."""
+            form = urllib.parse.parse_qs(body.decode(errors="replace"))
             no = command_refused(form, self.address_string(), trusted, command_token, command_user)
-            if no:
-                return self._refuse(*no, announce=no[0] in (401, 403) and bool(form.get("token")))
-            said = json.dumps({"response_type": "ephemeral",
-                               "text": rule.command((form.get("text") or [""])[0])}).encode()
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(said)))
-            self.end_headers()
-            self.wfile.write(said)
+            return no and door_server.Refused(*no, announce=no[0] in (401, 403) and bool(form.get("token")))
 
-        def do_POST(self):
-            if rule.once and urllib.parse.urlsplit(self.path).path == COMMAND_PATH:
-                return self._command()
+        def _may_arrive(self, _body):
+            """The Shortcut's token. Fails closed; ANNOUNCED ONLY WHEN A TOKEN WAS PRESENTED: a tokenless probe is
+            refused 401 and journalled."""
             presented = (self.headers.get("Authorization") or "").removeprefix("Bearer ").strip()
             if not token:
-                return self._refuse(503, "ARRIVE_TOKEN is not set; this endpoint fails closed",
-                                    announce=False)
+                return door_server.Refused(503, "ARRIVE_TOKEN is not set; this endpoint fails closed")
             if not hmac.compare_digest(token, presented):
-                # ANNOUNCE ONLY WHEN A TOKEN WAS ACTUALLY PRESENTED: a tokenless probe is
-                # refused 401 and journalled, never announced.
-                return self._refuse(401, "no", announce=bool(presented))
+                return door_server.Refused(401, "no", announce=bool(presented))
+            return None
+
+        def _json(self, payload):
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def _command(self, body):
+            """The chat server's slash command, answered in the words the person sees."""
+            form = urllib.parse.parse_qs(body.decode(errors="replace"))
+            self._json(json.dumps({"response_type": "ephemeral",
+                                   "text": rule.command((form.get("text") or [""])[0])}).encode())
+
+        def _arrival(self, _body):
             # ANSWER FIRST, ACT AFTER: iOS's background runner gives up before a fire ends.
             who = self.caller()
             self.send_response(202)
@@ -476,7 +473,7 @@ def serve(rule=None, out=print, stop=None):
             try:
                 self.wfile.flush()
             except OSError:
-                pass
+                pass        # the phone hung up; it arrived all the same
 
             def run():
                 if not firing.acquire(blocking=False):
@@ -497,18 +494,14 @@ def serve(rule=None, out=print, stop=None):
 
             threading.Thread(target=request_trace.carried(run), daemon=False).start()
 
-        def do_GET(self):
-            # The declared health route answers here too (liveness.py); every other GET is 405.
-            if liveness.is_health(self.path):
-                payload = liveness.body(["ARRIVE_TOKEN is not set"] if not token else [])
-                self.send_response(200)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(payload)))
-                self.end_headers()
-                self.wfile.write(payload)
-                return
-            self.send_response(405)
-            self.end_headers()
+        def _health(self, _body):
+            self._json(liveness.body(["ARRIVE_TOKEN is not set"] if not token else []))
+
+        # The garage's row first, and only where the garage opens once: every other POST is an arrival.
+        doors = (*((door_server.Door("POST", lambda path: urllib.parse.urlsplit(path).path == COMMAND_PATH,
+                                     _may_command, _command, body=COMMAND_MAX_BYTES),) if rule.once else ()),
+                 door_server.Door("POST", door_server.any_path, _may_arrive, _arrival),
+                 door_server.Door("GET", liveness.is_health, door_server.anyone, _health))
 
     rule.book.read_back(rule.subjects())
     rule.tick(at_start=True)

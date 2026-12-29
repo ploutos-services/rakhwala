@@ -6,7 +6,7 @@ read from the store. This assembles them and states which is which.
     GET /health        is this process up
     GET /v1/devices    the device table
 
-No login for these reads. That is a decision, not an absence.
+No login for the reads. That is a decision, not an absence: every door names who may use it (who_may.py).
 """
 
 import asyncio
@@ -20,12 +20,11 @@ import catalog
 import estate
 import fastapi
 import grid
-import listeners
 import ownership
-import pydantic
 import register
 import register_publish
 import store_cache
+import who_may
 
 import fault_log
 import homes
@@ -118,6 +117,9 @@ def _detach(coro):
     return task
 
 
+# The open doors say so. WHY each is open is the home's list of doors to say.
+ANYONE = fastapi.Depends(who_may.anyone)
+
 app = fastapi.FastAPI(title="rakhwala", version="0.1.0")
 # ONE TRACE ID PER REQUEST: in the answer, and on every line logged while serving it.
 request_trace.install(app)
@@ -142,6 +144,7 @@ async def _startup():
     import entry
     import start
     start.enforce(entry.API)
+    who_may.every_door(app)
     ownership.load()
     # THE HOLDS ARE WARMED BY THEIR OWN THREADS, started here with
     # nothing held and never by a caller. Their four numbers are graded first: a period at or
@@ -207,72 +210,9 @@ async def _time_requests(request, call_next):
                         request.method, request.url.path, took)
 
 
-def _own_world():
-    return (__import__("os").environ.get("RAKHWALA_ENVIRONMENT") or "").strip()
-
-
-def admitted_identity(request, x_client_identity):
-    """The identity the listener admitted this request as, or None: the entry's
-    forwarded header, the logic peer as this instance's own name, nothing on the anonymous
-    listener — where every header typed is ignored."""
-    return listeners.identity_of(request.scope.get("client"), x_client_identity, _own_world())
-
-
-def require_identity(request, x_client_identity, verb=None, target=None):
-    """The admitted identity, or the refusal `not-admitted`: an absent identity is
-    refused at every identity family, on either listener, before any world is compared."""
-    who = admitted_identity(request, x_client_identity)
-    if who:
-        return who
-    why = ("no identity was admitted — this family is the identity listener's: the entry's "
-           "verified certificate, or the logic peer by its uid")
-    if verb is not None:
-        act._journal_refusal("not-admitted", target, verb, why)
-    raise _refusal(register.Refused("not-admitted", why))
-
-
-@app.get("/actuator/info")
-async def actuator_info(request: fastapi.Request, x_client_identity: str = fastapi.Header(default="")):
-    """What this process is and lacks. Certificate-gated, and it FAILS CLOSED.
-
-    503 when no token is placed, 401 when the wrong one is presented. An unprotected
-    reporting endpoint that silently works is how this becomes phpinfo for real, so the
-    unconfigured case must refuse rather than serve.
-    """
-    # THE IDENTITY IS THE LISTENER'S VERDICT: the header is honoured only where
-    # the entry is the peer, and the logic peer is this instance's own name.
-    x_client_identity = admitted_identity(request, x_client_identity) or ""
-    try:
-        ok, why, via = actuator.check_caller(x_client_identity)
-    except actuator.NotConfigured as e:
-        raise fastapi.HTTPException(status_code=503, detail=str(e))
-    # THE RAIL IS NAMED, ADMITTED OR NOT. One line per call records which rail carried it,
-    # so who uses a rail can be counted.
-    # THE CN IS LOGGED: a CN is a NAME, not a secret, and only values are forbidden in the
-    # journal. Without the CN the journal can say a certificate was admitted and never which one.
-    #
-    # It is not caller-supplied, either: nginx CLEARS X-Client-Identity on every request and
-    # sets it only from a chain it verified, so what lands here was issued by the home's own CA.
-    logging.getLogger("rakhwala.actuator").info(
-        "actuator/info %s by %s (%s)", "ADMITTED" if ok else "refused",
-        x_client_identity or "no certificate", via)
-    if not ok:
-        # The reason is named. A door that answers 401 with one sentence for four different
-        # refusals makes the caller guess, and the guess is usually "my token is wrong" when
-        # the truth was "your certificate is for another world".
-        #
-        # AND THE STATUS NAMES THE SAME THING THE SENTENCE DOES. A certificate that the CA
-        # issued and nginx verified, refused here, is an AUTHORIZATION verdict and must not wear
-        # an AUTHENTICATION code. A caller that reads the code before the body — a shell wrapper
-        # does — would conclude its certificate never arrived and go looking at nginx, the trust
-        # store and the identity directory for a fault that is not there.
-        #
-        # The split is `via`, which distinguishes "presented a credential this door refused"
-        # from "presented nothing at all".
-        #
-        # 401 only where nothing was presented; 403 where something was and this door said no.
-        raise fastapi.HTTPException(
-            status_code=401 if via == actuator.NONE else 403, detail=why)
+@app.get("/actuator/info", dependencies=[fastapi.Depends(who_may.monitor)])
+async def actuator_info():
+    """What this process is and lacks: 503 where the ground has not handed it what the report needs."""
     try:
         # The report reads the checkout with git — subprocesses — so it runs on a thread this
         # process owns, never on the loop and never on the handler pool.
@@ -284,12 +224,12 @@ async def actuator_info(request: fastapi.Request, x_client_identity: str = fasta
         raise fastapi.HTTPException(status_code=503, detail=str(e))
 
 
-@app.get("/actuator/health")
+@app.get("/actuator/health", dependencies=[ANYONE])
 async def actuator_health():
     return actuator.health()
 
 
-@app.get("/health")
+@app.get("/health", dependencies=[ANYONE])
 async def health():
     """Alias — external monitors pull this path.
 
@@ -299,7 +239,7 @@ async def health():
     return actuator.health()
 
 
-@app.get("/v1/devices")
+@app.get("/v1/devices", dependencies=[ANYONE])
 async def devices():
     return catalog.build()
 
@@ -338,14 +278,10 @@ def _composition_503(e):
                                           content={"detail": str(e), "warming": _warming()})
 
 
-def _refusal(e):
-    """A refusal is a 4xx that NAMES its reason from the register, never a bare 400. It is the
-    act's outcome too: `accepted: false` with the refusal's name."""
-    return fastapi.HTTPException(status_code=409, detail={"accepted": False, "reason": e.reason,
-                                                          "detail": e.detail})
+_refusal = who_may.refusal
 
 
-@app.get("/v1/register")
+@app.get("/v1/register", dependencies=[ANYONE])
 async def register_all():
     try:
         return register.everything()
@@ -353,12 +289,12 @@ async def register_all():
         return _composition_503(e)
 
 
-@app.get("/v1/register/schema")
+@app.get("/v1/register/schema", dependencies=[ANYONE])
 async def register_schema():
     return register.schema()
 
 
-@app.get("/v1/register/devices")
+@app.get("/v1/register/devices", dependencies=[ANYONE])
 async def register_devices(fresh: bool = False):
     """`fresh=true`: the composition over the store's rows read now (the register job's publish,
     after its before-pass wrote); the families still compose from their held readings."""
@@ -382,14 +318,14 @@ async def register_devices(fresh: bool = False):
                       "types": u.get("categories") or []} for u in lost]}
 
 
-@app.get("/v1/register/houses")
+@app.get("/v1/register/houses", dependencies=[ANYONE])
 async def register_houses():
     """The homes, in the order pages show them: the code a device's `house` holds, what a person calls
     the home, and its position as `homes.json` writes it, or null."""
     return {"houses": homes.houses()}
 
 
-@app.get("/v1/register/partial")
+@app.get("/v1/register/partial", dependencies=[ANYONE])
 async def register_partial():
     """THE PARTIAL PAIR: the rows that composed, and per lost family its name, its
     reason and the types it fills. For `identity`, `command-check`, `register --check` and the
@@ -413,33 +349,32 @@ def _from_store(name, reader):
         raise fastapi.HTTPException(status_code=503, detail=str(e))
 
 
-@app.get("/v1/register/things")
+@app.get("/v1/register/things", dependencies=[ANYONE])
 async def register_things():
     """Physical items with no network presence — often the larger half of a home."""
     return _from_store("things", register.things)
 
 
-@app.get("/v1/register/artefacts")
+@app.get("/v1/register/artefacts", dependencies=[ANYONE])
 async def register_artefacts():
     """Data and documents. `writer: null` means nothing refreshes it."""
     return _from_store("artefacts", register.artefacts)
 
 
-@app.get("/v1/register/services")
+@app.get("/v1/register/services", dependencies=[ANYONE])
 async def register_services():
     """Outside accounts the houses depend on. Never a secret — auth_ref names a vault item."""
     return _from_store("services", register.services)
 
 
-@app.get("/v1/register/networks")
+@app.get("/v1/register/networks", dependencies=[ANYONE])
 async def register_networks():
     """The network segments that can be reached, and those established not to be."""
     return _from_store("networks", register.networks)
 
 
-@app.get("/v1/register/credentials")
-async def register_credentials(request: fastapi.Request,
-                               x_client_identity: str = fastapi.Header(default="")):
+@app.get("/v1/register/credentials", dependencies=[fastapi.Depends(who_may.credentials)])
+async def register_credentials():
     """Secret-store item NAMES, never secrets — and an IDENTITY family, unlike every other read here.
 
     Open reads are for a page showing which devices exist. This endpoint is a different
@@ -449,30 +384,26 @@ async def register_credentials(request: fastapi.Request,
     on the identity listener; an absent identity is refused `not-admitted`, any other
     name `wrong-world` by name.
     """
-    identity = require_identity(request, x_client_identity)
-    why = ownership.admit("credentials", identity)
-    if why:
-        raise _refusal(register.Refused("wrong-world", why))
     return _from_store("credentials", register.credentials)
 
 
-@app.get("/v1/register/endpoints")
+@app.get("/v1/register/endpoints", dependencies=[ANYONE])
 async def register_endpoints():
     """Doors that answer with machine-readable data, whether or not anything drives them."""
     return _from_store("endpoints", register.endpoints)
 
 
-@app.get("/v1/register/device_types")
+@app.get("/v1/register/device_types", dependencies=[ANYONE])
 async def register_device_types():
     return {"device_types": register.device_types()}
 
 
-@app.get("/v1/register/drivers")
+@app.get("/v1/register/drivers", dependencies=[ANYONE])
 async def register_drivers():
     return {"drivers": register.drivers()}
 
 
-@app.get("/v1/register/knowledge")
+@app.get("/v1/register/knowledge", dependencies=[ANYONE])
 async def register_knowledge():
     return {"knowledge": register.knowledge()}
 
@@ -488,7 +419,7 @@ async def register_knowledge():
 # not have a page refresh ask the houses' gateways.
 
 
-@app.get("/v1/grid")
+@app.get("/v1/grid", dependencies=[ANYONE])
 async def category_grid(read: bool = True):
     try:
         return grid.build(read=read)
@@ -515,23 +446,23 @@ def _estate_or_503(fn, *a):
         raise fastapi.HTTPException(status_code=503, detail=str(e))
 
 
-@app.get("/v1/estate")
+@app.get("/v1/estate", dependencies=[ANYONE])
 async def estate_all():
     return _estate_or_503(estate.everything)
 
 
-@app.get("/v1/estate/kinds")
+@app.get("/v1/estate/kinds", dependencies=[ANYONE])
 async def estate_kinds():
     return _estate_or_503(estate.kinds)
 
 
-@app.get("/v1/estate/gaps")
+@app.get("/v1/estate/gaps", dependencies=[ANYONE])
 async def estate_gaps():
     """What nobody could find, by the entry that should have carried it."""
     return _estate_or_503(estate.gaps)
 
 
-@app.get("/v1/estate/entry/{key:path}")
+@app.get("/v1/estate/entry/{key:path}", dependencies=[ANYONE])
 async def estate_entry(key: str):
     try:
         return estate.entry(key)
@@ -541,7 +472,7 @@ async def estate_entry(key: str):
         raise fastapi.HTTPException(status_code=404, detail=f"no estate entry '{key}'")
 
 
-@app.get("/v1/estate/{kind}")
+@app.get("/v1/estate/{kind}", dependencies=[ANYONE])
 async def estate_of_kind(kind: str):
     try:
         return estate.of_kind(kind)
@@ -565,37 +496,19 @@ def _resolve_key(key):
     return register.find_key(key)
 
 
-async def _fresh_read(identity, device=None, key=None, floor=""):
-    """`state(key, fresh=true)` on an owning instance, for an admitted identity: the
-    world wall, then the vendor paid on the reach's queue. THE SETTLE READ:
-    the floor waived, for the settle measurement after landing — admitted as `act` is and to
-    nothing else, never served held."""
+async def _fresh_read(device=None, key=None, floor=""):
+    """`state(key, fresh=true)` on an owning instance: the owner's own read, `floor=waived` for the settle measurement
+    after landing. Who may ask was decided at the door (who_may.py)."""
     import owner
     if owner.runtime() is None:
         raise _refusal(register.Refused(
             "not-owner", "this instance owns no reach; its fresh reads are the front's"))
-    waived = floor == "waived"
-    if floor and not waived:
-        raise _refusal(register.Refused("bad-parameter", f"floor={floor!r}: the one value is "
-                                                         f"`waived`"))
-    why = ownership.admit("act" if waived else "fresh", identity)
-    if why:
-        raise _refusal(register.Refused("wrong-world", why))
     try:
         if device is None:
             device = _resolve_key(key)
-        return await owner.fresh_state(device, floor=not waived)
+        return await owner.fresh_state(device, floor=floor != "waived")
     except register.Refused as e:
         raise _refusal(e)
-
-
-def _held_arm_retired(fresh, held):
-    """The identity family serves the fresh read alone: `fresh=false` names the
-    anonymous family that serves the held reading."""
-    if not fresh:
-        raise _refusal(register.Refused(
-            "bad-parameter", f"fresh=false: this family serves the fresh read alone; the held "
-                             f"reading is the anonymous {held}"))
 
 
 async def _forward_fresh(key):
@@ -612,7 +525,7 @@ async def _forward_fresh(key):
         raise fastapi.HTTPException(status_code=503, detail=str(e))
 
 
-@app.get("/v1/state")
+@app.get("/v1/state", dependencies=[ANYONE])
 async def keyless_state():
     """`state()` with no key: every held reading of every device with its `as_of`,
     from memory, paying no vendor — the partial shape: each lost family named with its reason,
@@ -634,7 +547,7 @@ async def keyless_state():
         return _composition_503(e)
 
 
-@app.get("/v1/attention")
+@app.get("/v1/attention", dependencies=[ANYONE])
 async def attention_calls():
     """The devices whose own held readings say they need a person, each with why in plain words. From memory, paying no vendor."""
     import attention
@@ -648,7 +561,7 @@ async def attention_calls():
     return attention.calls(rows, state)
 
 
-@app.get("/v1/state/by-key/{key:path}")
+@app.get("/v1/state/by-key/{key:path}", dependencies=[ANYONE])
 async def device_state_by_key(key: str, fresh: bool = False, driver: str | None = None):
     """One key's held reading, anonymous. `fresh=true` is refused
     `bad-parameter`: the fresh read is the identity family `GET /v1/act/by-key/{key}`.
@@ -677,7 +590,7 @@ async def device_state_by_key(key: str, fresh: bool = False, driver: str | None 
         return _composition_503(e)
 
 
-@app.get("/v1/state/{device_name}")
+@app.get("/v1/state/{device_name}", dependencies=[ANYONE])
 async def device_state(device_name: str):
     try:
         return act.state(device_name)
@@ -687,72 +600,39 @@ async def device_state(device_name: str):
         return _composition_503(e)
 
 
-class ActRequest(pydantic.BaseModel):
-    # BY KEY OR BY NAME: `key` is resolved exactly, before the name arm a person
-    # uses, and a key no device carries is `no-such-device`. A rule acts by key.
-    key: str | None = None
-    device: str | None = None
-    verb: str
-    params: dict = {}
-    route: str | None = None
-    confirm: bool = False
-    wait: bool = True
-    # The caller's own word for what it is (`arrive`, `presence`, `command-check`), recorded on
-    # the ledger row beside the admitted identity and never read for admission.
-    by: str = "act-door"
-    # A SPAN IN SECONDS FROM THE DOOR'S RECEIPT, tested at every take before the
-    # write. Absent, it is the action's default — its per-reach ceiling less the terms after the
-    # write take — or, where that ceiling is not yet computed, never dropped.
-    deadline: float | None = None
-
-
 @app.get("/v1/act/by-key/{key:path}")
-async def read_state_by_key(key: str, request: fastapi.Request, fresh: bool = True,
-                            floor: str = "", x_client_identity: str = fastapi.Header(default="")):
+async def read_state_by_key(key: str, floor: str = "",
+                            _identity: str | None = fastapi.Depends(who_may.fresh_read_or_front)):
     """`state(key, fresh=true)` by key — the fresh read's identity family, the
     floor-waived arm with it. A NO-REACH INSTANCE FORWARDS BEFORE ADMISSION: it selects on
     the owned set, and an empty one forwards to the front's same family presenting this
     instance's own identity pair; the front decides."""
-    _held_arm_retired(fresh, "GET /v1/state/by-key/{key}")
     if not ownership.owned():
         return await _forward_fresh(key)
-    identity = require_identity(request, x_client_identity)
-    return await _fresh_read(identity, key=key, floor=floor)
+    return await _fresh_read(key=key, floor=floor)
 
 
 @app.get("/v1/act/{device_name}")
-async def read_state(device_name: str, request: fastapi.Request, fresh: bool = True,
-                     floor: str = "", x_client_identity: str = fastapi.Header(default="")):
+async def read_state(device_name: str, floor: str = "", _identity: str = fastapi.Depends(who_may.fresh_read)):
     """`state(key, fresh=true)` by name — the fresh read alone; a device's
     held read is the anonymous `/v1/state/{device}`. A no-reach
     instance answers `not-owner` before admission; it forwards by key alone."""
-    _held_arm_retired(fresh, "GET /v1/state/{device}")
-    if not ownership.owned():
-        raise _refusal(register.Refused(
-            "not-owner", "this instance owns no reach; its fresh read forwards by key, at "
-                         "GET /v1/act/by-key/{key}"))
-    identity = require_identity(request, x_client_identity)
     try:
         device = register.find_device(device_name)
     except register.Refused as e:
         raise _refusal(e)
     except (register.Unreachable, register.NotConfigured) as e:
         return _composition_503(e)
-    return await _fresh_read(identity, device=device, floor=floor)
+    return await _fresh_read(device=device, floor=floor)
 
 
-@app.get("/v1/recording")
-async def recording(request: fastapi.Request, x_client_identity: str = fastapi.Header(default="")):
+@app.get("/v1/recording", dependencies=[fastapi.Depends(who_may.recording)])
+async def recording():
     """`recording()`: per reach, the latest raw answer for every recording
     key it has exchanged, each with its own `as_of`, substituted — the bytes each driver parsed.
     It moves nothing and pays no vendor. An identity family: the owning agent from any
     world, this instance's own name from its own world; an absent identity — every caller at the
     anonymous listener — refused `not-admitted`."""
-    identity = require_identity(request, x_client_identity)
-    why = ownership.admit_recording(identity)
-    if why:
-        logging.getLogger("rakhwala").info("recording refused: %s", why)
-        raise _refusal(register.Refused("not-admitted", why))
     import owner
     return owner.recording()
 
@@ -777,40 +657,13 @@ async def _act_on_the_door(body, identity, received):
 
 
 @app.post("/v1/act")
-async def do_act(body: ActRequest, request: fastapi.Request,
-                 x_client_identity: str = fastapi.Header(default=""),
-                 authorization: str = fastapi.Header(default="")):
+async def do_act(body: who_may.ActRequest, request: fastapi.Request,
+                 identity: str = fastapi.Depends(who_may.act)):
     """One call, one device, one verb. See ACT-API.md for the contract."""
-    import time as _t
-    received = _t.monotonic()
-    # A NO-REACH INSTANCE REFUSES `not-owner` BEFORE RESOLVING THE KEY: before any
-    # admission, with the composition unheld, and it forwards nothing.
-    if not ownership.owned():
-        why = ("this instance owns no reach, so it writes no device — an act is the owner's, "
-               "and this instance forwards none")
-        act._journal_refusal("not-owner", body.key or body.device, body.verb, why)
-        raise _refusal(register.Refused("not-owner", why))
-    if authorization.strip():
-        # A PERSON'S ACT: a bearer is
-        # admitted by person.py or refused — never downgraded to the listener's identity. The world
-        # wall is the token's issuer, so ownership.admit's rakhwala@<world> comparison is not asked.
-        import person
-        try:
-            identity = person.admit(authorization)
-        except person.NotAdmitted as e:
-            act._journal_refusal("not-admitted", body.key or body.device, body.verb, str(e))
-            raise _refusal(register.Refused("not-admitted", str(e)))
-    else:
-        identity = require_identity(request, x_client_identity, verb=body.verb,
-                                    target=body.key or body.device)
-        why = ownership.admit("act", identity)
-        if why:
-            act._journal_refusal("wrong-world", body.key or body.device, body.verb, why)
-            raise _refusal(register.Refused("wrong-world", why))
     # THE ENTRY RUNS ON A TASK OF THE DOOR'S OWN, DETACHED FROM THE REQUEST: once
     # the write is out the act runs to its verify whoever is listening, and its outcome is the
     # ledger row's. A caller that leaves cancels nothing.
-    task = _detach(_act_on_the_door(body, identity, received))
+    task = _detach(_act_on_the_door(body, identity, request.state.received))
     try:
         return await asyncio.shield(task)
     except register.Refused as e:
@@ -821,3 +674,6 @@ async def do_act(body: ActRequest, request: fastapi.Request,
     except (register.Unreachable, register.NotConfigured) as e:
         # A MISSING VALUE MUST NOT SURFACE AS A BARE 500: 503, named.
         raise fastapi.HTTPException(status_code=503, detail=str(e))
+
+
+who_may.every_door(app)      # a door that does not say who may use it stops the program here

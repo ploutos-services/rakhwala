@@ -1776,7 +1776,7 @@ def act(device_name, verb, params=None, route_kind=None, confirm=False, wait=Tru
 . `identity` is the caller's certificate name where one was presented; an act
     from another world is refused `wrong-world` before anything is resolved. Called
     in-process with none, the caller is this process itself, `rakhwala@<own world>`; the door's
-    callers are admitted by the listener (main.require_identity) and an absent identity there is
+    callers are admitted by the listener (who_may.require_identity) and an absent identity there is
     refused before this is reached.
 
     Refusals raise before anything fires and are deliberately NOT recorded — the ledger answers

@@ -126,7 +126,7 @@ class WattBoxWire:
                 s.sendall(b"!Exit\n")
                 self.exits += 1
             except OSError:
-                pass
+                pass   # the box closed first, and this must not replace the error
             s.close()
             if self.recorder is not None and segments:
                 sends = [seg[0] for seg in segments]

@@ -83,7 +83,7 @@ class SamsungWire(wire_http.HttpWire):
             try:
                 raw.close()
             except OSError:
-                pass
+                pass   # the exchange is over; a set that is gone cannot be closed
 
     def wake(self, cls, mac, address):
         """One magic packet for `mac`, to the /24's broadcast and to the set's own address. UDP

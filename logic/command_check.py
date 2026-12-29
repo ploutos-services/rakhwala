@@ -142,7 +142,7 @@ class Walk:
                 try:
                     self.ask("        did you SEE it change? press Enter to restore it: ")
                 except EOFError:
-                    pass
+                    pass   # nobody is at the keyboard; the light is restored all the same
             r2 = self.act(key, verb, {param: current}, by="command-check")
             if not r2.get("accepted"):
                 self.out(f"        RESTORE FAILED {r2.get('reason')}")

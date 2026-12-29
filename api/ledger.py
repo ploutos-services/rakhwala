@@ -238,7 +238,7 @@ def _decoded(row):
             try:
                 row[k] = json.loads(v)
             except ValueError:
-                pass
+                pass   # a cell that is no JSON is given as the text it is
     return row
 
 

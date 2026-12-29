@@ -111,7 +111,8 @@ try:
 
     # ── the actuator route logs the rail at all, graded from the source ──────────────
     src = pathlib.Path("api/main.py").read_text()
-    check("the actuator route logs its rail", "actuator/info %s by %s" in src)
+    check("the actuator route's policy logs its rail",
+          "actuator/info %s by %s" in pathlib.Path("api/who_may.py").read_text())
     check("and the wiring is called at startup, not at import",
           "attach_app_logging()" in src.split("@app.on_event(\"startup\")")[1][:900])
 finally:

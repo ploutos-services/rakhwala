@@ -1,8 +1,8 @@
 """rakhwala's rows, kept in khajana: save this, get that (design rakhwala-khajana).
 
-THE ONE MODULE THAT SPEAKS TO khajana. Every other module saves and gets rows through the functions
-of register_publish, estate_publish and ledger, which call this one; nobody else knows khajana's
-address, its key, its marks or its answers.
+THE ONE MODULE THAT SAVES AND GETS A ROW. Every other one asks it, most of them through the functions
+of register_publish, estate_publish and ledger. Nobody else knows khajana's marks or its answers, or
+presents a key to it. Health and the checks read its address, and the checks whether a key is set.
 
     a row        a dict of the table's columns, every one named, an empty one None. A time is
                  text with its offset; a column marked `holds: json` is the JSON as text

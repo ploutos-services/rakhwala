@@ -222,7 +222,7 @@ def _parse(identity):
 def admit_recording(identity, own_world=None):
     """None when the caller is admitted to `recording()`, else the refusal.
 
-    The identity is the one the listener admitted (main.require_identity): the program homes.json
+    The identity is the one the listener admitted (who_may.require_identity): the program homes.json
     names, from any world, and this instance's own name from its own world; every other name refused by name.
     What it buys is the substituted answers, which carry no credential and no session value."""
     if not identity:

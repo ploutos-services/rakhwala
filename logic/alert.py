@@ -196,4 +196,4 @@ def _alert_log(result, text):
     try:
         print(line, flush=True)
     except (OSError, ValueError):
-        pass
+        pass   # the log line itself cannot be written, so there is nowhere to say so
