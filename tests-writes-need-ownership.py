@@ -224,8 +224,6 @@ NOT_A_DEVICE_WRITE = {
     "adc.close_stream": "cancels the owner's stream task; it moves nothing",
     "adc.run": "submits a coroutine to the reach's own loop and waits — the gated verbs it "
                "carries are graded by name",
-    "somfy.commands_of": "lists the commands a device declares it supports — a read of a dict "
-                         "the gateway already returned, with no wire call of its own",
 }
 DRIVERS = ["adc", "bluos", "eero", "hue", "integra", "lutron", "miele", "nexia", "pentair", "powerview",
            "ring", "samsung", "smarthq", "smartthings", "somfy", "sony", "tcc", "tesla", "tuya"]

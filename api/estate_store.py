@@ -293,27 +293,6 @@ def lease_addresses(fresh=False):
     return dict(out)
 
 
-def lease_sites(fresh=False):
-    """MAC -> site of the lease `lease_addresses` resolves, by the same order.
-
-    A DEVICE'S HOUSE IS WHERE ITS ADDRESS IS. The composition took the house from
-    the sweep's MAC row — where a sweep last SAW the device — and the address from the
-    lease table would serve a laptop that travels (leased at one home, last swept at the other)
-    as a device of one home with an address in the other. The lease table is the
-    authoritative registry and the sweep replaces each site's leases nightly, so the
-    house follows the same row the address came from.
-    """
-    held = _leases_rows(fresh).get("sweep_leases")
-    if held is None:
-        raise StoreUnavailable("the store answered without a 'sweep_leases' set")
-    out = {}
-    for r in sorted((_shape("sweep_leases", r) for r in held), key=_address_order):
-        mac = (r.get("mac") or "").upper()
-        if mac and r.get("address") and r.get("site"):
-            out[mac] = r["site"]
-    return out
-
-
 # ── the one set that cannot move yet ───────────────────────────────────────────────────
 
 def item_types(fresh=False):

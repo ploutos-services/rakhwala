@@ -29,7 +29,7 @@ DEVICE_COLUMNS = ("key", "name", "house", "room", "type", "vendor", "model", "fi
 # THE COLUMNS ARE schema.json's (`tables`), read through keep.py, so the publish, the flattener, the
 # unknown-key note and the store reader cannot each keep their own list.
 ROUTE_COLUMNS = keep.columns("ha_device_route")
-TYPE_COLUMNS = ("type", "headline", "label", "state", "actions", "comment")
+
 DRIVER_COLUMNS = keep.columns("ha_driver")
 KNOWLEDGE_COLUMNS = ("subject", "fact", "probe", "measured", "source", "superseded_by")
 
@@ -978,28 +978,3 @@ def _send(corrections, timeout, done):
         else:
             reply = patch_row(c["table"], row_key, changes, timeout=timeout)
         done.append((c, reply))
-
-
-def correction_cells(path=None):
-    """[(row address, column)] every declared correction is going to change.
-
-    The address is the declared `key` string, or — for a composite `match` — the tuple of
-    its values, sorted by column name.
-
-    For a check that must tell a PENDING correction apart from real drift. Returns the pairs
-    rather than the values, because the caller is deciding whether a complaint is expected,
-    not whether it is right — and handing it the values would invite it to accept a store
-    that merely looks close.
-    """
-    out = []
-    for c in declared_corrections(path):
-        # A `match` correction yields its VALUES as a tuple, not the rendered address: the
-        # caller compares against a row identity the compare printed as a tuple, and
-        # "house=A+name=A device LAN" is not a substring of "('A', 'A device LAN')".
-        # Values are what both sides actually share.
-        m = c.get("match")
-        addr = tuple(m[k] for k in sorted(m)) if m else c.get("key")
-        for col in (c.get("columns") or {c.get("column"): None}):
-            if col:
-                out.append((addr, col))
-    return out

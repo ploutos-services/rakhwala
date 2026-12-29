@@ -1667,28 +1667,6 @@ def depth_reports(devices, reach_rows):
             and int(r["depth_ceiling"]) < depths[k]]
 
 
-def range_problems(type_row, state):
-    """[(field, value, range)] — every served value outside its declared range.
-
-    The grammar: a `|` range on a string, enum or integer field is graded by equality of the
-    served value's string form against the split; a range ending in `…` is open and grades
-    nothing; a boolean's range is its datatype's. A null is the field's `nullable`, graded in
-    later, and is not this grade's.
-    """
-    out = []
-    for f in (type_row or {}).get("state") or []:
-        rng = f.get("range")
-        if not rng or "|" not in rng or f.get("datatype") == "boolean" \
-                or rng.rstrip().endswith("…"):
-            continue
-        value = (state or {}).get(f["field"])
-        if value is None:
-            continue
-        if str(value) not in {o.strip() for o in rng.split("|")}:
-            out.append((f["field"], value, rng))
-    return out
-
-
 class Refused(Exception):
     """An action the register will not attempt, with the reason it names.
 

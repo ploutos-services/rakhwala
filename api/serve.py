@@ -14,8 +14,6 @@ import logging
 import os
 import socket
 
-BIND_NEED = "RAKHWALA_API_BIND"
-
 
 class NotConfigured(Exception):
     """The bind need, or one of the identity listener's, is unset or unusable."""

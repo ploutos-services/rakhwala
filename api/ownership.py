@@ -62,10 +62,6 @@ class NotOwner(Exception):
     reason = "not-owner"
 
 
-class NotHanded(Exception):
-    """A need the selector reads at start was not handed, or was handed malformed. Named."""
-
-
 # The reach of the route the door is about to use, set by act._call around every driver call
 # so a gate inside a driver module asks ownership of the reach the register named — never a
 # reach a driver module would have to spell itself.
@@ -207,9 +203,6 @@ def assert_may_write(action):
 
 
 # ── THE WORLD WALL ─────────────────────────────────────────────────────────────────────────────
-
-class WrongWorld(Exception):
-    reason = "wrong-world"
 
 
 def _parse(identity):

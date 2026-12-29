@@ -58,10 +58,3 @@ def store_world_verdict():
                        f"{theirs!r}. Refused: a ground reading another world's store is that "
                        f"world with a different name on it")
     return True, f"this copy is {mine!r} and so is the store it was handed"
-
-
-def assert_store_world():
-    """Raise unless this copy may read the store it was handed."""
-    ok, why = store_world_verdict()
-    if not ok:
-        raise StoreWorldRefusal(why)

@@ -75,11 +75,6 @@ def devices(w, address, token):
     return _call(w, "members", address, token, "/setup/devices")
 
 
-def commands_of(device):
-    return [c["commandName"] for c in
-            ((device.get("definition") or {}).get("commands") or [])]
-
-
 def execute(w, address, token, device_url, command):
     """Fire one command. Returns the gateway's exec id.
 

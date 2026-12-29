@@ -76,36 +76,6 @@ JSON_COLUMNS = {
     "sweep_leases": ("undecodable",),
 }
 
-# What identifies a row within its set, so a sent row matches a stored one whatever the order.
-# `sweep_leases` is keyed on the address too: a machine holds a static lease on its wired address
-# and a dynamic one from the same interface, so (site, mac) names two real rows.
-IDENTITY = {
-    "things": ("house", "name"),
-    "networks": ("house", "name"),
-    "endpoints": ("house", "name"),
-    "artefacts": ("name",),
-    "services": ("house", "name"),
-    "credentials": ("key",),
-    "entries": ("kind", "key"),
-    "item_types": ("type",),
-    "sweep_macs": ("mac",),
-    "sweep_leases": ("site", "mac", "address"),
-    "sweep_identity": ("mac",),
-}
-
-# EVERY COLUMN IS CURATED HERE, and that is the difference from the register five. There,
-# a device's ip and firmware are DISCOVERED — the sweep owns them and they legitimately
-# move between one publish and the next, so a difference is drift and not a defect. These
-# ten are written from files a person maintains, so a column that differs is a real
-# disagreement and nothing about them is allowed to drift silently.
-#
-# The exception proves it: sweep_macs and sweep_leases are discovered end to end, but they
-# are also rewritten wholesale by the job that discovers them — so at the moment of the
-# read-back the store must equal what was just sent, column for column, or something is
-# wrong with the write and not with the world.
-CURATED = {name: cols for name, cols in COLUMNS.items()}
-
-
 
 # ── flattening ─────────────────────────────────────────────────────────────────────────
 

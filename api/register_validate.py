@@ -450,29 +450,6 @@ def refused_names(refusals):
     return seen
 
 
-def null_refusals(type_row, reading):
-    """[(field, why)] — a served null graded by the field's `nullable`.
-
-    `reading` maps a field to its value, or to the triple `(value, as_of, source)`. A null on a
-    `nullable: false` field is red; on `nullable: true` it is a value. A null whose `as_of` is
-    null is an ABSENCE — no reading exists, its source says why — and is outside this grade.
-    This grades the readings it is handed."""
-    out = []
-    for f in (type_row or {}).get("state") or []:
-        if f.get("field") not in (reading or {}):
-            continue
-        got = reading[f["field"]]
-        if isinstance(got, (tuple, list)) and len(got) == 3:
-            value, as_of, _source = got
-            if value is None and as_of is None:
-                continue
-        else:
-            value = got
-        if value is None and not f.get("nullable"):
-            out.append((f["field"], "served null on a field declared `nullable: false`"))
-    return out
-
-
 # ── what is reported and never refused ────────────────────────────────────────────────
 
 def _carried(driver, type_name, fields):

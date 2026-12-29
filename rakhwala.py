@@ -139,33 +139,6 @@ def guard_output():
     if not isinstance(sys.stderr, _RedactingWriter):
         sys.stderr = _RedactingWriter(sys.stderr)
 
-def _credential_row(name, hint):
-    """One check row for a credential need, judged by ownership.
-
-    A check reports a missing input whose need carries a `reach` this instance does not own as
-    `not-owned`, GREEN, by name, in every world: the render withholds a reach's credentials where
-    placement does not own it, so its absence there is the design working. A need whose reach is
-    owned, or that carries none, is graded as before — set, or not set with the hint.
-    """
-    import json as _j
-    reach = None
-    try:
-        for r in _j.loads((FOLDER / "service.json").read_text()).get("requires", []):
-            if r.get("key") == name:
-                reach = r.get("reach")
-    except (OSError, ValueError):
-        reach = None
-    if reach:
-        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "api"))
-        import ownership
-        ownership.reset()
-        if not ownership.owns(reach):
-            return (f"env:{name}", True,
-                    (f"not-owned — {reach} is not this instance's reach, so its credential is "
-                    f"not rendered here"))
-    ok = bool(os.environ.get(name))
-    return (f"env:{name}", ok, "set" if ok else f"not set — {hint}")
-
 
 def cmd_solar_day(argv):
     DOC = """One solar_day row per CT per day, derived from history.
@@ -705,34 +678,6 @@ class _CheckTape:
             if inside:
                 red.append(line)
         return red
-
-
-def _cell_is_pending(problem, pending):
-    """Is this row-for-row complaint about a cell a declared correction is going to change?
-
-    Matched on the row ADDRESS and the COLUMN both, never on the address alone: a correction
-    to one column of a row must not excuse a real mismatch in another column of the same row,
-    which is how a narrow allowance becomes a blanket one.
-
-    TWO ADDRESS SHAPES, because the tables have two. A `key` correction (ha_device,
-    ha_estate_entry — the only two with a column of that name) is a string that appears in
-    the complaint. A `match` correction is a tuple of natural-key VALUES, and those are
-    compared against the row identity the compare printed — the "on row (...)" segment
-    alone, never the whole line, so a value that happens to occur inside a notes column
-    cannot excuse a cell nobody declared.
-    """
-    import re
-    m = re.search(r"on row \((.*?)\):", problem)
-    ident = m.group(1) if m else ""
-    for key, col in pending:
-        if not key or f".{col} differs" not in problem:
-            continue
-        if isinstance(key, tuple):
-            if ident and all(str(v) in ident for v in key):
-                return True
-        elif key in problem:
-            return True
-    return False
 
 
 def publish_sweep_to_store(site, live, merge_rows, leases=None, echo=print):

@@ -280,10 +280,5 @@ def socket_row(out):
     return True
 
 
-def timeout_for(key, verb):
-    """What `act()` would set as its timeout — printed by a check, graded by the suite."""
-    return ceiling(key, verb)
-
-
 def quote(key):
     return urllib.parse.quote(key, safe="")

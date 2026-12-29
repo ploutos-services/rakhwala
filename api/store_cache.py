@@ -41,10 +41,6 @@ import fault_log
 logger = fault_log.logger
 
 
-class Slow(Exception):
-    """The store did not answer in the budget. Raised by a reader, never by this module."""
-
-
 # Serving mode: set by the serving process's startup hook before any hold is started. In a
 # one-shot process (the default) a hold with nothing held reads once for its caller.
 SERVING = {"on": False}
