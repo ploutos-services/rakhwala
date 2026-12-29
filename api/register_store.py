@@ -1,6 +1,6 @@
 """The curated register, read from the store.
 
-It turns the store's rows back into the shapes `register.py` composes from.
+It turns the store's rows back into the shapes `compose.py` composes from.
 
 WHAT THIS IS NOT. It is not a second authority. The store is the only one:
 a person's word is saved there and lies over what the nightly publish writes.

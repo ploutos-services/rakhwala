@@ -6,9 +6,12 @@ where the secrets are is not.
 import asyncio
 import functools
 
+import compose
 import door_app
 import fastapi
+import gateway_members
 import grid
+import refusals
 import register
 import who_may
 
@@ -19,8 +22,8 @@ import request_trace
 @door_app.app.get("/v1/register", dependencies=[door_app.ANYONE])
 async def register_all():
     try:
-        return register.everything()
-    except (register.Unreachable, register.NotConfigured) as e:
+        return compose.everything()
+    except (refusals.Unreachable, refusals.NotConfigured) as e:
         return door_app._composition_503(e)
 
 
@@ -37,18 +40,18 @@ async def register_devices(fresh: bool = False):
         if fresh:
             # It reads the store before it composes, so it runs off the event loop.
             rows, lost = await asyncio.get_running_loop().run_in_executor(
-                door_app._OWN_THREADS, request_trace.carried(functools.partial(register.devices_whole,
+                door_app._OWN_THREADS, request_trace.carried(functools.partial(compose.devices_whole,
                                                                       fresh=True)))
         else:
-            rows, lost = register.devices_whole()
-    except (register.Unreachable, register.NotConfigured) as e:
+            rows, lost = compose.devices_whole()
+    except (refusals.Unreachable, refusals.NotConfigured) as e:
         # A store that did not answer is named, never silently omitted -- a short list
         # and a complete list must not look the same.
         return door_app._composition_503(e)
     # A GATEWAY THAT DID NOT ANSWER IS NAMED IN `lost` and its rows are the store's last
     # publish, each marked `$held` -- the answer is whole either way. Another server's
     # gateway is no loss: `another_servers` names it, and its rows are marked `$another_server`.
-    return {"devices": rows, "another_servers": register.another_servers(),
+    return {"devices": rows, "another_servers": gateway_members.another_servers(),
             "lost": [{"family": u.get("family"), "reason": u.get("detail"),
                       "types": u.get("categories") or []} for u in lost]}
 
@@ -67,10 +70,10 @@ async def register_partial():
     grid — readers that run to the end with one family dark and name it. The `register` job's
     publish reads `/v1/register/devices`, where a lost family is its stored rows."""
     try:
-        rows, lost = register.devices_partial()
-    except (register.Unreachable, register.NotConfigured) as e:
+        rows, lost = compose.devices_partial()
+    except (refusals.Unreachable, refusals.NotConfigured) as e:
         return door_app._composition_503(e)
-    return {"devices": rows, "another_servers": register.another_servers(),
+    return {"devices": rows, "another_servers": gateway_members.another_servers(),
             "lost": [{"family": u.get("family"), "reason": u.get("detail"),
                       "types": u.get("categories") or []} for u in lost]}
 
@@ -80,7 +83,7 @@ def _from_store(name, reader):
     a 503 naming it — never an empty list that reads as an empty house."""
     try:
         return {name: reader()}
-    except register.Unreachable as e:
+    except refusals.Unreachable as e:
         raise fastapi.HTTPException(status_code=503, detail=str(e))
 
 
@@ -147,9 +150,9 @@ async def register_knowledge():
 async def category_grid(read: bool = True):
     try:
         return grid.build(read=read)
-    except register.NotConfigured as e:
+    except refusals.NotConfigured as e:
         raise fastapi.HTTPException(status_code=503, detail=str(e))
-    except register.Unreachable as e:
+    except refusals.Unreachable as e:
         # A gateway that did not answer is NAMED. A short grid and a complete one must not
         # look the same -- the same rule /v1/register/devices already applies.
         raise fastapi.HTTPException(status_code=503, detail=str(e))

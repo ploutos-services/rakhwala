@@ -33,6 +33,9 @@ import datetime
 import json
 
 import act
+import compose
+import gateway_members
+import refusals
 import register
 
 import fault_log
@@ -240,7 +243,7 @@ def _read_one(device, types):
         return row
     try:
         state = act.state_of(device)
-    except register.Refused as e:
+    except refusals.Refused as e:
         row["unread"] = f"{e.reason}: {e.detail}"
         row["unread_scope"] = "device"
         return row
@@ -332,7 +335,7 @@ def build(read=True, houses=homes.NAMES, include_gateway_children=True):
     # the network, hiding every device that has nothing behind it. This page's entire
     # premise is that a cell with nothing in it is never a blank, so it is the one caller
     # that can be told the truth in parts: what composed renders, what did not is named.
-    devices, unreachable = register.devices_partial(
+    devices, unreachable = compose.devices_partial(
         include_shades=include_gateway_children, include_hue=include_gateway_children,
         include_lutron=include_gateway_children, include_somfy=include_gateway_children,
         include_enphase=include_gateway_children)
@@ -421,7 +424,7 @@ def build(read=True, houses=homes.NAMES, include_gateway_children=True):
         "unreachable": unreachable,
         # The gateways another server owns: their devices are here as stored, each unread with
         # `not-owner`, and the server that owns them has their readings.
-        "another_servers": register.another_servers(),
+        "another_servers": gateway_members.another_servers(),
         "categories": out,
         "declared_but_absent": [{"category": c, "label": labels[c],
                                  "page_types": page_types.get(c, []),

@@ -45,7 +45,7 @@ COLUMNS = {
                     "notes", "source"),
     "entries": ("kind", "key", "name", "as_of", "register_ref", "relations", "attrs",
                 "gaps", "source"),
-    # `register_type` is the field register.py reads to decide what a device IS — _classify
+    # `register_type` is the field the register reads to decide what a device IS — _classify
     # returns spec["register_type"] — so a set without it is worth nothing.
     "item_types": ("type", "match", "note", "register_type"),
     # `hostname` and `note`: the reverse DNS name the sweep saw, a

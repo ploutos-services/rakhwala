@@ -17,8 +17,8 @@ def _type_fields(type_name):
 
 def _take_members(reach, tmpl, deadline=None):
     """One members read on the reach — the cycle's, or a fresh read's — held as the one copy."""
-    import register
-    value = exchanges._on_reach(reach, register.read_members, tmpl, deadline=deadline)
+    import gateway_members
+    value = exchanges._on_reach(reach, gateway_members.read_members, tmpl, deadline=deadline)
     prev = reach.members
     if prev is not None and prev["value"] == value:
         # THE SAME MEMBERS, RE-STAMPED IN PLACE: the composition's memo keys on the reading's
@@ -106,9 +106,9 @@ def _gateway_from_members(reach, device):
 def _lamps_from_members(reach, driver_name):
     """EVERY LAMP'S READING FROM THE MEMBERS READING, after a command to the whole bridge: no lamp
     is served as it was before the command until the cycle reaches it."""
+    import compose
     import hue
-    import register
-    rows, _lost = register.devices_partial()
+    rows, _lost = compose.devices_partial()
     for d in _devices_on(reach.key, rows):
         got = hue.lamp_state(reach.members["value"], (d.get("ids") or {}).get("gateway_id"))
         if d.get("type") == "light" and got is not None:

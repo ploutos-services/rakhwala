@@ -28,10 +28,14 @@ os.environ["RAKHWALA_REACH_DIRECTORY"] = "{}"
 
 import act
 import acts
+import compose
 import entry
+import gateway_keys
+import gateway_members
 import hue
 import listings
 import ownership
+import refusals
 import register
 import register_store
 import wire
@@ -93,7 +97,7 @@ ACTION = next(a for a in TYPE["actions"] if a["verb"] == "lights_off")
 ROUTE = {"kind": "direct", "driver": "hue", "address": ADDR, "auth_env": "HUE_KEY_SUITE", "reach": REACH}
 DEVICE = {"key": "mac:02:00:00:00:00:01", "name": "Cottage bridge", "type": "hue-bridge", "controllable": True,
           "ids": {"gateway_id": None}, "network": {}, "routes": [ROUTE]}
-register.hue_key = lambda env: KEY
+gateway_keys.hue_key = lambda env: KEY
 
 
 def send(bridge, reach=REACH):
@@ -114,7 +118,7 @@ for kind in ("On/Off plug-in unit", "Smart plug"):
     try:
         send(b)
         check(f"a bridge that holds a plug ({kind}) is refused", False)
-    except register.Refused as e:
+    except refusals.Refused as e:
         check(f"a bridge that holds a plug ({kind}) is refused, by its name, and nothing is written",
               e.reason == "driver-cannot" and "Freezer" in e.detail and KEY not in e.detail and not b.puts(), e.detail)
 
@@ -122,7 +126,7 @@ b = Bridge(house(), refuses=True)
 try:
     send(b)
     check("a bridge that refuses the key is refused", False)
-except register.Refused as e:
+except refusals.Refused as e:
     check("a bridge that refuses the key is refused, and nothing is written",
           e.reason == "unreachable" and not b.puts(), e.detail)
 
@@ -130,7 +134,7 @@ b = Bridge(house())
 try:
     send(b, reach=OTHER)
     check("another server's bridge is not written", False)
-except register.Refused as e:
+except refusals.Refused as e:
     check("another server's bridge is not written", e.reason == "not-owner" and not b.puts(), f"{type(e).__name__}: {e}")
 
 print("\nthe count")
@@ -150,10 +154,10 @@ for stuck, want in (((), True), (("1",), False)):
 
 print("\nwhat is held")
 lamps = [{"key": f"hue:{i}", "type": "light", "ids": {"gateway_id": i}, "routes": [ROUTE]} for i in ("1", "2", "3")]
-register.devices_partial = lambda *a, **k: ([DEVICE, *lamps], {})
-register.members_templates = lambda *a, **k: {REACH: "suite"}
+compose.devices_partial = lambda *a, **k: ([DEVICE, *lamps], {})
+gateway_members.members_templates = lambda *a, **k: {REACH: "suite"}
 b = Bridge(house())
-register.read_members = lambda tmpl, overlay=None: hue.members(b, ADDR, KEY)
+gateway_members.read_members = lambda tmpl, overlay=None: hue.members(b, ADDR, KEY)
 reach = types.SimpleNamespace(key=REACH, members=None, members_error=None, readings={}, last_answered={},
                               session=None, recorder=None, held_session=None, exchange=lambda run: run(),
                               note_until=lambda e: None)
@@ -172,10 +176,10 @@ check("each lamp of the bridge is served as it is now", [reach.readings[(l["key"
 
 
 def silent(tmpl, overlay=None):
-    raise register.Unreachable("no answer")
+    raise refusals.Unreachable("no answer")
 
 
-register.read_members = silent
+gateway_members.read_members = silent
 live, refused = acts._verify_sync(reach, plan)
 got = act.verify(plan, {"accepted": True, "verified": None}, (live, refused))
 check("a bridge silent at the check leaves the command accepted and not checked",

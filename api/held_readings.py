@@ -26,20 +26,21 @@ class _HeldMembers:
         return self.rt.stamp()
 
     def __call__(self, reach_key):
-        import register
+        import gateway_members
+        import refusals
         reach = self.rt.get(reach_key)
         if reach is None:
-            raise register.NotOurs(f"{reach_key} is {register.ANOTHER_SERVERS} reach, so no "
+            raise refusals.NotOurs(f"{reach_key} is {gateway_members.ANOTHER_SERVERS} reach, so no "
                                    f"members reading is held for it")
         got = reach.members
         if got is None:
-            raise register.Unreachable(
+            raise refusals.Unreachable(
                 f"{reach_key}: no members reading held"
                 + (f" — {reach.members_error}" if reach.members_error else " yet"))
         age = time.time() - got["at"]
         limit = members_max_age()
         if age > limit:
-            raise register.Unreachable(
+            raise refusals.Unreachable(
                 f"{reach_key}: the members reading is {int(age)}s old, past its "
                 f"{limit}s max_age_seconds"
                 + (f" — {reach.members_error}" if reach.members_error else ""))
@@ -150,16 +151,17 @@ def route_state(device, driver_name):
     """`state(key, driver=<driver>)`: ONE ROUTE's held reading as it is — the
     fields that route's driver carries for the type, each (value, as_of, source) — anonymous,
     held, no vendor paid. The read `record` makes for the device-layer half."""
+    import refusals
     import register
     rt = owner.runtime()
     route = next((r for r in device.get("routes") or []
                   if r.get("driver") == driver_name and r.get("kind") == "direct"), None)
     if route is None:
-        raise register.Refused("no-such-route", f"{device.get('key')} has no route through "
+        raise refusals.Refused("no-such-route", f"{device.get('key')} has no route through "
                                                 f"{driver_name!r}")
     reach = rt.get(route.get("reach")) if rt else None
     if reach is None:
-        raise register.Refused("not-owner", f"{route.get('reach')} is not this instance's reach")
+        raise refusals.Refused("not-owner", f"{route.get('reach')} is not this instance's reach")
     fields = listings._type_fields(device.get("type"))
     drv = {d["driver"]: d for d in register.drivers()}.get(driver_name)
     carried = _carries(drv, device.get("type"), fields)
@@ -195,15 +197,17 @@ def keyless_state():
     """state() with no key: every held reading of every device, the partial shape — and
     each key of a lost family served `(null, null, "<family>: <reason>")`. A device of
     another server's reach is served `(null, null, "another server's: <reach>")`."""
-    import register
-    rows, lost = register.devices_partial()
+    import compose
+    import gateway_members
+    import lookup
+    rows, lost = compose.devices_partial()
     readings = {}
     for d in rows:
-        reach = register.elsewhere(d)
+        reach = lookup.elsewhere(d)
         readings[d["key"]] = held_state(d)["fields"] if reach is None else _empty_cells(
-            d.get("type"), f"{register.ANOTHER_SERVERS}: {reach}")
+            d.get("type"), f"{gateway_members.ANOTHER_SERVERS}: {reach}")
     readings.update(lost_family_cells(rows, lost))
-    return {"readings": readings, "another_servers": register.another_servers(),
+    return {"readings": readings, "another_servers": gateway_members.another_servers(),
             "lost": [{"family": u["family"], "reason": u["detail"], "types": u["categories"]}
                      for u in lost]}
 

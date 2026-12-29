@@ -29,8 +29,10 @@ def _floor_holds(reach, device_key, now=None):
 
 def _fresh_read_sync(reach, driver, device, route, deadline=None, started=None):
     import act
+    import compose
+    import gateway_members
     import register
-    tmpl = register.members_templates().get(reach.key)
+    tmpl = gateway_members.members_templates().get(reach.key)
     if tmpl and "members" in listings._type_fields(device.get("type")):
         # A GATEWAY ROW'S FRESH READ: one fresh members read, and that row's `gateway` read
         # beside it when due under its own rule, the attempt stamped with this read's admission —
@@ -50,7 +52,7 @@ def _fresh_read_sync(reach, driver, device, route, deadline=None, started=None):
     if not tmpl and act.lists(driver):
         # A LISTING REACH'S FRESH READ IS ONE LISTING — the verify after a write included —
         # every device of the reach re-stamped from it.
-        rows, _lost = register.devices_partial()
+        rows, _lost = compose.devices_partial()
         devs = listings._devices_on(reach.key, rows)
         listing = listings._take_listing(reach, driver, devs, deadline)
         for d in devs:
@@ -79,11 +81,12 @@ async def fresh_reading(device, route, floor=True, entered=False, deadline=None)
     """One live read of `device` through `route`: an entry on the reach's queue (unless the
     caller already holds one), a pool token, one exchange. Inside the floor, the held reading
     with the floor named."""
+    import refusals
     import register
     rt = owner.runtime()
     reach = rt.get(route.get("reach"))
     if reach is None:
-        raise register.Refused("not-owner", f"{route.get('reach')} is not this instance's reach")
+        raise refusals.Refused("not-owner", f"{route.get('reach')} is not this instance's reach")
     if floor and _floor_holds(reach, device["key"]):
         got = reach.readings.get((device["key"], route["driver"])) or {}
         return got.get("state"), {"floor": True, "as_of": got.get("as_of"),
@@ -101,29 +104,30 @@ async def fresh_reading(device, route, floor=True, entered=False, deadline=None)
 
 
 def _admit(reach):
-    import register
+    import refusals
     if reach.waiting():
         # AN ACT OR A FRESH READ INSIDE THE HOUR IS REFUSED BY NAME, BEFORE THE WIRE.
-        raise register.Refused(
+        raise refusals.Refused(
             "token-wait", f"{reach.key}: a refused token or refresh — nothing is sent on the "
                           f"reach until {_reaches.now_iso(reach.wait_until)}")
     try:
         reach.admit()
     except _reaches.Warming as e:
-        raise register.Refused("warming", str(e)) from e
+        raise refusals.Refused("warming", str(e)) from e
     except _reaches.Busy as e:
-        raise register.Refused("busy", str(e)) from e
+        raise refusals.Refused("busy", str(e)) from e
 
 
 async def fresh_state(device, floor=True):
     """state(key, fresh=true): one queue entry on each reach that carries a field; a route
     that refuses answers its fields `unanswered` beside the other's; refused whole only when
     every route refuses."""
-    import register
-    register.refuse_elsewhere(device)
+    import lookup
+    import refusals
+    lookup.refuse_elsewhere(device)
     held = held_readings.held_state(device)
     routes = [r for r in device.get("routes") or [] if r.get("kind") == "direct"]
-    refusals, answered = [], 0
+    refused, answered = [], 0
     for r in routes:
         reach = owner.runtime().get(r.get("reach"))
         if reach is None:
@@ -136,11 +140,11 @@ async def fresh_state(device, floor=True):
         try:
             await fresh_reading(device, r, floor=floor)
             answered += 1
-        except register.Refused as e:
-            refusals.append(e)
+        except refusals.Refused as e:
+            refused.append(e)
             continue
-    if routes and not answered and refusals:
-        raise refusals[0]
+    if routes and not answered and refused:
+        raise refused[0]
     out = held_readings.held_state(device)
     out["fresh"] = True
     return out if answered else held

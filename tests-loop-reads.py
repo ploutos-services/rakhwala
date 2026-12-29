@@ -19,6 +19,7 @@ import exchanges
 import listings
 import owner
 import reaches
+import refusals
 
 FAILED = []
 
@@ -34,7 +35,7 @@ def check(label, ok, detail=""):
 def failing(cost):
     def read(*a):
         calls.append(r.session)
-        e = act.register.Refused("unreachable", f"the suite's {cost}")
+        e = refusals.Refused("unreachable", f"the suite's {cost}")
         e.cost = cost
         raise e
     return read
@@ -47,7 +48,7 @@ r.held_session = lambda sign_in, values: r.session
 calls = []
 try:
     exchanges._on_reach(r, failing("unanswered"))
-except act.register.Refused:
+except refusals.Refused:
     pass
 check("an unanswered loop read is sent once — the loop re-sends nothing", len(calls) == 1,
       str(calls))
@@ -55,7 +56,7 @@ check("  ...and it keeps the held session", r.session is held and r.drop_cause i
 calls.clear()
 try:
     exchanges._on_reach(r, failing("session-lost"))
-except act.register.Refused:
+except refusals.Refused:
     pass
 check("a read the wire names the session lost is sent once", len(calls) == 1, str(calls))
 check("  ...drops the held session, its cause carried to the reach",
@@ -64,7 +65,7 @@ r.session = held
 calls.clear()
 try:
     exchanges._on_reach(r, failing("locked-out"))
-except act.register.Refused:
+except refusals.Refused:
     pass
 check("a locked-out read drops the session too, named", r.session is None
       and r.drop_cause == "locked-out", str(r.drop_cause))
@@ -72,6 +73,8 @@ src = (REPO / "api" / "owner.py").read_text()
 check("no loop retry remains in the owner", "_loop_read" not in src)
 
 # ── a routed gateway's own row is answered by the members read ────────────────────────────────
+import compose
+import gateway_members
 import register
 
 gw = {"key": "mac:suite-repeater", "name": "Suite repeater", "type": "lighting-gateway",
@@ -80,13 +83,13 @@ out = {"key": "lutron:1", "name": "Suite zone", "type": "lighting-processor",
        "routes": [{"kind": "direct", "driver": "lutron-ra2", "reach": "lan:cottage:suite",
                    "gateway_id": 1}]}
 read_keys = []
-real = (register.members_templates, register.read_members, register.devices_partial,
+real = (gateway_members.members_templates, gateway_members.read_members, compose.devices_partial,
         register.drivers, act._state, act._address, listings._type_fields, owner._meta,
         owner._period, register._sweep_rows)
 register._sweep_rows = dict
-register.members_templates = lambda overlay=None: {"lan:cottage:suite": "lutron_output"}
-register.read_members = lambda tmpl, overlay=None: {"outputs": [1]}
-register.devices_partial = lambda **k: ([gw, out], [])
+gateway_members.members_templates = lambda overlay=None: {"lan:cottage:suite": "lutron_output"}
+gateway_members.read_members = lambda tmpl, overlay=None: {"outputs": [1]}
+compose.devices_partial = lambda **k: ([gw, out], [])
 register.drivers = lambda: [{"driver": "lutron-ra2", "wire": "telnet-lutron", "calls": []}]
 act._state = lambda driver, address, device, route=None: (
     read_keys.append(device["key"]) or {"level": 50})
@@ -100,7 +103,7 @@ try:
     rr = rt.get("lan:cottage:suite")
     answered = owner.cycle(rr)
 finally:
-    (register.members_templates, register.read_members, register.devices_partial,
+    (gateway_members.members_templates, gateway_members.read_members, compose.devices_partial,
      register.drivers, act._state, act._address, listings._type_fields, owner._meta,
      owner._period, register._sweep_rows) = real
 check("a routed gateway's own row is never read as a device", read_keys == ["lutron:1"],

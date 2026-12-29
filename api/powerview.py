@@ -1,7 +1,7 @@
 """The PowerView driver: what the gateway answers, read into the register's words.
 
 The gateway speaks the generic HTTP wire (`wire_http.py`); its calls are rows of the driver table.
-This module is the parsing that lived in `register.py` and `act.py` — the members read, a shade's
+This module is the parsing — the members read, a shade's
 state and the write's acceptance — and imports no network client: it is handed the wire.
 """
 

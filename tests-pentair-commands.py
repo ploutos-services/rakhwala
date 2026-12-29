@@ -19,9 +19,10 @@ sys.path.insert(0, "api")
 
 import act
 import entry
+import lookup
 import ownership
 import pentair
-import register
+import refusals
 import wire_tcp_screenlogic
 
 FAILURES = []
@@ -183,19 +184,19 @@ try:
     with ownership.reach_of_call(REACH):
         act._pentair("set_heat_temp", "x", {"session": Stand(), "body": "pool", "temperature_f": 120})
     check("a set point the controller cannot hold is refused out-of-range", False)
-except register.Refused as e:
+except refusals.Refused as e:
     check("a set point the controller cannot hold is refused out-of-range", e.reason == "out-of-range", e.reason)
 try:
     with ownership.reach_of_call(REACH):
         act._pentair("set_circuit", "x", {"session": Stand(refuse=True), "circuit": "Spa", "on": True})
     check("the controller's bad-parameter answer to a write is refused device-declined", False)
-except register.Refused as e:
+except refusals.Refused as e:
     check("the controller's bad-parameter answer to a write is refused device-declined",
           e.reason == "device-declined", e.reason)
 try:
     act._pentair("set_pump_speed", "x", {"session": Stand()})
     check("a verb the driver has no call for is refused before any connection", False)
-except register.Refused as e:
+except refusals.Refused as e:
     check("a verb the driver has no call for is refused before any connection",
           e.reason == "driver-cannot", e.reason)
 
@@ -234,9 +235,9 @@ check("the heat modes and light commands the type offers are the ones the driver
       set(param["set_heat_mode"]["mode"]["range"].split("|")) == set(pentair.HEAT_SET)
       and param["set_color_lights"]["mode"]["range"].split("|") == list(pentair.COLOR))
 try:
-    register.check_params(actions["set_heat_temp"], {"body": "pool", "temperature_f": 110})
+    lookup.check_params(actions["set_heat_temp"], {"body": "pool", "temperature_f": 110})
     check("a set point outside 40..104 is refused at the door, not clamped", False)
-except register.Refused as e:
+except refusals.Refused as e:
     check("a set point outside 40..104 is refused at the door, not clamped", e.reason == "out-of-range", e.reason)
 
 entry.reset()

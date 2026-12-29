@@ -25,7 +25,8 @@ import time
 import typing
 
 import catalog
-import register
+import compose
+import gateway_members
 import standing
 import store_cache
 
@@ -221,7 +222,7 @@ def _put_holds(out: Body) -> list[store_cache.Held]:
     """What is held in memory, as `holds`; the holds themselves are returned for the verdict."""
     import standing
     holds = list(standing.STORE_HOLDS())
-    if register.FRONT_SOURCE["on"]:
+    if compose.FRONT_SOURCE["on"]:
         import front
         holds += list(front.holds())
         # A NO-REACH INSTANCE'S FRONT, a field of its own read by no gate.
@@ -239,7 +240,7 @@ def _put_reaches(out: Body) -> None:
         out["pool_tokens"] = rt.pool.tokens
         # THE GATEWAYS ANOTHER SERVER OWNS: named, and no reason for any verdict here.
         try:
-            out["another_servers"] = register.another_servers()
+            out["another_servers"] = gateway_members.another_servers()
         except Exception:   # the store hold says why
             logger.exception("actuator: health")
             out["another_servers"] = []
@@ -301,7 +302,7 @@ def _put_refused_rows(out: Body) -> None:
     """The rows the validator refuses."""
     # THE ROWS THE VALIDATOR REFUSES, BY NAME — never a reason for
     # DEGRADED; `api --check` reads this key and writes each row INCONCLUSIVE.
-    v = register.VALIDATION
+    v = compose.VALIDATION
     if v.get("graded_at") is not None:
         out["validator_refused"] = [{"row": n, "why": standing._safe_detail(w) or ""}
                                     for n, w in v.get("refused") or []]

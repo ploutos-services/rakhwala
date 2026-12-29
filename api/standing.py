@@ -7,7 +7,9 @@ import pathlib
 import subprocess
 import time
 
+import compose
 import estate_store
+import gateway_members
 import register
 import register_store
 import store_cache
@@ -345,7 +347,7 @@ def _composition_state():
     rt = owner.runtime()
     if rt is not None:
         try:
-            gateways = register.members_templates()
+            gateways = gateway_members.members_templates()
         except Exception:   # the store hold says why
             logger.exception("standing: composition_state")
             gateways = {}
@@ -401,7 +403,7 @@ def warming_objects():
     last_error}` — the objects health and a composition door's 503 carry."""
     import front
     holds = list(STORE_HOLDS())
-    if register.FRONT_SOURCE["on"]:
+    if compose.FRONT_SOURCE["on"]:
         holds += list(front.holds())
     out = [h.warming_object() for h in holds if h.rows is None]
     for name, st in _composition_state().items():
@@ -422,7 +424,7 @@ def gate_window_floor():
                  (the Enphase mint's two cloud calls included) — the composition waits on both
       estate / leases   each hold's budget plus its reader's request timeout
     """
-    loops = max(register.members_bounds().values())
+    loops = max(gateway_members.members_bounds().values())
     chains = {
         "register": max(register_store._held.budget + register_store._held.request_timeout,
                         loops),

@@ -29,6 +29,7 @@ import fastapi
 import fresh_reads
 import held_readings
 import httpx
+import lookup
 import main
 import owner
 import ownership
@@ -97,8 +98,8 @@ owner.RUNTIME["rt"] = object()
 register.credentials = lambda: reached.append("credentials") or []
 held_readings.recording = lambda: reached.append("recording") or {}
 actuator.info = lambda: reached.append("info") or {}
-register.find_device = lambda name: reached.append("find") or {"key": "k", "name": name}
-register.find_key = lambda key: reached.append("find") or {"key": key}
+lookup.find_device = lambda name: reached.append("find") or {"key": "k", "name": name}
+lookup.find_key = lambda key: reached.append("find") or {"key": key}
 
 
 async def fresh_state(device, floor=True):

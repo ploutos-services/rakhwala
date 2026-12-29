@@ -45,7 +45,7 @@ check("  ...and the store-world guard stays", callable(environment.store_world_v
 import act
 import entry
 import ownership
-import register
+import refusals
 
 entry.pin(entry.API)
 
@@ -77,7 +77,7 @@ try:
         with contextlib.redirect_stderr(io.StringIO()):
             try:
                 act._call(DRIVER, "set_volume", "203.0.113.9", {"volume": 0.2}, reach=REACH)
-            except register.Refused as e:
+            except refusals.Refused as e:
                 refused = e
         check(f"a WRITE to an unowned reach ({world}) is refused `not-owner`, never "
               f"`wrong-environment`", refused is not None and refused.reason == "not-owner",

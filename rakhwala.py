@@ -1453,8 +1453,10 @@ def cmd_register(argv):
 
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "api"))
 
+    import compose
     import corrections
     import corrections_declared
+    import gateway_keys
     import register
     import register_publish
     import register_store
@@ -1606,9 +1608,9 @@ def cmd_register(argv):
         # EACH REACH'S DERIVED DEPTH: its device count plus one, from this
         # composition; a declared ceiling below it is reported and refuses nothing.
         if devices:
-            depths = register.derived_depths(devices)
+            depths = compose.derived_depths(devices)
             print("ok   reach:depth          " + ", ".join(f"{k} {v}" for k, v in sorted(depths.items())))
-            for k, ceiling, derived in register.depth_reports(devices, register_store.reaches()):
+            for k, ceiling, derived in compose.depth_reports(devices, register_store.reaches()):
                 print(f"warn reach:ceiling        {k}: the vendor's ceiling {ceiling} lies below "
                       f"the derived depth {derived} — a `busy` a rule will meet, not a broken row")
 
@@ -1871,7 +1873,7 @@ def cmd_register(argv):
             # see `auth_env`) is not resolved here: its driver's answer grades it.
             unseen = [d.get("name") for d in devices
                       if any(r.get("address") is None
-                             and r.get("driver") not in register.DAEMON_ROUTED_DRIVERS
+                             and r.get("driver") not in gateway_keys.DAEMON_ROUTED_DRIVERS
                              for r in d.get("routes") or [])
                       and not (d.get("network") or {}).get("ip")]
             print("{!s:<4} address:endpoints    {}".format(

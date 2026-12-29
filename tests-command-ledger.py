@@ -30,6 +30,7 @@ def check(label, ok, detail=""):
 spec = importlib.util.spec_from_file_location("act", os.path.join(REPO, "api", "act.py"))
 act = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(act)
+import refusals
 
 
 def canned(accepted, verified):
@@ -78,7 +79,7 @@ check("a one-way accept (verified null) is a row whose outcome says unverified",
       len(rows) == 1 and rows[0]["outcome"].get("verified") is None, str(rows))
 check("a NOT-accepted command writes NOTHING", run(accepted=False, verified=None) == [])
 check("a refusal writes NOTHING — the ledger records commands taken, not tries",
-      run(None, None, raises=act.register.Refused("no-such-device", "drill")) == [])
+      run(None, None, raises=refusals.Refused("no-such-device", "drill")) == [])
 
 # ONE SENDER AT A TIME: the writer's thread is sending the head row, slowly, when an exit's
 # flush() drains the same queue. The row is sent once, and flush() returns only after it landed.

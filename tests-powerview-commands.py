@@ -23,8 +23,9 @@ REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
 import act
+import lookup
 import powerview
-import register
+import refusals
 import wire
 
 FAILURES = []
@@ -116,7 +117,7 @@ for label, s, reason, words in (
     try:
         http(w, "set_tilt", {"gateway_id": s["id"], "tilt": 0.5})
         check(f"{label} is refused", False, "it was sent")
-    except register.Refused as e:
+    except refusals.Refused as e:
         check(f"{label} is refused {reason}, by its name, before any write",
               e.reason == reason and words in e.detail
               and all(x["method"] == "GET" for x in w.sent), f"{e.reason}: {e.detail} {w.sent}")
@@ -124,13 +125,13 @@ w = Gateway([BATH_SHADE], silent=True)
 try:
     http(w, "set_tilt", {"gateway_id": 7, "tilt": 0.5})
     check("a silent gateway refuses the tilt", False)
-except register.Refused as e:
+except refusals.Refused as e:
     check("a silent gateway refuses the tilt unreachable, nothing written",
           e.reason == "unreachable" and len(w.sent) == 1, e.detail)
 try:
-    register.check_params(ACTIONS["set_tilt"], {"tilt": 1.2})
+    lookup.check_params(ACTIONS["set_tilt"], {"tilt": 1.2})
     check("a tilt above 1 is refused", False)
-except register.Refused as e:
+except refusals.Refused as e:
     check("a tilt above 1 is refused out-of-range, never clamped", e.reason == "out-of-range")
 
 print("\njog")

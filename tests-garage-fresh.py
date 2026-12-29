@@ -20,7 +20,7 @@ sys.path.insert(0, str(REPO / "api"))
 
 import act
 import ownership
-import register
+import refusals
 import wire_adc
 
 ownership.assert_may_write = lambda *_a, **_k: None
@@ -66,7 +66,7 @@ def ask(verb, held_state, fresh_state):
     try:
         act._adc(verb, None, {"user": "u", "password": "p", "cookie": "c",      # pragma: allowlist secret
                               "gateway_id": door.name, "type": "garage-door", "session": held})
-    except register.Refused as e:
+    except refusals.Refused as e:
         return e.reason, door.sent
     return None, door.sent
 

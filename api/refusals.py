@@ -55,3 +55,34 @@ NAMES = (
     # the tuya wire's failed connect: nothing was sent
     "connect-failed",
 )
+
+
+class NotConfigured(Exception):
+    """A prerequisite is missing, named. Never a bare failure."""
+
+
+class Unreachable(Exception):
+    cost: str | None = None              # the wire's verdict, and how long a refused token holds
+    until: float | None = None
+
+    """A source that should answer did not. Named, and never silently emptied."""
+
+
+class NotOurs(Unreachable):
+    """A reach this server does not own, so no members reading is held for it."""
+
+
+class Refused(Exception):
+    """An action the register will not attempt, with the reason it names.
+
+    Every refusal here is derived from the register, never from a guess: not
+    controllable, inventory-only, no such verb, a param out of range. The caller gets
+    the reason, so 'it did not work' is never the answer.
+    """
+
+    def __init__(self, reason, detail):
+        self.reason = reason
+        self.detail = detail
+        self.cost: str | None = None          # a wire's verdict, where one was the reason
+        self.until: float | None = None
+        super().__init__(f"{reason}: {detail}")

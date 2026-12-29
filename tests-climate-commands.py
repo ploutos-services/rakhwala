@@ -22,7 +22,7 @@ import entry
 import gree
 import nexia
 import ownership
-import register
+import refusals
 import tcc
 import wire
 
@@ -42,7 +42,7 @@ def refused(fn, *args):
     """The refusal's reason (register.Refused) or exception class name, or None when it ran."""
     try:
         fn(*args)
-    except register.Refused as e:
+    except refusals.Refused as e:
         return e.reason
     except Exception as e:
         logger.exception("tests-climate-commands: an answer")
@@ -173,7 +173,7 @@ def nexia_act(verb, it, **values):
         try:
             act._nexia(verb, None, dict(values, session=w, gateway_id="1000001", row=it))
             return None, w.sent
-        except register.Refused as e:
+        except refusals.Refused as e:
             return e.reason, w.sent
 
 

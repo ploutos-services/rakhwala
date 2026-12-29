@@ -16,7 +16,8 @@ import sys
 REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
-import register
+import lookup
+import refusals
 
 FAILURES = []
 
@@ -41,8 +42,8 @@ def actions(node):
 
 def refusal(action, given):
     try:
-        register.check_params(action, given)
-    except register.Refused as e:
+        lookup.check_params(action, given)
+    except refusals.Refused as e:
         return e.reason
     return None
 
@@ -59,16 +60,16 @@ for action in actions(TYPES):
         name = spec["name"]
         for good in (True, False):
             check(f"{action['verb']}.{name} takes {good}",
-                  register.check_params(alone, {name: good}) == {name: good})
+                  lookup.check_params(alone, {name: good}) == {name: good})
         for text, meant in (("true", True), ("false", False)):
-            got = register.check_params(alone, {name: text})[name]
+            got = lookup.check_params(alone, {name: text})[name]
             check(f"{action['verb']}.{name} reads the text {text!r} as {meant}", got is meant, repr(got))
         for bad in ("False", "on", "", 0, 1, None, []):
             got = refusal(alone, {name: bad})
             check(f"{action['verb']}.{name} refuses {bad!r}", got == "bad-parameter", repr(got))
         if "default" in spec:
             check(f"{action['verb']}.{name} keeps its default",
-                  register.check_params(alone, {}) == {name: spec["default"]})
+                  lookup.check_params(alone, {}) == {name: spec["default"]})
 
 check("the shipped types declare true-or-false parameters", graded > 0)
 

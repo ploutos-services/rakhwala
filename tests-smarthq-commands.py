@@ -17,8 +17,9 @@ sys.path.insert(0, "api")
 
 import act
 import entry
+import lookup
 import ownership
-import register
+import refusals
 import smarthq
 import wire
 
@@ -201,12 +202,12 @@ for label, stand, params, reason in (
         with ownership.reach_of_call(REACH):
             act._smarthq("set_cook", None, dict(VALUES, session=stand, **params))
         check(label, False)
-    except register.Refused as e:
+    except refusals.Refused as e:
         check(label, e.reason == reason and not stand.posts(), e.reason)
 try:
     act._smarthq("self_clean", None, dict(VALUES))
     check("a verb the driver has no call for is refused before any sign-in", False)
-except register.Refused as e:
+except refusals.Refused as e:
     check("a verb the driver has no call for is refused before any sign-in",
           e.reason == "driver-cannot", e.reason)
 
@@ -246,9 +247,9 @@ for label, params in (("a mode outside the type's list is refused at the door", 
                       ("a set point outside 170..550 is refused at the door, not clamped",
                        {"mode": "bake", "temperature_f": 600})):
     try:
-        register.check_params(actions["set_cook"], params)
+        lookup.check_params(actions["set_cook"], params)
         check(label, False)
-    except register.Refused as e:
+    except refusals.Refused as e:
         check(label, e.reason == "out-of-range", e.reason)
 
 entry.reset()

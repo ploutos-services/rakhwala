@@ -17,7 +17,7 @@ import act
 import entry
 import integra
 import ownership
-import register
+import refusals
 import register_store
 import wire
 import wire_tcp_eiscp
@@ -114,7 +114,7 @@ def call(verb, **values):
     with ownership.reach_of_call(REACH):
         try:
             return act._integra(verb, "127.0.0.1", {**values, "session": w})[1]
-        except register.Refused as e:
+        except refusals.Refused as e:
             return e.reason
 
 

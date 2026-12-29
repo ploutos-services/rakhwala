@@ -30,7 +30,7 @@ from typing import ClassVar
 sys.path.insert(0, "api")
 
 import act
-import register
+import lookup
 
 HERE = pathlib.Path(__file__).resolve().parent
 FAILURES = []
@@ -118,7 +118,7 @@ srv = HTTPServer(("127.0.0.1", 0), Replay)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 
 real_state_of = act.state_of
-real_find = register.find_device
+real_find = lookup.find_device
 
 
 def witness_state_of(device):
@@ -128,7 +128,7 @@ def witness_state_of(device):
 
 
 act.state_of = witness_state_of
-register.find_device = lambda name: {"key": "unused", "name": name}
+lookup.find_device = lambda name: {"key": "unused", "name": name}
 
 import front
 
@@ -176,7 +176,7 @@ try:
 
 finally:
     act.state_of = real_state_of
-    register.find_device = real_find
+    lookup.find_device = real_find
     os.environ.pop("RAKHWALA_FRONT_URL", None)
     srv.shutdown()
 

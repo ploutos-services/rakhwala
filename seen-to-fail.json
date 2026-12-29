@@ -50,7 +50,7 @@
  },
  {
   "test": "tests-boolean-params.py",
-  "file": "api/register.py",
+  "file": "api/lookup.py",
   "from": "        out[name] = value\n    return out\n",
   "to": "        out[name] = value\n    return None\n",
   "red": "arm_stay.force_bypass takes True"
@@ -296,7 +296,7 @@
  },
  {
   "test": "tests-pentair-commands.py",
-  "file": "api/register.py",
+  "file": "api/lookup.py",
   "from": "        if name not in declared:\n",
   "to": "        if not (name not in declared):\n",
   "red": "a set point outside 40..104 is refused at the door, not clamped"
@@ -416,7 +416,7 @@
  },
  {
   "test": "tests-smarthq-commands.py",
-  "file": "api/register.py",
+  "file": "api/lookup.py",
   "from": "        if name not in declared:\n",
   "to": "        if not (name not in declared):\n",
   "red": "a mode outside the type's list is refused at the door"

@@ -23,7 +23,7 @@ sys.path.insert(0, str(REPO / "api"))
 import act
 import bluos
 import ownership
-import register
+import refusals
 import wire
 
 failures = []
@@ -161,7 +161,7 @@ for verb, values, reason in (("back", {}, "device-declined"),
     try:
         act._bluos(verb, "10.0.0.5", values)
         check(f"act._bluos {verb} {values} is refused {reason}", False, "no refusal")
-    except register.Refused as e:
+    except refusals.Refused as e:
         check(f"act._bluos {verb} {values} is refused {reason}", e.reason == reason,
               f"{e.reason}: {e}")
 act._held_or_new = real_held

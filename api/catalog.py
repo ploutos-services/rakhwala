@@ -45,6 +45,7 @@ import threading
 import time
 import typing
 
+import compose
 import register
 
 import fault_log
@@ -202,7 +203,7 @@ def build():
     # THE REGISTER IS THE SOURCE NOW, not a running third-party service. Keyed by MAC
     # because that is what the inventory rows carry and what survives a lease change.
     try:
-        registered = register.devices()
+        registered = compose.devices()
         by_mac: dict = {}
         through: dict = {}
         for dev in registered:

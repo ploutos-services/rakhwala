@@ -91,13 +91,14 @@ class _Turn:
 
 def _held_back(reach: _reaches.Reach) -> str | None:
     """Why nothing is sent on the reach's cycle yet, or None."""
+    import refusals
     import register
     if not reach.cycles:
         # A FIRST CYCLE WAITS FOR THE SWEEP'S ROWS BEFORE IT OPENS A DEVICE: a members read
         # that needs them and finds nothing held is not a gateway that did not answer.
         try:
             register._sweep_rows()
-        except register.Unreachable as e:
+        except refusals.Unreachable as e:
             return f"the composition: {e}"
     return None
 
@@ -215,9 +216,12 @@ def _pushed(turn: _Turn) -> bool:
 def cycle(reach):
     """One refresh cycle. True when every exchange answered, False when one did not, None when
     the reach cannot cycle yet (the composition that puts devices on it has not held)."""
+    import compose
+    import gateway_members
+    import refusals
     import register
     try:
-        templates = register.members_templates()
+        templates = gateway_members.members_templates()
     except Exception as e:   # not yet
         logger.exception("owner: cycle")
         reach.last_error = f"the register hold: {e}"
@@ -245,8 +249,8 @@ def cycle(reach):
             if exchanges._stops_cycle(e):
                 return False
     try:
-        rows, _lost = register.devices_partial()
-    except (register.Unreachable, register.NotConfigured) as e:
+        rows, _lost = compose.devices_partial()
+    except (refusals.Unreachable, refusals.NotConfigured) as e:
         reach.last_error = f"the composition: {e}"
         # Not yet able to cycle the devices — unless this cycle's own members read failed.
         return None if turn.answered else False
@@ -255,7 +259,7 @@ def cycle(reach):
     # those inputs first hold (a routed gateway's members reading, the device rows otherwise),
     # and re-derived at every cycle after. Before that the reach's entries are `warming`.
     if not turn.tmpl or reach.members is not None:
-        reach.runtime.set_depth(reach, register.derived_depths(devs).get(reach.key, 1))
+        reach.runtime.set_depth(reach, compose.derived_depths(devs).get(reach.key, 1))
     reach.period = _period(reach.key, devs)
     turn.drivers = {d["driver"]: d for d in register.drivers()}
     prev_answered = reach._prev_answered
@@ -361,13 +365,14 @@ def _ceilings(reach, devs, drivers):
     before its first listing)."""
     import act
     import ceilings
+    import refusals
     import register
     out: dict = {}
     if reach.depth is None:
         return out
     try:
         types = {t["type"]: t for t in register.device_types()}
-    except (register.Unreachable, register.NotConfigured, register_store_unavailable()):
+    except (refusals.Unreachable, refusals.NotConfigured, register_store_unavailable()):
         return out              # nothing held to compute from: no ceilings served, none guessed
     for d in devs:
         for r in d.get("routes") or []:
@@ -445,7 +450,7 @@ def _meta(reach, device, driver, route, prev_answered):
 
 def start(owned, store_holds):
     """Build and start the runtime for the owned set; hand the composition its members."""
-    import register
+    import gateway_members
     rt = _reaches.Runtime(owned, cycle)
     rt.store_holds = store_holds
     RUNTIME["rt"] = rt
@@ -458,7 +463,7 @@ def start(owned, store_holds):
         r = rt.get(reach_key)
         if r is not None:
             r.mirror = mirror.Mirror(key, reach_key, os.environ.get(key))
-    register.MEMBERS_SOURCE["held"] = held_readings._HeldMembers(rt)
+    gateway_members.MEMBERS_SOURCE["held"] = held_readings._HeldMembers(rt)
     # A PUSHED REACH'S EVENTS: handed to any held session that reports changes — the
     # Lutron held connection — and called by nothing else.
     for r in rt.reaches.values():

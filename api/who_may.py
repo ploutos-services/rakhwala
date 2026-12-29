@@ -15,7 +15,7 @@ import fastapi.routing
 import listeners
 import ownership
 import pydantic
-import register
+import refusals
 import standing
 
 CERTIFICATE = "identity:estate-CA client certificate"
@@ -55,7 +55,7 @@ def refusal(e):
 
 
 def _refuse(reason, why):
-    return refusal(register.Refused(reason, why))
+    return refusal(refusals.Refused(reason, why))
 
 
 def policy(asks):

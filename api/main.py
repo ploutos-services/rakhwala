@@ -16,6 +16,7 @@ import logging
 
 import actuator
 import catalog
+import compose
 import door_app
 import doors_estate
 import doors_register
@@ -23,7 +24,6 @@ import doors_state
 import fastapi
 import fastapi.routing
 import ownership
-import register
 import register_publish
 import standing
 import store_cache
@@ -145,7 +145,7 @@ async def _startup():
         # A NO-REACH INSTANCE: two holds of the front, warmed by their own threads;
         # it composes nothing and opens no gateway.
         import front
-        register.FRONT_SOURCE["on"] = True
+        compose.FRONT_SOURCE["on"] = True
         for h in front.holds():
             h.start()
 

@@ -51,11 +51,15 @@ import typing
 
 import adc
 import bluos
+import compose
+import device_keys
 import eero
+import gateway_keys
 import gree
 import hue
 import integra
 import ledger
+import lookup
 import lutron
 import miele
 import nexia
@@ -63,6 +67,7 @@ import nut
 import ownership
 import pentair
 import powerview
+import refusals
 import register
 import ring
 import rinnai
@@ -119,7 +124,7 @@ def _wire_module(kind):
 def _driver_module(name):
     """A driver's module, by the table alone: a name the table does not hold imports nothing."""
     if name not in DRIVER_MODULES:
-        raise register.Refused("no-such-driver", f"no driver of this program is named {name!r}")
+        raise refusals.Refused("no-such-driver", f"no driver of this program is named {name!r}")
     return importlib.import_module(DRIVER_MODULES[name])
 
 
@@ -136,18 +141,18 @@ def wire_kind(kind):
 def _members_values(driver, route, overlay):
     """What a gateway's members read is handed: the credential its kind needs, nothing else."""
     if driver["driver"] == "hue":
-        return {"key": register.hue_key(route["auth_env"])}
+        return {"key": gateway_keys.hue_key(route["auth_env"])}
     if driver["driver"] == "somfy-tahoma":
-        return {"token": register.somfy_token(route["auth_env"])}
+        return {"token": gateway_keys.somfy_token(route["auth_env"])}
     if driver["driver"] == "lutron-ra2":
         # The members read rides HTTP, but the reach's held session is the telnet connection,
         # whose sign-in the first exchange on the reach opens.
-        user, password = register.lutron_credentials(route["auth_env"])
+        user, password = gateway_keys.lutron_credentials(route["auth_env"])
         return {"user": user, "password": password}
     if driver["driver"] == "http-enphase":
-        user, password, cache = register.enphase_credentials(route["auth_env"])
+        user, password, cache = gateway_keys.enphase_credentials(route["auth_env"])
         return {"user": user, "password": password, "cache": cache,
-                "serial": register.enphase_serial(overlay if overlay is not None
+                "serial": gateway_keys.enphase_serial(overlay if overlay is not None
                                                   else register._overlay())}
     return {}
 
@@ -192,11 +197,11 @@ def members(route, overlay=None):
     loop holds is the one copy; no module keeps a cache of it beside the loop."""
     driver = {d["driver"]: d for d in register.drivers()}.get(route.get("driver"))
     if driver is None:
-        raise register.Refused("no-such-driver", f"no driver row named {route.get('driver')!r}")
+        raise refusals.Refused("no-such-driver", f"no driver row named {route.get('driver')!r}")
     status, got = _call(driver, "members", route["address"],
                         _members_values(driver, route, overlay), reach=route.get("reach"))
     if status != 200:
-        raise register.Refused("unreachable", (got or {}).get("why")
+        raise refusals.Refused("unreachable", (got or {}).get("why")
                                or f"the {driver['driver']} members read answered {status}")
     return got
 
@@ -213,7 +218,7 @@ def _refuse(e):
     cost = getattr(e, "cost", None)
     reason = cost if cost in ("session-lost", "locked-out", "token-refused", "token-wait",
                               "sign-in-floor") else "unreachable"
-    r = register.Refused(reason, str(e))
+    r = refusals.Refused(reason, str(e))
     r.cost = cost
     r.until = getattr(e, "until", None)
     return r
@@ -224,7 +229,7 @@ def _http(verb, address, values, spec=None, driver=None):
     try:
         url = web_address.url(driver["transport"], address, web_address.path(spec["path"], **values))
     except web_address.BadAddress as e:
-        raise register.Refused("unreachable", str(e)) from e
+        raise refusals.Refused("unreachable", str(e)) from e
     w = _held_or_new("http", values)
     if driver["driver"] == "hue":
         w.secrets.add(values.get("key"), "{key}")
@@ -236,9 +241,9 @@ def _http(verb, address, values, spec=None, driver=None):
             if driver["driver"] == "powerview":
                 return 200, powerview.members(w, address)
         except (hue.Unreachable, powerview.Unreachable) as e:
-            raise register.Refused("unreachable", str(e)) from e
+            raise refusals.Refused("unreachable", str(e)) from e
         except wire.WireFailure as e:
-            raise register.Refused(
+            raise refusals.Refused(
                 "unreachable", f"the {driver['driver']} gateway at {address} did not answer its "
                                f"members read: {e.cost}") from e
     if driver["driver"] == "hue" and verb in ("set_color_temperature", "set_color", "alert", "lights_off"):
@@ -254,11 +259,11 @@ def _http(verb, address, values, spec=None, driver=None):
                 return hue.set_color(w, address, k, lid, values["hue"], values["sat"])
             return hue.alert(w, address, k, lid)
         except hue.Cannot as e:
-            raise register.Refused(e.reason, str(e)) from e
+            raise refusals.Refused(e.reason, str(e)) from e
         except hue.Unreachable as e:
-            raise register.Refused("unreachable", str(e)) from e
+            raise refusals.Refused("unreachable", str(e)) from e
         except wire.WireFailure as e:
-            raise register.Refused(
+            raise refusals.Refused(
                 "unreachable", f"the hue bridge at {address} did not answer {verb}: {e.cost}") from e
     if driver["driver"] == "powerview" and verb == "set_tilt":
         # THE SHADE'S OWN READ ADMITS THE TILT (powerview.admit_tilt): its capability says whether
@@ -266,9 +271,9 @@ def _http(verb, address, values, spec=None, driver=None):
         try:
             powerview.check_tilt(w, address, values["gateway_id"])
         except powerview.CannotTilt as e:
-            raise register.Refused(e.reason, str(e)) from e
+            raise refusals.Refused(e.reason, str(e)) from e
         except (powerview.Unreachable, wire.WireFailure) as e:
-            raise register.Refused(
+            raise refusals.Refused(
                 "unreachable", f"the powerview gateway at {address} did not answer the tilt's "
                                f"read: {getattr(e, 'cost', None) or e}") from e
     query = _fill(spec.get("query") or {}, values)
@@ -282,7 +287,7 @@ def _http(verb, address, values, spec=None, driver=None):
         # THE REFUSAL NEVER CARRIES THE FILLED URL. For a key-in-path
         # driver — hue — the rendered path IS the credential, and this detail is served on the
         # OPEN /v1/state and /v1/grid doors.
-        raise register.Refused("unreachable", f"{safe} did not answer: {e.cost}") from e
+        raise refusals.Refused("unreachable", f"{safe} did not answer: {e.cost}") from e
     try:
         payload = json.loads(a.body) if a.body else None
     except ValueError:
@@ -318,16 +323,16 @@ def _gree(verb, address, values, **_):
         elif verb == "set_quiet":
             opts = gree.quiet(values["on"])
         else:
-            raise register.Refused(
+            raise refusals.Refused(
                 "driver-cannot", f"the gree driver has no wire call for {verb!r}")
         r, payload = gree.command(w, address, key, mac, opts)
         return (r or 0), payload
     except gree.CannotExpress as e:
         # A value the units cannot hold is the CALLER's fault, and saying "unreachable"
         # would send them to the network to look for it.
-        raise register.Refused("out-of-range", str(e)) from e
+        raise refusals.Refused("out-of-range", str(e)) from e
     except gree.WireError as e:
-        raise register.Refused("unreachable", str(e)) from e
+        raise refusals.Refused("unreachable", str(e)) from e
     except wire.WireFailure as e:
         raise _refuse(e) from e
 
@@ -345,7 +350,7 @@ def _lutron(verb, address, values, driver=None, **_):
             return 200, lutron.members(wire_for(driver.get("members_transport") or "http"),
                                        address)
         except wire.WireFailure as e:
-            raise register.Refused("unreachable",
+            raise refusals.Refused("unreachable",
                                    f"Lutron processor at {address} did not answer: {e}") from e
     user, password = values["user"], values["password"]
     held = values.get("session")
@@ -386,12 +391,12 @@ def _lutron(verb, address, values, driver=None, **_):
                                  via="own connection")
             except wire_kind("telnet-lutron").OpenRefused:
                 return 200, dict(lutron.ramp_held(held, oid, verb), via="held connection")
-        raise register.Refused(
+        raise refusals.Refused(
             "driver-cannot", f"the lutron-ra2 driver has no wire call for {verb!r}")
     except lutron.CannotExpress as e:
-        raise register.Refused("out-of-range", str(e)) from e
+        raise refusals.Refused("out-of-range", str(e)) from e
     except lutron.WireError as e:
-        raise register.Refused("unreachable", str(e)) from e
+        raise refusals.Refused("unreachable", str(e)) from e
     except wire.WireFailure as e:
         raise _refuse(e) from e
 
@@ -412,15 +417,15 @@ def _tuya(verb, address, values, **_):
                                                version=version)
         if verb == "set_heater":
             return 200, tuya.set_heater(w, address, key, gw, bool(values["on"]), version=version)
-        raise register.Refused("driver-cannot", f"the tuya driver has no wire call for {verb!r}")
+        raise refusals.Refused("driver-cannot", f"the tuya driver has no wire call for {verb!r}")
     except tuya.CannotExpress as e:
-        raise register.Refused("out-of-range", str(e)) from e
+        raise refusals.Refused("out-of-range", str(e)) from e
     except tuya.WireError as e:
-        raise register.Refused("unreachable", str(e)) from e
+        raise refusals.Refused("unreachable", str(e)) from e
     except wire_kind("tcp-tuya").ConnectFailed as e:
         # NOTHING WAS SENT: the connect failed, so a caller may send again without
         # sending twice — named apart from `unreachable`, which the wire raises after the send.
-        raise register.Refused("connect-failed", str(e)) from e
+        raise refusals.Refused("connect-failed", str(e)) from e
     except wire.WireFailure as e:
         raise _refuse(e) from e
 
@@ -442,11 +447,11 @@ def _nut(verb, address, values, **_):
         if verb == "read":
             return 200, nut.read(w, host, port, values["gateway_id"])
         if verb in nut.COMMANDS:
-            user, password = register.nut_command_credentials(values.get("command_login"))
+            user, password = gateway_keys.nut_command_credentials(values.get("command_login"))
             return 200, nut.instcmd(w, host, port, values["gateway_id"], user, password, verb)
-        raise register.Refused("driver-cannot", f"the tcp-nut driver has no wire call for {verb!r}")
+        raise refusals.Refused("driver-cannot", f"the tcp-nut driver has no wire call for {verb!r}")
     except nut.CommandRefused as e:
-        raise register.Refused("device-declined", str(e)) from e
+        raise refusals.Refused("device-declined", str(e)) from e
     except wire.WireFailure as e:
         raise _refuse(e) from e
 
@@ -466,13 +471,13 @@ def _wattbox(verb, address, values, driver=None, **_):
         if outlets and verb in wattbox.OUTLET_ACTIONS:
             return 200, wattbox.outlet_set(w, address, values["user"], values["password"], verb,
                                            values.get("outlet"))
-        raise register.Refused("driver-cannot",
+        raise refusals.Refused("driver-cannot",
                                f"the {(driver or {}).get('driver') or 'telnet-wattbox'} driver has "
                                f"no wire call for {verb!r}")
     except wattbox.CannotExpress as e:
-        raise register.Refused("out-of-range", str(e)) from e
+        raise refusals.Refused("out-of-range", str(e)) from e
     except wattbox.BoxRefused as e:
-        raise register.Refused("device-declined", str(e)) from e
+        raise refusals.Refused("device-declined", str(e)) from e
     except wire.WireFailure as e:
         raise _refuse(e) from e
 
@@ -507,22 +512,22 @@ def _adc(verb, address, values, **_):
                 # are the arm verbs' booleans, as the type declares them.
                 return 200, adc.arm(held, verb, {n: values[n] for n in adc.ARM_OPTIONS
                                                  if n in values})
-            raise register.Refused("driver-cannot",
+            raise refusals.Refused("driver-cannot",
                                    f"the adc driver has no wire call for {verb!r}")
         # NO PROCESS BUT THE OWNER SIGNS IN: the per-call arm left with `arrive`
         # and the walk, so a read or a command with no held session is the reach not yet held.
-        raise register.Refused("unreachable", "the cloud:alarm.com reach holds no session yet — "
+        raise refusals.Refused("unreachable", "the cloud:alarm.com reach holds no session yet — "
                                               "the owner's loop has not signed in")
     except adc.OutOfRange as e:
-        raise register.Refused("out-of-range", str(e)) from e
+        raise refusals.Refused("out-of-range", str(e)) from e
     except adc.Armed as e:
-        raise register.Refused("precondition-unmet", str(e)) from e
+        raise refusals.Refused("precondition-unmet", str(e)) from e
     except adc.CannotExpress as e:
         if "partition" in str(e):
-            raise register.Refused("unknown-precondition", str(e)) from e
-        raise register.Refused("out-of-range", str(e)) from e
+            raise refusals.Refused("unknown-precondition", str(e)) from e
+        raise refusals.Refused("out-of-range", str(e)) from e
     except w.WireError as e:
-        raise register.Refused("unreachable", str(e)) from e
+        raise refusals.Refused("unreachable", str(e)) from e
 
 
 def _nexia(verb, address, values, **_):
@@ -543,7 +548,7 @@ def _nexia(verb, address, values, **_):
         item = (values.get("row") if values.get("row") is not None
                 else next((t for t in nexia.thermostats(w) if t.get("id") == wanted), None))
         if item is None:
-            raise register.Refused(
+            raise refusals.Refused(
                 "no-such-device",
                 f"the Nexia account has no thermostat with id {wanted}. The id is the "
                 f"vendor's own and changes if the device is removed and re-enrolled.")
@@ -558,14 +563,14 @@ def _nexia(verb, address, values, **_):
             return 200, nexia.release(w, item)
         if verb == "set_fan":
             return 200, nexia.set_fan(w, item, values["mode"])
-        raise register.Refused("driver-cannot",
+        raise refusals.Refused("driver-cannot",
                                f"the nexia driver has no wire call for {verb!r}")
     except nexia.Refusal as e:
-        raise register.Refused(e.reason, str(e)) from e
+        raise refusals.Refused(e.reason, str(e)) from e
     except nexia.CannotExpress as e:
-        raise register.Refused("out-of-range", str(e)) from e
+        raise refusals.Refused("out-of-range", str(e)) from e
     except nexia.WireError as e:
-        raise register.Refused("unreachable", str(e)) from e
+        raise refusals.Refused("unreachable", str(e)) from e
     except wire.WireFailure as e:
         raise _refuse(e) from e
 
@@ -592,7 +597,7 @@ def _miele(verb, address, values, **_):
             devices = miele.devices(w, token)
             found = devices.get(device_id)
             if found is None:
-                raise register.Refused(
+                raise refusals.Refused(
                     "no-such-device",
                     f"the Miele account has no appliance with id {device_id!r}. It knows "
                     + (", ".join(sorted(devices)) or "none") + ". The id is the fabrication "
@@ -608,17 +613,17 @@ def _miele(verb, address, values, **_):
         if verb == "start_program":
             status, body = miele.start_program(w, token, device_id, values["program"])
             return status, {"body": body}
-        raise register.Refused("driver-cannot",
+        raise refusals.Refused("driver-cannot",
                                f"the miele driver has no wire call for {verb!r}")
     except miele.TokenLost as e:
         # Its own refusal reason on purpose. Every other failure here is something a retry
         # or a human can fix; this one has destroyed the only machine-usable credential,
         # and reporting it as `unreachable` would send somebody to look at the network.
-        raise register.Refused("credential-lost", str(e)) from e
+        raise refusals.Refused("credential-lost", str(e)) from e
     except miele.CannotExpress as e:
-        raise register.Refused("out-of-range", str(e)) from e
+        raise refusals.Refused("out-of-range", str(e)) from e
     except miele.WireError as e:
-        raise register.Refused("unreachable", str(e)) from e
+        raise refusals.Refused("unreachable", str(e)) from e
     except wire.WireFailure as e:
         raise _refuse(e) from e
 
@@ -645,21 +650,21 @@ def _ring(verb, address, values, **_):
             fn, param = writes[verb]
             token = held.bearer if held is not None else ring.access_token(w, seed, cache)
             return 200, fn(w, token, values["gateway_id"], values[param])
-        raise register.Refused(
+        raise refusals.Refused(
             "driver-cannot",
             f"the ring driver has no wire call for {verb!r}. It reads, sets a chime's volume, "
             f"plays its test sound and turns a doorbell's motion detection on or off. Ring's "
             f"location modes are not built: no endpoint for them could be confirmed.")
     except ring.OutOfRange as e:
-        raise register.Refused("out-of-range", str(e)) from e
+        raise refusals.Refused("out-of-range", str(e)) from e
     except ring.DeviceCannot as e:
-        raise register.Refused("driver-cannot", str(e)) from e
+        raise refusals.Refused("driver-cannot", str(e)) from e
     except ring.TokenLost as e:
-        raise register.Refused("credential-lost", str(e)) from e
+        raise refusals.Refused("credential-lost", str(e)) from e
     except ring.CannotExpress as e:
-        raise register.Refused("no-such-device", str(e)) from e
+        raise refusals.Refused("no-such-device", str(e)) from e
     except ring.WireError as e:
-        raise register.Refused("unreachable", str(e)) from e
+        raise refusals.Refused("unreachable", str(e)) from e
     except wire.WireFailure as e:
         raise _refuse(e) from e
 
@@ -688,17 +693,17 @@ def _bluos(verb, address, values, **_):
             return 200, bluos.set_mute(w, address, values["muted"])
         if verb == "preset":
             return 200, bluos.preset(w, address, values["id"])
-        raise register.Refused(
+        raise refusals.Refused(
             "driver-cannot",
             f"the bluos driver has no wire call for {verb!r}. It reads, sets volume and mute, "
             f"plays, pauses, stops, skips, goes back and loads a preset; input selection exists "
             f"on the wire and is NOT built.")
     except bluos.CannotExpress as e:
-        raise register.Refused("out-of-range", str(e)) from e
+        raise refusals.Refused("out-of-range", str(e)) from e
     except bluos.Declined as e:
-        raise register.Refused("device-declined", str(e)) from e
+        raise refusals.Refused("device-declined", str(e)) from e
     except bluos.WireError as e:
-        raise register.Refused("unreachable", str(e)) from e
+        raise refusals.Refused("unreachable", str(e)) from e
     except wire.WireFailure as e:
         raise _refuse(e) from e
 
@@ -724,22 +729,22 @@ def _smartthings(verb, address, values, **_):
                 w, values["gateway_id"],
                 held.bearer if held is not None
                 else smartthings.access_token(w, *values["smartthings"]))
-        raise register.Refused(
+        raise refusals.Refused(
             "driver-cannot",
             f"the smartthings driver has no wire call for {verb!r}. It reads. The cloud does "
             f"carry commands — power, input, volume, playback — and none is declared here "
             f"because none has been proven on these devices: setVolume came back "
             f"ConflictError on the television.")
     except smartthings.TokenLost as e:
-        raise register.Refused("credential-lost", str(e)) from e
+        raise refusals.Refused("credential-lost", str(e)) from e
     except smartthings.NotAuthorised as e:
         # NOT `unreachable`. The device is fine and the credential is dead, and reporting the
         # first as the second sends somebody to look at a television.
-        raise register.Refused("credential-lost", str(e)) from e
+        raise refusals.Refused("credential-lost", str(e)) from e
     except smartthings.Refused as e:
-        raise register.Refused("device-declined", str(e)) from e
+        raise refusals.Refused("device-declined", str(e)) from e
     except smartthings.WireError as e:
-        raise register.Refused("unreachable", str(e)) from e
+        raise refusals.Refused("unreachable", str(e)) from e
     except wire.WireFailure as e:
         raise _refuse(e) from e
 
@@ -764,13 +769,13 @@ def _samsung(verb, address, values, **_):
             return 200, samsung.remote(w, address, token, verb)
         if verb == "key":
             return 200, samsung.key(w, address, token, values.get("button"))
-        raise register.Refused("driver-cannot", f"the samsung driver has no wire call for {verb!r}")
+        raise refusals.Refused("driver-cannot", f"the samsung driver has no wire call for {verb!r}")
     except samsung.CannotExpress as e:
-        raise register.Refused("out-of-range", str(e)) from e
+        raise refusals.Refused("out-of-range", str(e)) from e
     except samsung.Declined as e:
-        raise register.Refused("device-declined", str(e)) from e
+        raise refusals.Refused("device-declined", str(e)) from e
     except samsung.WireError as e:
-        raise register.Refused("unreachable", str(e)) from e
+        raise refusals.Refused("unreachable", str(e)) from e
     except wire.WireFailure as e:
         raise _refuse(e) from e
 
@@ -815,13 +820,13 @@ def _sony(verb, address, values, **_):
             return 200, sony.set_led(w, address, psk, values.get("on"))
         if verb == "restart":
             return 200, sony.restart(w, address, psk)
-        raise register.Refused("driver-cannot", f"the sony driver has no wire call for {verb!r}")
+        raise refusals.Refused("driver-cannot", f"the sony driver has no wire call for {verb!r}")
     except sony.CannotExpress as e:
-        raise register.Refused("out-of-range", str(e)) from e
+        raise refusals.Refused("out-of-range", str(e)) from e
     except sony.Declined as e:
-        raise register.Refused("device-declined", str(e)) from e
+        raise refusals.Refused("device-declined", str(e)) from e
     except sony.WireError as e:
-        raise register.Refused("unreachable", str(e)) from e
+        raise refusals.Refused("unreachable", str(e)) from e
     except wire.WireFailure as e:
         raise _refuse(e) from e
 
@@ -852,13 +857,13 @@ def _integra(verb, address, values, **_):
             return 200, integra.set_sleep(w, address, values.get("minutes"))
         if verb == "key":
             return 200, integra.key(w, address, values.get("button"))
-        raise register.Refused("driver-cannot", f"the integra driver has no wire call for {verb!r}")
+        raise refusals.Refused("driver-cannot", f"the integra driver has no wire call for {verb!r}")
     except integra.CannotExpress as e:
-        raise register.Refused("out-of-range", str(e)) from e
+        raise refusals.Refused("out-of-range", str(e)) from e
     except integra.Declined as e:
-        raise register.Refused("device-declined", str(e)) from e
+        raise refusals.Refused("device-declined", str(e)) from e
     except integra.WireError as e:
-        raise register.Refused("unreachable", str(e)) from e
+        raise refusals.Refused("unreachable", str(e)) from e
     except wire.WireFailure as e:
         raise _refuse(e) from e
 
@@ -881,11 +886,11 @@ def _eero(verb, address, values, **_):
             return 200, eero.set_led(w, address, token, bool(values["on"]))
         if verb == "set_guest_network":
             return 200, eero.set_guest_network(w, address, token, bool(values["on"]))
-        raise register.Refused("driver-cannot", f"the eero driver has no wire call for {verb!r}")
+        raise refusals.Refused("driver-cannot", f"the eero driver has no wire call for {verb!r}")
     except eero.SessionLost as e:
-        raise register.Refused("session-lost", str(e)) from e
+        raise refusals.Refused("session-lost", str(e)) from e
     except eero.WireError as e:
-        raise register.Refused("unreachable", str(e)) from e
+        raise refusals.Refused("unreachable", str(e)) from e
     except wire.WireFailure as e:
         raise _refuse(e) from e
 
@@ -909,11 +914,11 @@ def _rinnai(verb, address, values, **_):
             return 200, rinnai.set_vacation(w, address, values["on"])
         if verb == "set_heater":
             return 200, rinnai.set_heater(w, address, values["on"])
-        raise register.Refused("driver-cannot", f"the rinnai driver has no wire call for {verb!r}")
+        raise refusals.Refused("driver-cannot", f"the rinnai driver has no wire call for {verb!r}")
     except rinnai.CannotExpress as e:
-        raise register.Refused("out-of-range", str(e)) from e
+        raise refusals.Refused("out-of-range", str(e)) from e
     except rinnai.WireError as e:
-        raise register.Refused("unreachable", str(e)) from e
+        raise refusals.Refused("unreachable", str(e)) from e
     except wire.WireFailure as e:
         raise _refuse(e) from e
 
@@ -930,13 +935,13 @@ def _thinq(verb, address, values, **_):
             return 200, thinq.read(w, address, token)
         if verb in thinq.OPERATIONS:
             return 200, thinq.operate(w, address, token, verb)
-        raise register.Refused("driver-cannot", f"the thinq driver has no wire call for {verb!r}")
+        raise refusals.Refused("driver-cannot", f"the thinq driver has no wire call for {verb!r}")
     except thinq.CannotExpress as e:
-        raise register.Refused("out-of-range", str(e)) from e
+        raise refusals.Refused("out-of-range", str(e)) from e
     except thinq.SessionLost as e:
-        raise register.Refused("session-lost", str(e)) from e
+        raise refusals.Refused("session-lost", str(e)) from e
     except thinq.WireError as e:
-        raise register.Refused("unreachable", str(e)) from e
+        raise refusals.Refused("unreachable", str(e)) from e
     except wire.WireFailure as e:
         raise _refuse(e) from e
 
@@ -954,16 +959,16 @@ def _tesla(verb, address, values, **_):
             return 200, tesla.read(w, address)
         if verb == "identity":
             return 200, tesla.identity(w, address)
-        raise register.Refused(
+        raise refusals.Refused(
             "driver-cannot",
             f"the tesla driver has no wire call for {verb!r}, and it is the HARDWARE that "
             f"has none: the Wall Connector's local API exposes vitals, lifetime and version "
             f"and nothing that writes. Charging is commanded through the CAR — the charger "
             f"is a meter and a relay the vehicle negotiates with.")
     except tesla.CannotExpress as e:
-        raise register.Refused("out-of-range", str(e)) from e
+        raise refusals.Refused("out-of-range", str(e)) from e
     except tesla.WireError as e:
-        raise register.Refused("unreachable", str(e)) from e
+        raise refusals.Refused("unreachable", str(e)) from e
     except wire.WireFailure as e:
         raise _refuse(e) from e
 
@@ -977,7 +982,7 @@ def _pentair(verb, address, values, **_):
     """
     if verb not in ("read", "identity", "set_circuit", "set_heat_temp", "set_heat_mode",
                     "set_color_lights"):
-        raise register.Refused("driver-cannot",
+        raise refusals.Refused("driver-cannot",
                                f"the pentair driver has no wire call for {verb!r}")
     held = values.get("session")
     s = held if held is not None else _wire_module("tcp-screenlogic").connect(
@@ -1003,14 +1008,14 @@ def _pentair(verb, address, values, **_):
             return 200, pentair.set_heat_mode(s, values["body"], values["mode"])
         return 200, pentair.set_color_lights(s, values["mode"])
     except pentair.CannotExpress as e:
-        raise register.Refused("out-of-range", str(e)) from e
+        raise refusals.Refused("out-of-range", str(e)) from e
     except s.Refused as e:
         if verb in READ_VERBS:
             raise
         # The controller's bad-parameter answer to a write: it declined what was sent.
-        raise register.Refused("device-declined", str(e)) from e
+        raise refusals.Refused("device-declined", str(e)) from e
     except pentair.WireError as e:
-        raise register.Refused("unreachable", str(e)) from e
+        raise refusals.Refused("unreachable", str(e)) from e
     except wire.WireFailure as e:
         raise _refuse(e) from e
     finally:
@@ -1028,7 +1033,7 @@ def _smarthq(verb, address, values, **_):
     user, password = values["smarthq"]
     gid = values["gateway_id"]
     if verb not in ("read", "set_cook", "oven_off", "set_light"):
-        raise register.Refused("driver-cannot",
+        raise refusals.Refused("driver-cannot",
                                f"the smarthq driver has no wire call for {verb!r}")
     try:
         w = values.get("session") or smarthq.session(wire_for("https-smarthq"), user, password)
@@ -1040,13 +1045,13 @@ def _smarthq(verb, address, values, **_):
             return smarthq.oven_off(w, gid)
         return smarthq.set_light(w, gid, bool(values["on"]))
     except smarthq.RemoteDisabled as e:
-        raise register.Refused("precondition-unmet", str(e)) from e
+        raise refusals.Refused("precondition-unmet", str(e)) from e
     except smarthq.OutOfRange as e:
-        raise register.Refused("out-of-range", str(e)) from e
+        raise refusals.Refused("out-of-range", str(e)) from e
     except smarthq.CannotExpress as e:
-        raise register.Refused("no-such-device", str(e)) from e
+        raise refusals.Refused("no-such-device", str(e)) from e
     except smarthq.WireError as e:
-        raise register.Refused("unreachable", str(e)) from e
+        raise refusals.Refused("unreachable", str(e)) from e
     except wire.WireFailure as e:
         raise _refuse(e) from e
 
@@ -1071,12 +1076,12 @@ def _somfy(verb, address, values, **_):
         if verb == "exec":
             somfy.execute(w, address, token, url, values["command"])
             return 200, {"queued": values["command"]}
-        raise register.Refused(
+        raise refusals.Refused(
             "driver-cannot", f"the somfy-tahoma driver has no wire call for {verb!r}")
     except somfy.CannotExpress as e:
-        raise register.Refused("out-of-range", str(e)) from e
+        raise refusals.Refused("out-of-range", str(e)) from e
     except somfy.WireError as e:
-        raise register.Refused("unreachable", str(e)) from e
+        raise refusals.Refused("unreachable", str(e)) from e
     except wire.WireFailure as e:
         raise _refuse(e) from e
 
@@ -1098,14 +1103,14 @@ def _tcc(verb, address, values, **_):
             return 200, tcc.fields(c, values["gateway_id"])
         if verb in ("set_and_hold", "release", "set_mode", "set_fan"):
             return 200, tcc.act(c, verb, values["gateway_id"], values.get(_DOOR_READING), values)
-        raise register.Refused(
+        raise refusals.Refused(
             "driver-cannot", f"the https-tcc driver has no wire call for {verb!r}")
     except tcc.Refusal as e:
-        raise register.Refused(e.reason, str(e)) from e
+        raise refusals.Refused(e.reason, str(e)) from e
     except tcc.CannotExpress as e:
-        raise register.Refused("out-of-range", str(e)) from e
+        raise refusals.Refused("out-of-range", str(e)) from e
     except tcc.WireError as e:
-        raise register.Refused("unreachable", str(e)) from e
+        raise refusals.Refused("unreachable", str(e)) from e
     except wire.WireFailure as e:
         raise _refuse(e) from e
 
@@ -1132,10 +1137,10 @@ def _enphase(verb, address, values, **_):
             if got is None:
                 return 0, {"why": f"the gateway reports no live CT {values['gateway_id']}"}
             return 200, got
-        raise register.Refused("driver-cannot",
+        raise refusals.Refused("driver-cannot",
                                f"the http-enphase driver has no wire call for {verb!r}: it reads")
     except enphase.NotConfigured as e:
-        raise register.NotConfigured(str(e)) from e
+        raise refusals.NotConfigured(str(e)) from e
     except wire.WireFailure as e:
         raise _refuse(e) from e
 
@@ -1361,7 +1366,7 @@ def _call(driver, verb, address, values, reach=None):
     calls = {c["verb"]: c for c in driver["calls"]}
     spec = calls.get(verb)
     if spec is None:
-        raise register.Refused(
+        raise refusals.Refused(
             "driver-cannot",
             f"driver {driver['driver']!r} has no wire call for {verb!r} — "
             f"it knows " + ", ".join(sorted(calls)))
@@ -1382,7 +1387,7 @@ def _select(reach, action):
     try:
         return ownership.select(reach, action)
     except ownership.NotOwner as e:
-        raise register.Refused("not-owner", str(e)) from e
+        raise refusals.Refused("not-owner", str(e)) from e
 
 
 def _dispatch(driver, spec, verb, address, values):
@@ -1391,7 +1396,7 @@ def _dispatch(driver, spec, verb, address, values):
     kind = driver.get("wire")
     branch = WIRES.get(kind)
     if branch is None:
-        raise register.Refused(
+        raise refusals.Refused(
             "driver-cannot",
             f"driver {driver['driver']!r} names wire {kind!r}, which has no branch at this "
             f"door")
@@ -1521,70 +1526,70 @@ def refused_param_names():
 def _wire_values(driver, device, route):
     """The values every call to this driver needs before the verb's own are added."""
     if driver["driver"] == "hue":
-        return {"key": register.hue_key(route["auth_env"]),
+        return {"key": gateway_keys.hue_key(route["auth_env"]),
                 "light_id": device["ids"]["gateway_id"]}
     if driver["driver"] == "gree":
         mac = device["ids"]["mac"]
-        return {"key": register.gree_key(route["auth_env"], mac), "mac": mac}
+        return {"key": device_keys.gree_key(route["auth_env"], mac), "mac": mac}
     if driver["driver"] == "adc":
-        user, password, cookie = register.adc_credentials(route["auth_env"])
+        user, password, cookie = gateway_keys.adc_credentials(route["auth_env"])
         return {"user": user, "password": password, "cookie": cookie,
-                "cookie_path": register.adc_cookie_path(route["auth_env"]),
+                "cookie_path": gateway_keys.adc_cookie_path(route["auth_env"]),
                 "gateway_id": route.get("gateway_id"), "type": device.get("type")}
     if driver["driver"] == "https-tcc":
-        user, password = register.tcc_credentials(route["auth_env"])
+        user, password = device_keys.tcc_credentials(route["auth_env"])
         return {"user": user, "password": password, "gateway_id": route.get("gateway_id")}
     if driver["driver"] == "http-enphase":
-        user, password, cache = register.enphase_credentials(route["auth_env"])
+        user, password, cache = gateway_keys.enphase_credentials(route["auth_env"])
         return {"user": user, "password": password, "cache": cache,
-                "serial": register.enphase_serial(register._overlay()),
+                "serial": gateway_keys.enphase_serial(register._overlay()),
                 "gateway_id": device["ids"].get("gateway_id")}
     if driver["driver"] == "nexia":
-        user, password = register.nexia_credentials(route["auth_env"])
+        user, password = device_keys.nexia_credentials(route["auth_env"])
         return {"user": user, "password": password,
                 "gateway_id": route.get("gateway_id")}
     if driver["driver"] == "somfy-tahoma":
-        return {"token": register.somfy_token(route["auth_env"]),
+        return {"token": gateway_keys.somfy_token(route["auth_env"]),
                 "gateway_id": device["ids"]["gateway_id"]}
     if driver["driver"] in ("tesla", "bluos", "pentair", "integra"):
         return {}          # nothing to hand in: no credential exists for these devices
     if driver["driver"] == "ring":
-        return {"ring": register.ring_credentials(route["auth_env"]),
+        return {"ring": device_keys.ring_credentials(route["auth_env"]),
                 "gateway_id": route.get("gateway_id")}
     if driver["driver"] == "smartthings":
         # SmartThings addresses by its own deviceId uuid — never by MAC or IP — so the route
         # carries it as gateway_id, the same shape Ring's numeric id already uses.
-        return {"smartthings": register.smartthings_token(route["auth_env"]),
+        return {"smartthings": device_keys.smartthings_token(route["auth_env"]),
                 "gateway_id": route.get("gateway_id")}
     if driver["driver"] == "smarthq":
-        return {"smarthq": register.smarthq_credentials(route["auth_env"]),
+        return {"smarthq": device_keys.smarthq_credentials(route["auth_env"]),
                 "gateway_id": route.get("gateway_id") or device["ids"].get("mac", "").replace(":", "")}
     if driver["driver"] == "miele":
         # The route carries gateway_id and NOT device["ids"]["gateway_id"], which is null
         # here: Miele addresses by the fabrication number, which this register already
         # holds as `serial`. Naming it on the route keeps one fact with one owner — the
         # serial stays what the appliance is, the route says what the driver addresses.
-        return {"miele": register.miele_credentials(route["auth_env"]),
+        return {"miele": device_keys.miele_credentials(route["auth_env"]),
                 "gateway_id": route.get("gateway_id")}
     if driver["driver"] == "tuya":
-        key, gw, version = register.tuya_key(route["auth_env"])
+        key, gw, version = device_keys.tuya_key(route["auth_env"])
         return {"key": key, "gw_id": gw, "version": version}
     if driver["driver"] == "sony":
-        return {"psk": register.sony_psk(route["auth_env"])}
+        return {"psk": device_keys.sony_psk(route["auth_env"])}
     if driver["driver"] == "samsung":
         # The read needs nothing; power off needs the set's pairing token, named by the route's
         # `auth_env`, and the wake needs the set's MAC.
-        return {"token": register.samsung_token(route["auth_env"]) if route.get("auth_env") else None,
+        return {"token": device_keys.samsung_token(route["auth_env"]) if route.get("auth_env") else None,
                 "mac": device["ids"].get("mac")}
     if driver["driver"] == "eero":
-        return {"token": register.eero_token(route["auth_env"])}
+        return {"token": device_keys.eero_token(route["auth_env"])}
     if driver["driver"] == "rinnai":
-        user, password = register.rinnai_credentials(route["auth_env"])
+        user, password = device_keys.rinnai_credentials(route["auth_env"])
         return {"user": user, "password": password}
     if driver["driver"] == "thinq":
-        return {"token": register.thinq_token(route["auth_env"])}
+        return {"token": device_keys.thinq_token(route["auth_env"])}
     if driver["driver"] == "lutron-ra2":
-        user, password = register.lutron_credentials(route["auth_env"])
+        user, password = gateway_keys.lutron_credentials(route["auth_env"])
         return {"user": user, "password": password,
                 "gateway_id": device["ids"]["gateway_id"]}
     if driver["driver"] == "tcp-nut":
@@ -1592,13 +1597,13 @@ def _wire_values(driver, device, route):
         # is the route's `gateway_id`. THE COMMAND LOGIN'S LABEL, never its value: `_nut` reads
         # the login for a command alone, so an unset login refuses a command by name and never
         # darkens the read.
-        return {"daemon": register.ups_daemon(route["auth_env"]),
+        return {"daemon": gateway_keys.ups_daemon(route["auth_env"]),
                 "gateway_id": route.get("gateway_id"), "command_login": route["auth_env"]}
     if driver["driver"] == "tcp-nut-runtime":
-        return {"daemon": register.ups_daemon(route["auth_env"]),
+        return {"daemon": gateway_keys.ups_daemon(route["auth_env"]),
                 "gateway_id": route.get("gateway_id")}
     if driver["driver"] in ("telnet-wattbox", "telnet-wattbox-outlets"):
-        user, password = register.wattbox_credentials(route["auth_env"])
+        user, password = gateway_keys.wattbox_credentials(route["auth_env"])
         return {"user": user, "password": password}
     return {"gateway_id": device["ids"]["gateway_id"]}
 
@@ -1613,7 +1618,7 @@ def _address(driver, device, route):
     """
     if route.get("address"):
         return route["address"]
-    if driver["driver"] in register.DAEMON_ROUTED_DRIVERS:
+    if driver["driver"] in gateway_keys.DAEMON_ROUTED_DRIVERS:
         # THE DAEMON IS THE ROUTE'S `auth_env` NEED: the driver reads it there,
         # and the null address is never resolved — a unit with no lease is read all the same.
         return None
@@ -1636,7 +1641,7 @@ def _address(driver, device, route):
         return name
     ip = net.get("ip")
     if not ip:
-        raise register.Refused(
+        raise refusals.Refused(
             "no-address",
             f"{device['name']} answers on its own address and the register has none "
             f"for it — the MikroTik lease tables are where that comes from, so this "
@@ -1700,7 +1705,7 @@ def _state(driver, address, device, route=None):
 
 def state(device_name):
     """GET the live state of one device, through its preferred route — or through the broker."""
-    return state_of(register.find_device(device_name))
+    return state_of(lookup.find_device(device_name))
 
 
 def state_by_key(key):
@@ -1714,12 +1719,12 @@ def state_by_key(key):
     The key is the register's own composition key — `mac:<address>`, `powerview:7` —
     which is unique by construction, because it is what the composition is keyed BY.
     """
-    if register.FRONT_SOURCE["on"]:
+    if compose.FRONT_SOURCE["on"]:
         # A no-reach instance serves the front's held reading by key; a key the
         # front does not know is `(null, null, "no-owner-reading")`, never an error.
         import front
         return front.held_state_of(key)
-    return state_of(register.find_key(key))
+    return state_of(lookup.find_key(key))
 
 
 def state_of(device):
@@ -1739,14 +1744,14 @@ def state_of(device):
     import held_readings
     import owner
     if owner.runtime() is not None:
-        register.refuse_elsewhere(device)
+        lookup.refuse_elsewhere(device)
         return held_readings.held_state(device)
-    if register.FRONT_SOURCE["on"]:
+    if compose.FRONT_SOURCE["on"]:
         import front
         return front.held_state_of(device["key"])
-    route = register.pick_route(device)
+    route = lookup.pick_route(device)
     if route["kind"] != "direct":
-        raise register.Refused("not-implemented-route",
+        raise refusals.Refused("not-implemented-route",
                                f"reading through the {route['kind']} route is not built yet")
     drivers = {d["driver"]: d for d in register.drivers()}
     driver = drivers[route["driver"]]
@@ -1794,10 +1799,10 @@ def act(device_name, verb, params=None, route_kind=None, confirm=False, wait=Tru
     why = ownership.admit("act", identity)
     if why:
         _journal_refusal("wrong-world", device_name, verb, why)
-        raise register.Refused("wrong-world", why)
+        raise refusals.Refused("wrong-world", why)
     try:
         result = _act_core(device_name, verb, params, route_kind, confirm, wait, device=device)
-    except register.Refused as e:
+    except refusals.Refused as e:
         if e.reason == "not-owner":
             _journal_refusal("not-owner", device_name, verb, e.detail)
         raise
@@ -1820,11 +1825,11 @@ def _resolve_required_device(spec, device, route):
     if target == "self":
         return device
     reach = route.get("reach")
-    found = [d for d in register.devices_partial()[0]
+    found = [d for d in compose.devices_partial()[0]
              if d.get("type") == target
              and any(r.get("reach") == reach for r in (d.get("routes") or []))]
     if len(found) != 1:
-        raise register.Refused(
+        raise refusals.Refused(
             "unknown-precondition",
             f"{device['name']}: the action requires {target}.{spec.get('field')} and "
             f"{len(found)} device(s) of type {target!r} are on {reach!r} — exactly one must be")
@@ -1834,7 +1839,7 @@ def _resolve_required_device(spec, device, route):
 def _carries(device):
     """The fields the preferred route's driver composes for this device's type, or None
     when the driver row declares no `carries` for it."""
-    route = register.pick_route(device)
+    route = lookup.pick_route(device)
     drv = {d["driver"]: d for d in register.drivers()}.get(route.get("driver")) or {}
     carries = drv.get("carries")
     if isinstance(carries, str):
@@ -1862,7 +1867,7 @@ def _requires(device, action, route):
     marked = bool(action.get("physical_access"))
     for spec in action.get("requires") or []:
         if not isinstance(spec, dict) or not {"device", "field", "equals"} <= set(spec):
-            raise register.Refused(
+            raise refusals.Refused(
                 "unknown-precondition",
                 f"{device['name']}: a requires entry this door cannot evaluate: {spec!r}")
         target = _resolve_required_device(spec, device, route)
@@ -1872,7 +1877,7 @@ def _requires(device, action, route):
             entry = {"device": target["name"], "field": field, "equals": spec["equals"],
                      "verdict": "not-carried"}
             if marked:
-                raise register.Refused(
+                raise refusals.Refused(
                     "not-carried",
                     f"{device['name']}: {action['verb']!r} is a physical-access verb and requires "
                     f"{target['name']}.{field}, which its route's driver does not carry — a "
@@ -1881,20 +1886,20 @@ def _requires(device, action, route):
             continue
         try:
             got = state_of(target)
-        except register.Refused as e:
-            raise register.Refused(
+        except refusals.Refused as e:
+            raise refusals.Refused(
                 "stale-precondition",
                 f"{device['name']}: the requires read of {target['name']}.{field} could not be "
                 f"taken ({e.reason}: {e.detail})") from e
         reading = got.get("state") if isinstance(got, dict) else None
         value = reading.get(field) if isinstance(reading, dict) else None
         if value is None:
-            raise register.Refused(
+            raise refusals.Refused(
                 "stale-precondition",
                 f"{device['name']}: {target['name']}.{field} read null — a precondition that "
                 f"cannot be read is never taken as met")
         if value != spec["equals"]:
-            raise register.Refused(
+            raise refusals.Refused(
                 "precondition-unmet",
                 f"{device['name']}: {action['verb']!r} requires {target['name']}.{field} "
                 f"= {spec['equals']!r}; it reads {value!r}")
@@ -1928,21 +1933,21 @@ def prepare(device_name, verb, params=None, route_kind=None, confirm=False, devi
     """Every refusal before the wire, and what the stages after it need. No exchange."""
     params = params or {}
     if device is None:
-        device = register.find_device(device_name)
-    register.refuse_elsewhere(device)
-    _, action = register.find_action(device, verb)
-    values = register.check_params(action, params)
-    register.check_preconditions(device, action)
+        device = lookup.find_device(device_name)
+    lookup.refuse_elsewhere(device)
+    _, action = lookup.find_action(device, verb)
+    values = lookup.check_params(action, params)
+    lookup.check_preconditions(device, action)
 
     if not action["reversible"] and not confirm:
-        raise register.Refused(
+        raise refusals.Refused(
             "confirmation-required",
             f"{verb!r} on {device['name']} is not reversible — {action['effect']} "
             f"Send confirm: true to fire it.")
 
-    route = register.pick_route(device, kind=route_kind)
+    route = lookup.pick_route(device, kind=route_kind)
     if route["kind"] != "direct":
-        raise register.Refused(
+        raise refusals.Refused(
             "not-implemented-route",
             f"the {route['kind']} route is listed for {device['name']} but this door "
             f"only drives direct routes today")
@@ -1950,7 +1955,7 @@ def prepare(device_name, verb, params=None, route_kind=None, confirm=False, devi
     drivers = {d["driver"]: d for d in register.drivers()}
     driver = drivers.get(route["driver"])
     if driver is None:
-        raise register.Refused("no-such-driver", f"no driver row named {route['driver']!r}")
+        raise refusals.Refused("no-such-driver", f"no driver row named {route['driver']!r}")
 
     # OWNERSHIP BEFORE ANYTHING IS READ OR WRITTEN. A no-reach instance refuses
     # here, so a precondition read never pays a vendor for an act this process will not make.
@@ -1989,7 +1994,7 @@ def _wire_call(plan, self_reading):
         # (`wire_command`, a key the schema declares).
         cmd = action.get("wire_command")
         if not cmd:
-            raise register.Refused(
+            raise refusals.Refused(
                 "driver-cannot",
                 f"the type declares no wire command for {verb!r} — a one-way device cannot "
                 f"have one derived from a verify block, so it must be stated")
@@ -2003,7 +2008,7 @@ def _wire_call(plan, self_reading):
             wire_verb = "set_on"
             wire_values["on"] = bool(by_field["on"]["expect"])
         else:
-            raise register.Refused(
+            raise refusals.Refused(
                 "driver-cannot",
                 f"driver {driver['driver']!r} has no wire call for {verb!r} and the "
                 f"type declares no equivalent")
@@ -2060,7 +2065,7 @@ def _verify_read(plan):
     device, driver, route = plan["device"], plan["driver"], plan["route"]
     try:
         return _state(driver, _address(driver, device, route), device, route=route), None
-    except register.Refused as e:
+    except refusals.Refused as e:
         return None, e
 
 

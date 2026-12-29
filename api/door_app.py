@@ -7,7 +7,7 @@ import collections.abc
 import concurrent.futures
 
 import fastapi
-import register
+import gateway_members
 import standing
 import who_may
 
@@ -49,7 +49,7 @@ def _warming() -> list[dict]:
     rt = owner.runtime()
     if rt is not None:
         try:
-            gateways = register.members_templates()
+            gateways = gateway_members.members_templates()
         except Exception:
             logger.exception("door_app: warming")
             gateways = {}

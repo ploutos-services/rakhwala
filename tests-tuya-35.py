@@ -28,7 +28,8 @@ REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
 import act
-import register
+import device_keys
+import refusals
 import tuya
 import wire
 import wire_tcp_tuya as W
@@ -175,23 +176,23 @@ except wire.Unanswered as e:
     check("a version the wire does not speak: refused by name", "'3.4'" in str(e), str(e))
 
 print("the key carries the version")
-saved_env = dict(register.TUYA_KEY_ENV)
+saved_env = dict(device_keys.TUYA_KEY_ENV)
 try:
     for raw, want in ((json.dumps({"key": "k" * 16, "gwId": "g"}), "3.3"),
                       (json.dumps({"key": "k" * 16, "gwId": "g", "version": "3.5"}), "3.5")):
-        register.TUYA_KEY_ENV["SUITE_TUYA"] = lambda raw=raw: raw
-        check(f"tuya_key: {want}", register.tuya_key("SUITE_TUYA") == (b"k" * 16, "g", want),
-              register.tuya_key("SUITE_TUYA"))
-    register.TUYA_KEY_ENV["SUITE_TUYA"] = lambda: json.dumps(
+        device_keys.TUYA_KEY_ENV["SUITE_TUYA"] = lambda raw=raw: raw
+        check(f"tuya_key: {want}", device_keys.tuya_key("SUITE_TUYA") == (b"k" * 16, "g", want),
+              device_keys.tuya_key("SUITE_TUYA"))
+    device_keys.TUYA_KEY_ENV["SUITE_TUYA"] = lambda: json.dumps(
         {"key": "k" * 16, "gwId": "g", "version": "3.4"})
     try:
-        register.tuya_key("SUITE_TUYA")
+        device_keys.tuya_key("SUITE_TUYA")
         check("tuya_key refuses 3.4", False, "returned")
-    except register.NotConfigured as e:
+    except refusals.NotConfigured as e:
         check("tuya_key refuses 3.4 by name", "'3.4'" in str(e), str(e))
 finally:
-    register.TUYA_KEY_ENV.clear()
-    register.TUYA_KEY_ENV.update(saved_env)
+    device_keys.TUYA_KEY_ENV.clear()
+    device_keys.TUYA_KEY_ENV.update(saved_env)
 
 print("the recording")
 

@@ -17,7 +17,7 @@ sys.path.insert(0, "api")
 import act
 import entry
 import ownership
-import register
+import refusals
 import tuya
 import wire
 
@@ -89,7 +89,7 @@ for bad in (66, 87, 72.5, True):
             act._tuya("set_temperature", ADDR, {"key": KEY, "gw_id": GW, "fahrenheit": bad,
                                                 "session": w})
         check(f"{bad!r} F is refused, never clamped", False)
-    except register.Refused as e:
+    except refusals.Refused as e:
         check(f"{bad!r} F is refused out-of-range before the wire, never clamped",
               e.reason == "out-of-range" and not w.sent, (e.reason, w.sent))
 

@@ -6,10 +6,12 @@ THE KEY ROUTE IS DECLARED BEFORE THE NAME ROUTE: the first one that matches answ
 import asyncio
 
 import act
+import compose
 import door_app
 import fastapi
+import lookup
 import ownership
-import register
+import refusals
 import who_may
 
 _refusal = who_may.refusal
@@ -23,7 +25,7 @@ _refusal = who_may.refusal
 def _resolve_key(key):
     """One key resolved from the held inputs that compose it — refused by name when its own
     family's reading is absent or aged, and for no other family's."""
-    return register.find_key(key)
+    return lookup.find_key(key)
 
 
 async def _fresh_read(device=None, key=None, floor=""):
@@ -32,13 +34,13 @@ async def _fresh_read(device=None, key=None, floor=""):
     import fresh_reads
     import owner
     if owner.runtime() is None:
-        raise _refusal(register.Refused(
+        raise _refusal(refusals.Refused(
             "not-owner", "this instance owns no reach; its fresh reads are the front's"))
     try:
         if device is None:
             device = _resolve_key(key)
         return await fresh_reads.fresh_state(device, floor=floor != "waived")
-    except register.Refused as e:
+    except refusals.Refused as e:
         raise _refusal(e)
 
 
@@ -49,7 +51,7 @@ async def _forward_fresh(key):
     try:
         return await front.forward_fresh(key)
     except front.Busy as e:
-        raise _refusal(register.Refused("busy", str(e)))
+        raise _refusal(refusals.Refused("busy", str(e)))
     except front.Refused as e:
         raise fastapi.HTTPException(status_code=e.status, detail=e.detail)
     except (front.Unreachable, front.NotConfigured) as e:
@@ -73,7 +75,7 @@ async def keyless_state():
     import register_store
     try:
         return held_readings.keyless_state()
-    except (register.Unreachable, register.NotConfigured, register_store.StoreUnavailable,
+    except (refusals.Unreachable, refusals.NotConfigured, register_store.StoreUnavailable,
             estate_store.StoreUnavailable) as e:
         # A store that holds nothing yet is the api warming after a restart: 503, never 500.
         return door_app._composition_503(e)
@@ -87,8 +89,8 @@ async def attention_calls():
     if isinstance(state, fastapi.Response):
         return state
     try:
-        rows, _lost = register.devices_partial()
-    except (register.Unreachable, register.NotConfigured) as e:
+        rows, _lost = compose.devices_partial()
+    except (refusals.Unreachable, refusals.NotConfigured) as e:
         return door_app._composition_503(e)
     return attention.calls(rows, state)
 
@@ -100,26 +102,26 @@ async def device_state_by_key(key: str, fresh: bool = False, driver: str | None 
     `driver=<driver>` serves ONE ROUTE's held reading as it is, with that route's own meaning —
     `state(key, driver=…)`, held, no vendor paid."""
     if fresh:
-        raise _refusal(register.Refused(
+        raise _refusal(refusals.Refused(
             "bad-parameter", "fresh=true is not served here: the fresh read is the identity "
                              "family GET /v1/act/by-key/{key}"))
     if driver is not None:
         import held_readings
         import owner
         if owner.runtime() is None:
-            raise _refusal(register.Refused(
+            raise _refusal(refusals.Refused(
                 "not-owner", "a route's own reading is the owner's; this instance owns no reach"))
         try:
-            return held_readings.route_state(register.find_key(key), driver)
-        except register.Refused as e:
+            return held_readings.route_state(lookup.find_key(key), driver)
+        except refusals.Refused as e:
             raise _refusal(e)
-        except (register.Unreachable, register.NotConfigured) as e:
+        except (refusals.Unreachable, refusals.NotConfigured) as e:
             return door_app._composition_503(e)
     try:
         return act.state_by_key(key)
-    except register.Refused as e:
+    except refusals.Refused as e:
         raise _refusal(e)
-    except (register.Unreachable, register.NotConfigured) as e:
+    except (refusals.Unreachable, refusals.NotConfigured) as e:
         return door_app._composition_503(e)
 
 
@@ -127,9 +129,9 @@ async def device_state_by_key(key: str, fresh: bool = False, driver: str | None 
 async def device_state(device_name: str):
     try:
         return act.state(device_name)
-    except register.Refused as e:
+    except refusals.Refused as e:
         raise _refusal(e)
-    except (register.Unreachable, register.NotConfigured) as e:
+    except (refusals.Unreachable, refusals.NotConfigured) as e:
         return door_app._composition_503(e)
 
 
@@ -151,10 +153,10 @@ async def read_state(device_name: str, floor: str = "", _identity: str = fastapi
     held read is the anonymous `/v1/state/{device}`. A no-reach
     instance answers `not-owner` before admission; it forwards by key alone."""
     try:
-        device = register.find_device(device_name)
-    except register.Refused as e:
+        device = lookup.find_device(device_name)
+    except refusals.Refused as e:
         raise _refusal(e)
-    except (register.Unreachable, register.NotConfigured) as e:
+    except (refusals.Unreachable, refusals.NotConfigured) as e:
         return door_app._composition_503(e)
     return await _fresh_read(device=device, floor=floor)
 
@@ -174,7 +176,7 @@ async def _act_on_the_door(body, identity, received):
     """The act's one queue entry and its ledger row — on a task of the door's own."""
     import acts
     import ledger
-    device = register.find_key(body.key) if body.key is not None else None
+    device = lookup.find_key(body.key) if body.key is not None else None
     plan = act.prepare(body.device, body.verb, body.params, route_kind=body.route,
                        confirm=body.confirm, device=device)
     # AN ACT SENT WITH NO `deadline` IS HELD TO ITS DEFAULT: the action's
@@ -199,11 +201,11 @@ async def do_act(body: who_may.ActRequest, request: fastapi.Request,
     task = door_app._detach(_act_on_the_door(body, identity, request.state.received))
     try:
         return await asyncio.shield(task)
-    except register.Refused as e:
+    except refusals.Refused as e:
         # EVERY REFUSAL IS JOURNALED WITH ITS REASON: the access line says only "409", which
         # leaves nothing naming why a scheduled act was refused.
         act._journal_refusal(e.reason, body.key or body.device, body.verb, e.detail)
         raise _refusal(e)
-    except (register.Unreachable, register.NotConfigured) as e:
+    except (refusals.Unreachable, refusals.NotConfigured) as e:
         # A MISSING VALUE MUST NOT SURFACE AS A BARE 500: 503, named.
         raise fastapi.HTTPException(status_code=503, detail=str(e))

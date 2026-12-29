@@ -43,11 +43,11 @@ async def act_entry(plan, wait=True, deadline=None):
     read and the write each one exchange under the lock, the settle awaited outside it, the
     verify one exchange more. Runs on a task of the door's own."""
     import act
-    import register
+    import refusals
     rt = owner.runtime()
     reach = rt.get(plan["reach"])
     if reach is None:
-        raise register.Refused("not-owner", f"{plan['reach']} is not this instance's reach")
+        raise refusals.Refused("not-owner", f"{plan['reach']} is not this instance's reach")
     fresh_reads._admit(reach)
     token = reach.token(plan["device"]["key"])
     held_token = False
@@ -98,15 +98,16 @@ def _write_sync(reach, plan, graded, self_reading, deadline=None):
 
 def _verify_sync(reach, plan):
     import act
-    import register
+    import gateway_members
+    import refusals
     device, name = plan["device"], plan["route"]["driver"]
-    tmpl = register.members_templates().get(reach.key)
+    tmpl = gateway_members.members_templates().get(reach.key)
     if name == "hue" and tmpl and "members" in listings._type_fields(device.get("type")):
         # A COMMAND TO THE WHOLE BRIDGE IS VERIFIED BY ONE MEMBERS READ, held as the cycle's is.
         try:
             reach.last_answered[device["key"]] = listings._take_members(reach, tmpl)["at"]
-        except register.Unreachable as e:
-            return None, register.Refused("unreachable", str(e))
+        except refusals.Unreachable as e:
+            return None, refusals.Refused("unreachable", str(e))
         listings._gateway_from_members(reach, device)
         listings._lamps_from_members(reach, name)
         return reach.readings[(device["key"], name)]["state"], None
@@ -133,13 +134,14 @@ async def _requires_async(plan, deadline=None):
     already holds, a pool token and one exchange each. A target under another act's token
     waits behind that act's verify."""
     import act
-    import register
+    import lookup
+    import refusals
     device, action, route = plan["device"], plan["action"], plan["route"]
     graded, self_reading = [], None
     marked = bool(action.get("physical_access"))
     for spec in action.get("requires") or []:
         if not isinstance(spec, dict) or not {"device", "field", "equals"} <= set(spec):
-            raise register.Refused(
+            raise refusals.Refused(
                 "unknown-precondition",
                 f"{device['name']}: a requires entry this door cannot evaluate: {spec!r}")
         target = act._resolve_required_device(spec, device, route)
@@ -147,7 +149,7 @@ async def _requires_async(plan, deadline=None):
         carried = act._carries(target)
         if carried is not None and field not in carried:
             if marked:
-                raise register.Refused(
+                raise refusals.Refused(
                     "not-carried",
                     f"{device['name']}: {action['verb']!r} is a physical-access verb and "
                     f"requires {target['name']}.{field}, which its route's driver does not "
@@ -156,7 +158,7 @@ async def _requires_async(plan, deadline=None):
             graded.append({"device": target["name"], "field": field, "equals": spec["equals"],
                            "verdict": "not-carried"})
             continue
-        troute = register.pick_route(target)
+        troute = lookup.pick_route(target)
         treach = owner.runtime().get(troute.get("reach"))
         if target["key"] != device["key"] and treach is not None:
             tok = treach.tokens.get(target["key"])
@@ -167,19 +169,19 @@ async def _requires_async(plan, deadline=None):
             reading, _how = await fresh_reads.fresh_reading(
                 target, troute, floor=not marked,
                 entered=(troute.get("reach") == plan["reach"]), deadline=deadline)
-        except register.Refused as e:
-            raise register.Refused(
+        except refusals.Refused as e:
+            raise refusals.Refused(
                 "stale-precondition",
                 f"{device['name']}: the requires read of {target['name']}.{field} could not "
                 f"be taken ({e.reason}: {e.detail})") from e
         value = reading.get(field) if isinstance(reading, dict) else None
         if value is None:
-            raise register.Refused(
+            raise refusals.Refused(
                 "stale-precondition",
                 f"{device['name']}: {target['name']}.{field} read null — a precondition that "
                 f"cannot be read is never taken as met")
         if value != spec["equals"]:
-            raise register.Refused(
+            raise refusals.Refused(
                 "precondition-unmet",
                 f"{device['name']}: {action['verb']!r} requires {target['name']}.{field} "
                 f"= {spec['equals']!r}; it reads {value!r}")

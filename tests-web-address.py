@@ -12,7 +12,7 @@ ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "api"))
 
 import act
-import register
+import refusals
 import smarthq
 import tesla
 import validate_rules
@@ -102,7 +102,7 @@ for what, address, shade in (("a host that is none", "192.0.2.7/x?", 5), ("an id
     try:
         act._http("read", address, {"session": w, "gateway_id": shade}, spec=READ, driver=SHADE)
         why = None
-    except register.Refused as e:
+    except refusals.Refused as e:
         why = e
     check(f"{what} is `unreachable` with its reason, and nothing is sent",
           why is not None and why.reason == "unreachable" and "nothing was sent" in str(why) and w.sent == [], (why, w.sent))
@@ -115,7 +115,7 @@ for fn in (lambda: act.member_reading("this", {}, "k"), lambda: act.gateway_of_m
     try:
         fn()
         why = None
-    except register.Refused as e:
+    except refusals.Refused as e:
         why = e.reason
     check("a driver that is not in the table is `no-such-driver`", why == "no-such-driver", why)
 check("  ...and nothing was imported", set(sys.modules) == before, set(sys.modules) - before)

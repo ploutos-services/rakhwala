@@ -23,6 +23,10 @@ os.environ["RAKHWALA_REACH_DIRECTORY"] = "{}"
 
 import act
 import entry
+import gateway_keys
+import listed
+import lookup
+import refusals
 import register
 
 import homes
@@ -58,7 +62,7 @@ try:
     try:
         act._call(HUE, "set_on", "192.0.2.53",
                   {"key": SECRET, "light_id": "7", "on": True}, reach="lan:cottage:hue")
-    except register.Refused as e:
+    except refusals.Refused as e:
         refused = str(e)
     check("a hue write refusal is raised when the bridge is down", refused is not None)
     check("  ...and the key is NOWHERE in the served detail",
@@ -85,7 +89,7 @@ real_state, real_call = act._state, act._call
 def fake_call(driver, verb, address, values, reach=None):
     return 200, {}   # the WRITE lands
 def fake_state(driver, address, device, route=None):
-    raise register.Refused("unreachable", "the verify read timed out")
+    raise refusals.Refused("unreachable", "the verify read timed out")
 
 # a device row + type with a verify block, minimal
 DEV = {"name": "test lamp", "type": "audio-test", "key": "x",
@@ -97,8 +101,8 @@ register.device_types = lambda: [{"type": "audio-test",
                  "params": [{"name": "level", "datatype": "float", "range": "0..1"}],
                  "verify": {"field": "volume", "expect_from_param": "level"}}],
     "state": []}]
-_find = register.find_device
-register.find_device = lambda n: DEV
+_find = lookup.find_device
+lookup.find_device = lambda n: DEV
 _drivers = register.drivers
 register.drivers = lambda: [BULB]
 _wire = act._wire_values
@@ -110,7 +114,7 @@ try:
     result = None
     try:
         result = act.act("test lamp", "set_volume", {"level": 0.2})
-    except register.Refused as e:
+    except refusals.Refused as e:
         raised = e
     check("a verify-read failure after an accepted write does NOT raise", raised is None,
           f"raised {raised}")
@@ -120,7 +124,7 @@ try:
           result.get("verify_error") if result else "no result")
 finally:
     act._state, act._call, act._wire_values = real_state, real_call, _wire
-    register.device_types, register.find_device, register.drivers = _types, _find, _drivers
+    register.device_types, lookup.find_device, register.drivers = _types, _find, _drivers
 
 # ── A DARK GATEWAY FAMILY RAISES, NEVER RETURNS [] ────────────────────────────────────────────
 # The gateway's members read is its driver's `members` verb on its wire; a dark gateway is the read
@@ -128,9 +132,9 @@ finally:
 # both families are graded whatever homes.json names.
 real_members = act.members
 act.members = lambda route, overlay=None: (_ for _ in ()).throw(
-    register.Refused("unreachable", f"{route.get('address')} down"))
-_st = register.somfy_token
-register.somfy_token = lambda env: "x"  # pragma: allowlist secret
+    refusals.Refused("unreachable", f"{route.get('address')} down"))
+_st = gateway_keys.somfy_token
+gateway_keys.somfy_token = lambda env: "x"  # pragma: allowlist secret
 try:
     GATEWAYS = tuple({"family": family, "home": homes.NAMES[0], "template": f"suite_{family}",
                       "key_prefix": f"{family}:"} for family in ("lutron", "somfy"))
@@ -140,20 +144,20 @@ try:
         "somfy": {"devices": {}, "defaults": {"suite_somfy":
                   {"routes": [{"address": "10.0.0.2", "auth_env": "X"}]}}},
     }
-    for fn_name, composer, _templates in register._gateway_families(GATEWAYS):
+    for fn_name, composer, _templates in listed._gateway_families(GATEWAYS):
         if fn_name not in overlays:
             continue
         raised = None
         try:
             composer(overlays[fn_name])
-        except register.Unreachable:
+        except refusals.Unreachable:
             raised = True
-        except register.NotConfigured:
+        except refusals.NotConfigured:
             raised = "notconfigured"
         check(f"a dark {fn_name} gateway RAISES Unreachable, never returns a silent []",
               raised is True, f"got {raised}")
 finally:
-    act.members, register.somfy_token = real_members, _st  # pragma: allowlist secret
+    act.members, gateway_keys.somfy_token = real_members, _st  # pragma: allowlist secret
 
 print("\nstatus:", "ok" if not fail else "FAILED")
 sys.exit(fail)

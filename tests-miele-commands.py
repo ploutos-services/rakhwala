@@ -17,7 +17,7 @@ sys.path.insert(0, "api")
 import act
 import entry
 import ownership
-import register
+import refusals
 import wire
 
 FAILURES = []
@@ -86,7 +86,7 @@ try:
     with ownership.reach_of_call(REACH):
         act._miele("start_program", None, values(w, 24099))
     check("an id the appliance does not list is refused", False)
-except register.Refused as e:
+except refusals.Refused as e:
     check("an id the appliance does not list is refused out-of-range, naming the ones it lists",
           e.reason == "out-of-range" and "24000 (Espresso)" in str(e) and "24002 (Coffee)" in str(e)
           and not any(s["method"] == "PUT" for s in w.sent), str(e))
@@ -95,7 +95,7 @@ try:
     with ownership.reach_of_call(REACH):
         act._miele("start_program", None, values(w, 24000))
     check("an appliance listing none refuses every start", False)
-except register.Refused as e:
+except refusals.Refused as e:
     check("an appliance listing none refuses every start, saying why",
           e.reason == "out-of-range" and "lists none" in str(e)
           and not any(s["method"] == "PUT" for s in w.sent), str(e))

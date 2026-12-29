@@ -95,9 +95,9 @@ def _device_entries():
 
     entries, notice = [], None
     try:
-        import register
+        import compose
 
-        for d in register.devices():
+        for d in compose.devices():
             net, ids = d.get("network") or {}, d.get("ids") or {}
             routes = d.get("routes") or []
             entry_ = {

@@ -35,9 +35,12 @@ REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
 import act
+import compose
 import entry
 import ledger
+import lookup
 import ownership
+import refusals
 import register
 
 fail = 0
@@ -124,12 +127,13 @@ def writes():
     return [c for c in CALLS if c[1] not in act.READ_VERBS]
 
 
-saved = {n: getattr(register, n) for n in ("devices", "device_types", "drivers", "find_device")}
+saved = [(m, n, getattr(m, n)) for m, n in (
+    (compose, "devices"), (register, "device_types"), (register, "drivers"), (lookup, "find_device"))]
 saved_act = (act._call, act._wire_values)
-register.devices = lambda: DEVICES
+compose.devices = lambda: DEVICES
 register.device_types = lambda: TYPES
 register.drivers = lambda: DRIVERS
-register.find_device = lambda name: next(d for d in DEVICES if d["name"] == name)
+lookup.find_device = lambda name: next(d for d in DEVICES if d["name"] == name)
 act._call = counting_call
 act._wire_values = lambda driver, device, route: {"gateway_id": device["ids"]["gateway_id"]}
 
@@ -190,7 +194,7 @@ try:
         err = None
         try:
             act.act("Test Lamp", "on", identity="CN=rakhwala@dev")
-        except register.Refused as e:
+        except refusals.Refused as e:
             err = e
         check("an act from another world is refused `wrong-world`",
               err is not None and err.reason == "wrong-world", repr(err))
@@ -202,7 +206,7 @@ try:
         with contextlib.redirect_stderr(out):
             try:
                 act.act("Test Lamp", "on", by="drill")
-            except register.Refused as e:
+            except refusals.Refused as e:
                 err = e
         check("an act on an unowned reach is refused `not-owner`",
               err is not None and err.reason == "not-owner", repr(err))
@@ -233,7 +237,7 @@ try:
             with contextlib.redirect_stderr(io.StringIO()):
                 try:
                     act.act("Test Lamp", "on")
-                except register.Refused as e:
+                except refusals.Refused as e:
                     err = e
             check(f"entry {role!r}: refused before any wire", err is not None
                   and err.reason == "not-owner" and CALLS == [], f"{err!r} {CALLS}")
@@ -246,7 +250,7 @@ try:
             with contextlib.redirect_stderr(io.StringIO()):
                 try:
                     act._call(DRIVERS[0], "set_on", "192.0.2.1", {"on": True}, reach="lan:cottage:hue")
-                except register.Refused as e:
+                except refusals.Refused as e:
                     err = e
             check("`_call` refuses a write to an unowned reach `not-owner` before dispatch",
                   err is not None and err.reason == "not-owner", repr(err))
@@ -254,7 +258,7 @@ try:
             with contextlib.redirect_stderr(io.StringIO()):
                 try:
                     act._call(DRIVERS[0], "set_on", "192.0.2.1", {"on": True})
-                except register.Refused as e:
+                except refusals.Refused as e:
                     err = e
             check("  ...and a write that names no reach", err is not None
                   and err.reason == "not-owner", repr(err))
@@ -270,7 +274,7 @@ try:
         err = None
         try:
             act.act("Test Lamp", "on")
-        except register.Refused as e:
+        except refusals.Refused as e:
             err = e
         check("a `requires` reading that disagrees is refused `precondition-unmet`",
               err is not None and err.reason == "precondition-unmet", repr(err))
@@ -286,7 +290,7 @@ try:
         err = None
         try:
             act.act("Test Thermostat", "set_and_hold", {"temperature": 74})
-        except register.Refused as e:
+        except refusals.Refused as e:
             err = e
         check("set_and_hold on a TCC unit whose answer lacks deviceLive: `stale-precondition`",
               err is not None and err.reason == "stale-precondition", repr(err))
@@ -309,7 +313,7 @@ try:
         err = None
         try:
             act.act("Test Trane", "set_mode", {"mode": "cool"})
-        except register.Refused as e:
+        except refusals.Refused as e:
             err = e
         check("  ...and on an action marked physical_access, not-carried REFUSES by name",
               err is not None and err.reason == "not-carried" and writes() == [], repr(err))
@@ -404,8 +408,8 @@ try:
           and A(ROWS, f"CN={AGENT}@development", "production") is not None
           and A(ROWS, "CN=rakhwala@development", "production") is not None)
 finally:
-    for n, f in saved.items():
-        setattr(register, n, f)
+    for m, n, f in saved:
+        setattr(m, n, f)
     act._call, act._wire_values = saved_act
     entry.reset()
     ownership.reset()
