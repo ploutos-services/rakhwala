@@ -18,7 +18,9 @@ Beside the shapes, the rules a JSON Schema cannot say, each graded here by name:
                 resolves to exactly one device on the reach of each routed device of the acting
                 type; the field is one the target type declares; `equals` lies in its range
 
-WHERE IT RUNS, AND WHAT A REFUSAL DOES THERE. In the owner at compose it REPORTS: the
+WHERE IT RUNS, AND WHAT A REFUSAL DOES THERE. Before a save it REFUSES: `register_publish.py` saves
+no row that breaks its shape (`write_refusals`, `rows_that_do_not_fit`; design rakhwala-rows-that-fit).
+In the owner at compose it REPORTS: the
 composition is still served and health names the rows, because the rows that turn it green are
 written by the `register` job after the deploy's gate. `api --check` writes each refused row
 INCONCLUSIVE (rc 3). The `register` job grades the store's rows itself after its corrections'
@@ -93,7 +95,8 @@ def _validator(defname):
                 "validator does not run without it") from e
         s = _schema()
         v = jsonschema.Draft202012Validator(
-            {"$schema": s["$schema"], "$defs": s["$defs"], "$ref": f"#/$defs/{defname}"})
+            {"$schema": s["$schema"], "$defs": s["$defs"], "$ref": f"#/$defs/{defname}"},
+            format_checker=jsonschema.FormatChecker(["date"]))
         _VALIDATORS[defname] = v
     return v
 
@@ -325,6 +328,116 @@ def from_holds():
            "reaches": list(register_store.reaches().values())}
     for k in INFORMATION:
         out[k] = getattr(register, k)()
+    return out
+
+
+# ── before a save (design rakhwala-rows-that-fit) ──────────────────────────────────────
+
+# The columns of a stored device that its shape holds inside an object.
+_INSIDE = {**{c: ("ids", c) for c in ("mac", "serial", "gateway_id", "dhcp_hostname", "vendor_id")},
+           "network_segment": ("network", "segment"), "ip": ("network", "ip"),
+           "ip_kind": ("network", "ip_kind"), "reachable_from": ("network", "reachable_from")}
+
+
+def _shape_of(table):
+    """The kind of `KINDS` a table's rows are, or None where the schema states no shape for them."""
+    import estate_publish
+    import keep
+    import register_publish
+    names = {**{k: t for k, t in register_publish.SETS_TO_TABLE.items()}, "reaches": "haReach",
+             **{k: estate_publish.TABLES[k] for k in INFORMATION}}
+    return next((k for k, t in names.items() if keep.table_of(t) == keep.table_of(table)), None)
+
+
+def _device_cells(row):
+    """The cells of one stored device row, each at its own place in the shape."""
+    import register_store
+    out = {}
+    for c, v in row.items():
+        if c == "key":
+            continue
+        if c == "reachable_from":
+            v = [] if v is None else register_store._un(v)   # composed as an empty list
+        if c in _INSIDE:
+            top, name = _INSIDE[c]
+            out.setdefault(top, {})[name] = v
+        else:
+            out[c] = v
+    return out
+
+
+def _as_served(kind, row):
+    """One stored row of a kind the register reads by itself, as its reader gives it."""
+    import estate_store
+    import register_store
+    if kind == "reaches":
+        # With the home's own listed reaches beside it: this row, by its key.
+        return register_store.reaches(rows={"reach": [row]}).get(row.get("key"), {})
+    reader = getattr(estate_store if kind in INFORMATION else register_store, kind)
+    return next(iter(reader(rows={kind: [row]})), {})
+
+
+def write_refusals(table, row, whole):
+    """[reason] — why this write may not be saved; [] where it fits or its table has no shape.
+
+    `whole`: the write empties every column of the program's that it leaves out, so the row is
+    graded as it will stand, and only a person's column it does not carry is not held against it.
+    Otherwise the cells it carries are graded and no other."""
+    import keep
+    kind = _shape_of(table)
+    if kind is None:
+        return []
+    if kind in ("devices", "routes"):
+        whole = False                     # completed when it is composed; the publish grades it whole
+        subject = (_device_cells(row) if kind == "devices" else
+                   {c: v for c, v in row.items() if c != "device_key"})
+        errors = _validator("device" if kind == "devices" else "route").iter_errors(subject)
+        errors = [e for e in errors if not (e.validator == "required" and not e.absolute_path)]
+    else:
+        subject = _as_served(kind, row)
+        absent = (set(keep.persons(table)) if whole else set(subject)) - set(row)
+        errors = [e for e in _validator(KINDS[kind][0]).iter_errors(subject)
+                  if not _of_absent(e, subject, absent, whole)]
+    return [_where(e) for e in sorted(errors, key=lambda e: [str(p) for p in e.absolute_path])]
+
+
+def _of_absent(err, subject, absent, whole):
+    """Is this fault about nothing but cells the write does not carry?"""
+    if err.absolute_path:
+        return err.absolute_path[0] in absent
+    if err.validator == "required":
+        gone = {c for c in err.validator_value if c not in subject}
+        return not whole or gone <= absent
+    return not whole
+
+
+def rows_that_do_not_fit(sets, devices):
+    """{set: {the key of a row: reason}} — what a publish of these sets leaves out. `devices` are
+    the composed rows the sets were made of, graded with their routes."""
+    import register_store
+    out = {"devices": {}, "device_types": {}, "drivers": {}, "knowledge": {}}
+    for d in devices:
+        for _name, why in shape_refusals("devices", [d]):
+            out["devices"][d.get("key")] = why
+    # Only the sets that came: a publish of the facts alone says nothing of the types.
+    types = register_store.device_types(rows=sets if sets.get("device_types") else register_store.shipped())
+    drivers = register_store.drivers(rows=sets) if sets.get("drivers") else []
+    facts = register_store.knowledge(rows=sets) if sets.get("knowledge") else []
+    ruled = param_refusals(types) + gateway_refusals(types)
+    for t in types:
+        whys = [w for _n, w in shape_refusals("device_types", [t])]
+        whys += [w for n, w in ruled if n == f"type:{t.get('type')}"]
+        if whys:
+            out["device_types"][t.get("type")] = "; ".join(whys)
+    ruled = template_refusals(drivers, types)
+    for d in drivers:
+        whys = [w for _n, w in shape_refusals("drivers", [d])]
+        whys += [w for n, w in ruled if n == f"driver:{d.get('driver')}"]
+        if whys:
+            out["drivers"][d.get("driver")] = "; ".join(whys)
+    for k in facts:
+        for _name, why in shape_refusals("knowledge", [k]):
+            out["knowledge"][(k.get("subject"), k.get("fact"))] = why
     return out
 
 

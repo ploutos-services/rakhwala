@@ -2200,7 +2200,7 @@ def cmd_register(argv):
             arm(False)
             sys.exit(1)
         try:
-            receipt = register_publish.publish(sets, held_lists, echo_rows=a.echo)
+            receipt = register_publish.publish(sets, devices, held_lists, echo_rows=a.echo)
         except register_publish.ListChanged as e:
             if tries > 1:
                 print(f"register: {e} — composing again")
@@ -2214,6 +2214,13 @@ def cmd_register(argv):
             sys.exit(1)
         published["done"] = True
         problems = register_publish.check_receipt(sets, receipt)
+        # WHAT THE PUBLISH LEFT OUT, by the names the validator gives. The grade below names a
+        # device again, from the same composition; each is said once.
+        left_out = [(register_validate.KINDS[k][1](
+                        {"subject": key[0], "fact": key[1]} if k == "knowledge" else
+                        {"key": key, "type": key, "driver": key}), f"not saved: {why}")
+                    for k in register_validate.KINDS
+                    for key, why in ((receipt.get(k) or {}).get("left") or {}).items()]
         for name in ("devices", "routes", "device_types", "drivers", "knowledge"):
             entry = receipt.get(name) or {}
             print(f"{name:14} written {entry.get('written')} retired {entry.get('retired')} "
@@ -2235,10 +2242,12 @@ def cmd_register(argv):
             try:
                 graded = register_validate.from_store(register_publish.read_rows)
                 graded["devices"] = devices
-                return register_validate.grade(graded), None
+                said = {name for name, _why in left_out}
+                return left_out + [r for r in register_validate.grade(graded)
+                                   if r[0] not in said], None
             except Exception as e:   # the store's refusal, named on the arm line
                 logger.exception("rakhwala: grade")
-                return [], f"{type(e).__name__}: {e}"
+                return left_out, f"{type(e).__name__}: {e}"
 
         if problems:
             for p in problems:

@@ -1571,7 +1571,7 @@
       "properties": {
         "key": {
           "type": "string",
-          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*(?!\\n)$",
           "$comment": "A slug, unique in the file, never reused and never derived from another cell at run time."
         },
         "item": {

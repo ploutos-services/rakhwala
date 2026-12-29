@@ -299,7 +299,7 @@ def thing_of(table, row, whole=False):
         if c in row:
             try:
                 out[c] = _sent(table, c, row[c])
-            except (TypeError, ValueError) as e:
+            except (TypeError, ValueError, OverflowError) as e:
                 raise Malformed(f"{table_of(table)}.{c}: {e}") from e
     if whole:
         out = {**{c: None for c in known}, **out}
@@ -582,9 +582,12 @@ def lists(names, role="jobs", timeout=60):
     return {table_of(n): whole(n, role=role, timeout=timeout)[:2] for n in names}
 
 
-def publish(sets, held, role="jobs", timeout=120):
+def publish(sets, held, role="jobs", timeout=120, stays=lambda table, thing: False):
     """`{table: rows}`, each table's rows being all there are, in one save. Returns {table:
-    {written, retired}}. A Clash is the caller's: the register is composed again, not re-sent."""
+    {written, retired}}. A Clash is the caller's: the register is composed again, not re-sent.
+
+    A held row of which `stays(table, thing)` is true is sent back as it is stored: no new row of
+    it came, and it is not removed."""
     said, _age = _said(role, timeout)
     things, alls, out = [], [], {}
     for table, new_rows in sets.items():
@@ -603,6 +606,11 @@ def publish(sets, held, role="jobs", timeout=120):
                 left = persons(table) if who in there else ()
             left = set(left) - set(identity_of(table))
             things.append(_put(table, {c: v for c, v in new.items() if c not in left}))
+        for t in had:
+            who = _text(_id(table, t["thing"]))
+            if who not in named and stays(table, t["thing"]):
+                named.add(who)
+                things.append(_put(table, {c: t["thing"].get(c) for c in _types(table)}))
         alls.append({"kind": kind_of(table), "mark": mark})
         out[table] = {"written": len(new_rows), "retired": len(there - named)}
     save(things, alls, role=role, timeout=timeout)

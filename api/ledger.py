@@ -170,7 +170,13 @@ class Store:
 
 class _Devices(Store):
     """The register's devices, for `solar-day`: a device's type may be a person's word, which lies
-    over the row, so the rows are got whole and chosen from here."""
+    over the row, so the rows are got whole and chosen from here. READ ONLY: a device is saved by
+    `register_publish.py`, which grades it first."""
+
+    def put(self, row, timeout=None):
+        raise StoreUnavailable(f"{self.table} is saved by the register alone")
+
+    put_day = put
 
     def _page(self, where, order, limit, skip, timeout):
         rows = keep.rows({"d": self.table}, role=self.reads, timeout=timeout)["d"]

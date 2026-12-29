@@ -206,22 +206,47 @@ def held_lists(timeout=60):
     return _asked(keep.lists, SETS_TO_TABLE.values(), timeout=timeout)
 
 
-def publish(sets, held=None, echo_rows=False, timeout=120):
-    """Save the five tables whole, together or not at all. Returns {set: {written, retired,
+# What names one row of a set, for the rows a publish leaves out.
+_ROW_KEY = {"devices": lambda r: r.get("key"), "routes": lambda r: r.get("device_key"),
+            "device_types": lambda r: r.get("type"), "drivers": lambda r: r.get("driver"),
+            "knowledge": lambda r: (r.get("subject"), r.get("fact"))}
+
+
+def publish(sets, devices, held=None, echo_rows=False, timeout=120):
+    """Save the five tables whole, together or not at all. Returns {set: {written, retired, left,
     table}}, with `rows`, what the store then holds, where `echo_rows` asks. Raises ListChanged
-    when a row was saved after `held` was got, and PublishError on any other refusal."""
+    when a row was saved after `held` was got, and PublishError on any other refusal.
+
+    A ROW THAT BREAKS ITS SHAPE IS NOT SAVED, and the store keeps what it holds for it; a device
+    goes with its routes. `left` is {the row's key: why}. `devices` are the composed rows the sets
+    were made of: a device's shape is the composed one."""
+    import register_validate
     held = held_lists() if held is None else held
-    known = {k: v for k, v in sets.items() if k in SETS_TO_TABLE}
+    came = {k: v for k, v in sets.items() if k in SETS_TO_TABLE}
+    ungraded = ({_ROW_KEY[k](r) for k in ("devices", "routes") for r in came.get(k) or []}
+                - {d.get("key") for d in devices})
+    odd = [k for k in (d.get("key") for d in devices) if not isinstance(k, str)]
+    if odd:
+        raise PublishError(f"a device's key is a text, and these are not: {odd[:5]}")
+    if ungraded:
+        raise PublishError(f"not composed, so not graded: {', '.join(sorted(map(str, ungraded))[:5])}")
+    left = register_validate.rows_that_do_not_fit(came, devices)
+    left["routes"] = left["devices"]
+    known = {k: [r for r in v if _ROW_KEY[k](r) not in left[k]] for k, v in came.items()}
+    set_of = {keep.table_of(t): k for k, t in SETS_TO_TABLE.items()}
     try:
         got = keep.publish({SETS_TO_TABLE[k]: v for k, v in known.items()}, held, role=role(),
-                           timeout=timeout)
+                           timeout=timeout,
+                           stays=lambda t, r: _ROW_KEY[set_of[t]](r) in left[set_of[t]])
     except keep.Clash as e:
         if any("list changed" in str(w.get("reason")) for w in e.why):
             raise ListChanged(str(e)) from e
         raise PublishError(str(e)) from e
     except keep.KeepError as e:
         raise PublishError(str(e)) from e
-    out = {k: {**got[keep.table_of(SETS_TO_TABLE[k])], "table": keep.table_of(SETS_TO_TABLE[k])}
+    out = {k: {**got[keep.table_of(SETS_TO_TABLE[k])], "table": keep.table_of(SETS_TO_TABLE[k]),
+               "left": {} if k == "routes" else left[k],
+               "unsent": len(came[k]) - len(known[k])}
            for k in known}
     if echo_rows:
         rows = read_rows(tables={k: SETS_TO_TABLE[k] for k in known})
@@ -235,8 +260,26 @@ SETS_TO_TABLE = {"devices": "haDevice", "routes": "haDeviceRoute",
                  "knowledge": "haKnowledge"}
 
 
+def _fits(table, row, whole):
+    """Refuse a write that breaks the shape of its table's rows, before anything is sent."""
+    import register_validate
+    try:
+        if keep.kind_of(table) == "said":
+            raise PublishError("a person's words are saved through the row they speak of")
+        # AS THE STORE WILL HOLD IT: a number is cut to a whole one, a text may be read as JSON.
+        stored = keep.row_of(table, keep.thing_of(table, row))
+        why = register_validate.write_refusals(table, {c: stored[c] for c in row if c in stored}, whole)
+    except (keep.KeepError, register_validate.NotAvailable) as e:
+        raise PublishError(str(e)) from e
+    if why:
+        named = {c: row.get(c) for c in keep.key_of(table) if c in row}
+        raise PublishError(f"{keep.table_of(table)} {named or ''} does not fit its shape: "
+                           + "; ".join(why[:3]))
+
+
 def insert_row(table, row, timeout=30):
     """A row a person puts in; every cell it carries is the person's word."""
+    _fits(table, row, whole=False)
     return _asked(keep.insert, table, row, timeout=timeout)
 
 
@@ -429,8 +472,9 @@ def check_receipt(sets, receipt):
         if not isinstance(entry, dict):
             problems.append(f"the receipt carries no entry for '{name}'")
             continue
-        if entry.get("written") != len(rows):
-            problems.append(f"'{name}': sent {len(rows)} rows, receipt says written "
+        sent = len(rows) - entry.get("unsent", 0)
+        if entry.get("written") != sent:
+            problems.append(f"'{name}': sent {sent} rows, receipt says written "
                             f"{entry.get('written')}")
     return problems
 
@@ -629,6 +673,7 @@ def upsert_row(table, row, timeout=30):
     """ONE ROW BY ITS KEY, the program's columns: inserted where the key is absent, never removed.
     A program's column the row leaves out becomes empty; the person's columns of a row that is
     there stay as they are. NOT A FALLBACK FOR `patch_row`: a correction DECLARES which it is for."""
+    _fits(table, row, whole=True)
     return _asked(keep.upsert, table, row, timeout=timeout)
 
 
@@ -653,6 +698,7 @@ def correction_address(c):
 
 def patch_row(table, key, cells, timeout=30):
     """The PERSON'S columns of the one live row `key` names."""
+    _fits(table, cells, whole=False)
     return _asked(keep.said_by_person, table, key, cells, timeout=timeout)
 
 
@@ -844,6 +890,16 @@ def outstanding_corrections(corrections=None, stored=None, timeout=60):
     return outstanding, resolved, unmatched
 
 
+def _changes(c):
+    """The cells a correction writes, as the store takes them."""
+    # A JSON column travels as TEXT, the same as everywhere else in this module. The
+    # door writes what it is handed; handing it a list would store a Python repr. A column
+    # of the store's own json kind is the exception: it travels as the object.
+    kind = _json_kind(re.sub(r"(?<!^)(?=[A-Z])", "_", c["table"]).lower())
+    return {k: (_dumps(v) if isinstance(v, (list, dict)) and k not in kind else v)
+            for k, v in (c.get("columns") or {c["column"]: c["value"]}).items()}
+
+
 def apply_corrections(outstanding, timeout=30, done=None):
     """Write each outstanding correction through the door it DECLARES. [(c, reply)] in order.
 
@@ -858,9 +914,51 @@ def apply_corrections(outstanding, timeout=30, done=None):
     CHOSEN BY DECLARATION AND NEVER BY RETRY: `patch` writes a person's columns, `row` the
     program's, `retire` removes the row, and `post` puts a person's row in where its key is absent
     and says its cells where the row is live and nobody said them.
+
+    ALL ARE GRADED BEFORE THE FIRST IS SENT. One that breaks its row's shape is not sent; the
+    others are, and the refusals are raised after them. A move is a retire and a post, of a route
+    often under another driver: where a post is refused, no retire and no post of that device's
+    is sent, so nothing is taken away that does not come back.
     """
     done = [] if done is None else done
-    for c, row_key, _have in outstanding:
+    refused, held_back = [], set()
+    for c, _row_key, _have in outstanding:
+        if c.get("door") == "retire":
+            continue
+        changes = _changes(c)
+        try:
+            if c.get("door", "patch") == "patch":
+                other = sorted(set(changes) - keep.persons(c["table"]))
+                if other:
+                    raise PublishError(f"{', '.join(other)} of {c['table']} is a program's column, "
+                                       f"and door 'patch' writes a person's")
+                _fits(c["table"], changes, whole=False)
+            else:
+                _fits(c["table"], {**c["match"], **changes}, whole=c["door"] == "row")
+        except PublishError as e:
+            refused.append((c, f"{correction_address(c)}: {e}"))
+            if c.get("door") == "post":
+                held_back.add(_moved(c))
+    left = [o for o in outstanding if not any(o[0] is r for r, _why in refused)
+            and not (o[0].get("door") in ("retire", "post") and _moved(o[0]) in held_back)]
+    try:
+        _send(left, timeout, done)
+    except PublishError as e:
+        raise PublishError(" | ".join([str(e), *(why for _c, why in refused)])) from e
+    if refused:
+        raise PublishError("not sent, the others were: " + " | ".join(why for _c, why in refused))
+    return done
+
+
+def _moved(c):
+    """What a retire and a post are of together: the device, for its routes; else the row."""
+    m = c["match"]
+    return c["table"], m["device_key"] if "device_key" in m else correction_address(c)
+
+
+def _send(corrections, timeout, done):
+    """Each through its door, in order; `done` is filled as each lands."""
+    for c, row_key, _have in corrections:
         if c.get("door") == "retire":
             done.append((c, retire_row(c["table"], c["match"], timeout=timeout)))
             continue
@@ -868,28 +966,15 @@ def apply_corrections(outstanding, timeout=30, done=None):
             done.append((c, insert_row(c["table"], {**c["match"], **c["columns"]},
                                        timeout=timeout)))
             continue
-        changes = c.get("columns") or {c["column"]: c["value"]}
-        # A JSON column travels as TEXT, the same as everywhere else in this module. The
-        # door writes what it is handed; handing it a list would store a Python repr. A column
-        # of the store's own json kind is the exception: it travels as the object.
-        kind = _json_kind(re.sub(r"(?<!^)(?=[A-Z])", "_", c["table"]).lower())
-        changes = {k: (_dumps(v) if isinstance(v, (list, dict)) and k not in kind else v)
-                   for k, v in changes.items()}
+        changes = _changes(c)
         if c.get("door") == "row":
             # The body IS the row: its natural key plus what changes. The key comes from
             # `match`, which is the same thing that found the row — so the write cannot
             # address a different row than the report named.
             reply = upsert_row(c["table"], {**c["match"], **changes}, timeout=timeout)
         else:
-            if c.get("door", "patch") == "patch":
-                other = sorted(set(changes) - keep.persons(c["table"]))
-                if other:
-                    raise PublishError(f"{correction_address(c)}: {', '.join(other)} of "
-                                       f"{c['table']} is a program's column, and door 'patch' "
-                                       f"writes a person's")
             reply = patch_row(c["table"], row_key, changes, timeout=timeout)
         done.append((c, reply))
-    return done
 
 
 def correction_cells(path=None):
