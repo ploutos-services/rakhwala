@@ -34,7 +34,10 @@ import register
 import register_store
 import store_cache
 
+import fault_log
 from settings_folder import FOLDER
+
+logger = fault_log.logger
 
 _log = logging.getLogger("rakhwala")
 
@@ -175,6 +178,7 @@ def _git(*args):
         )
         return out.stdout.strip() or None
     except Exception:
+        logger.exception("actuator: git")
         return None
 
 
@@ -216,6 +220,7 @@ def _jobs():
         except Exception as e:
             # A heartbeat that cannot be read is a DEFECT, never a silent absence — the
             # unreadable case and the never-ran case demand different actions.
+            logger.exception("actuator: jobs")
             out[task] = {"finished_at": None, "rc": None,
                          "error": f"{type(e).__name__} reading {f.name}"}
     return out
@@ -422,6 +427,7 @@ def _probe_store(timeout=PROBE_TIMEOUT_SECONDS):
     except Exception as e:
         # NEVER FATAL. This block is one section of an actuator that monitoring polls; a door
         # that is down must show as a row saying so, not take the whole reply with it.
+        logger.exception("actuator: probe_store")
         return {**row, "ok": False, "detail": f"{type(e).__name__}: {str(e)[:200]}"}
 
 
@@ -553,7 +559,8 @@ def _composition_state():
             for name, st in mod.hold_state().items():
                 if name in STORE_INPUTS:
                     state[name] = st
-        except Exception as e:                               # noqa: BLE001 — a verdict, never a crash
+        except Exception as e:   # a verdict, never a crash
+            logger.exception("actuator: composition_state")
             state[mod.__name__] = {"hold": mod.__name__, "held": False, "attempt": 0,
                                    "last_error": f"state unavailable: {e}"}
     import owner
@@ -561,7 +568,8 @@ def _composition_state():
     if rt is not None:
         try:
             gateways = register.members_templates()
-        except Exception:                                    # noqa: BLE001 — the store hold says why
+        except Exception:   # the store hold says why
+            logger.exception("actuator: composition_state")
             gateways = {}
         for key in sorted(gateways):
             r = rt.get(key)
@@ -679,7 +687,8 @@ def health():
         # THE GATEWAYS ANOTHER SERVER OWNS: named, and no reason for any verdict here.
         try:
             out["another_servers"] = register.another_servers()
-        except Exception:                                    # noqa: BLE001 — the store hold says why
+        except Exception:   # the store hold says why
+            logger.exception("actuator: health")
             out["another_servers"] = []
         # THE PORTAL'S KEPT LANDING: the last non-JSON answer the TCC wire met on a
         # read or a write, never the login's — a field `api --check` prints.
@@ -721,7 +730,8 @@ def health():
                 out["status"] = "DEGRADED"
                 out["broken"] = sorted(set(out["broken"]) | {"register"})
                 out.setdefault("detail", _safe_detail(str(cat["register_error"])))
-        except Exception as e:                                   # noqa: BLE001 — named
+        except Exception as e:
+            logger.exception("actuator: health")
             out["status"] = "DEGRADED"
             out["broken"] = sorted(set(out["broken"]) | {type(e).__name__})
             out.setdefault("detail", _safe_detail(str(e)))

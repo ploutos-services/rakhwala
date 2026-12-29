@@ -20,6 +20,10 @@ import urllib.request
 
 import wire
 
+import fault_log
+
+logger = fault_log.logger
+
 KIND = "http"
 SHAPE = "http"
 
@@ -75,8 +79,8 @@ class HttpWire:
         if s is not None:
             try:
                 s.close()
-            except Exception:                                    # noqa: BLE001
-                pass
+            except Exception:
+                logger.exception("wire_http: close")
 
     def safe(self, url):
         """A URL as a refusal may carry it: no query, every secret substituted."""
@@ -164,7 +168,8 @@ class HttpWire:
         except urllib.error.HTTPError as e:
             try:
                 raw = e.read()
-            except Exception:                                    # noqa: BLE001
+            except Exception:
+                logger.exception("wire_http: send_urllib")
                 raw = b""
             return wire.Answer(e.code, {k.lower(): v for k, v in (e.headers or {}).items()},
                                raw, getattr(e, "url", None) or url)
@@ -186,6 +191,7 @@ class HttpWire:
                                        allow_redirects=redirects,
                                        verify=self._verifies(url))
         except Exception as e:
+            logger.exception("wire_http: send_requests")
             raise wire.Unanswered(f"{self.safe(url)} did not answer: {type(e).__name__}") from e
         return wire.Answer(r.status_code, {k.lower(): v for k, v in r.headers.items()},
                            r.content, r.url)

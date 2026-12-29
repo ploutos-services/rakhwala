@@ -46,7 +46,10 @@ import time
 
 import register
 
+import fault_log
 import homes
+
+logger = fault_log.logger
 
 HERE = pathlib.Path(__file__).parent
 
@@ -226,7 +229,8 @@ def build():
                 if served:
                     serves_by_mac[mac] = served
         register_error = None
-    except Exception as e:                      # noqa: BLE001 — reported, never swallowed
+    except Exception as e:   # reported, never swallowed
+        logger.exception("catalog: build")
         by_mac, serves_by_mac, register_error = {}, {}, f"{type(e).__name__}: {e}"
 
     rows, claimed = [], set()

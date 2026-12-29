@@ -16,6 +16,10 @@ import socket
 import wire
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+import fault_log
+
+logger = fault_log.logger
+
 KIND = "udp-gree"
 SHAPE = "socket"
 PORT = 7000
@@ -78,6 +82,7 @@ class GreeWire:
         try:
             got = open_(key, reply["pack"], reply.get("tag", ""))
         except Exception as e:
+            logger.exception("wire_udp_gree: talk")
             raise UnitFault(
                 f"{address} answered a pack this key cannot open ({type(e).__name__}). The "
                 f"keys are per-device and permanent; a re-bind issues fresh ones.") from e

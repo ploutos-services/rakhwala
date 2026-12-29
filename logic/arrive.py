@@ -45,9 +45,12 @@ import time
 import urllib.parse
 
 import edge
+import fault_log
 import liveness
 import request_trace
 from logic import alert, door, memory, once, process, settings
+
+logger = fault_log.logger
 
 SAID = settings.of("arrive", "home", "reaches", "lights", "garage", "sun", "panel", "lights_minutes")
 HOME = SAID["home"]
@@ -484,7 +487,8 @@ def serve(rule=None, out=print, stop=None):
                     return
                 try:
                     rule.fire(source=who)
-                except Exception as e:                           # noqa: BLE001
+                except Exception as e:
+                    logger.exception("arrive: run")
                     rule.event("arrive-raised",
                                f"iPhone arrival at {HOME} ({who}) — the rule RAISED "
                                f"{type(e).__name__}: {str(e)[:200]}")
@@ -525,20 +529,23 @@ def serve(rule=None, out=print, stop=None):
                 if rule.book.read_due():
                     rule.book.read_back(rule.subjects())
                 rule.tick()
-            except Exception as e:                               # noqa: BLE001
+            except Exception as e:
+                logger.exception("arrive: ticker")
                 rc = 1
                 out(f"debt tick failed: {e}")
             try:
                 if rule.once:
                     rule.once.tick()
-            except Exception as e:                               # noqa: BLE001
+            except Exception as e:
+                logger.exception("arrive: ticker")
                 rc = 1
                 out(f"garage answer tick failed: {e}")
             if beat and (rc or beat.due()):
                 beat.ran(rc)
             try:
                 window.close()
-            except Exception as e:                               # noqa: BLE001
+            except Exception as e:
+                logger.exception("arrive: ticker")
                 out(f"refusal-window close failed: {e}")
 
     threading.Thread(target=ticker, daemon=True).start()

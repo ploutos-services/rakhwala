@@ -34,12 +34,15 @@ Environment is handed in, never inferred, and there are no defaults — see each
 import json
 import logging
 import os
-import re
 import sys
 import time
 from datetime import UTC
 
+import fault_log
+from redact import redact_secrets
 from settings_folder import FOLDER
+
+logger = fault_log.logger
 
 DOC_MAIN = __doc__
 
@@ -58,38 +61,7 @@ DOC_MAIN = __doc__
 # not.
 #
 # It redacts the VALUE and keeps the KEY, so a reader still sees that an auth parameter was
-# there — `auth=<redacted>` is evidence, `<redacted>` alone is a mystery.
-SECRET_QUERY_KEYS = ("auth", "token", "access_token", "refresh_token", "id_token", "code",
-                     "password", "passwd", "secret", "sig", "signature", "apikey",
-                     "api_key", "access_key", "session", "cookie")
-
-# TWO DELIBERATE NARROWINGS, and the test's negative control is what found both.
-#
-# `key` IS NOT IN THE LIST. This application prints `key=mac:aa:bb:cc:dd:ee` and
-# `key=shade:12` all day — the register's own identifier, which is the opposite of a secret:
-# it is what a person types to address a device. Redacting it would empty the most useful
-# field in the output and teach every reader that the word means nothing. `apikey`,
-# `api_key` and `access_key` are in, because those are never an identifier.
-#
-# SIXTEEN CHARACTERS, not eight. `code=200` is an HTTP status this file prints constantly and
-# an eight-character floor redacted things like it; a real credential in a query string is
-# long — the token found in the journal was about 700. A guard that redacts ordinary output
-# is worse than the leak, because then nobody reads the output at all.
-_SECRET_MIN = 16
-_SECRET_QUERY = re.compile(
-    r"\b(" + "|".join(SECRET_QUERY_KEYS) + r")=([^\s&'\"<>)\]]{" + str(_SECRET_MIN) + r",})",
-    re.IGNORECASE)
-
-
-def redact_secrets(text):
-    """A query string's secret VALUES replaced, its keys kept. Never raises on odd input."""
-    if not text:
-        return text
-    try:
-        return _SECRET_QUERY.sub(lambda m: f"{m.group(1)}=<redacted>", text)
-    except Exception:                                                  # noqa: BLE001
-        # A guard that can throw is a guard that takes the output with it.
-        return text
+# there — `auth=<redacted>` is evidence, `<redacted>` alone is a mystery. What it knows is in redact.py.
 
 
 class _RedactingWriter:
@@ -335,7 +307,6 @@ Contract:
 
     import argparse
     import contextlib
-    import csv
     import fcntl
     import ipaddress
     import os
@@ -346,11 +317,19 @@ Contract:
     from concurrent.futures import ThreadPoolExecutor
     from datetime import datetime
 
+    from sweep_feed import (
+        OUI_CSV,
+        fetch_leases,
+        leases_env_names,
+        load_oui,
+        merge,
+        mikrotik_env,
+    )
+
     # NO FILE IS READ OR WRITTEN but the lock. The names file and its
     # need are gone: the sweep merges onto the store's own rows, and a person's name is a
     # PATCH on that row. The clone's root holds the one-run lock.
     REPO = str(FOLDER)
-    OUI_CSV = "/usr/share/ieee-data/oui.csv"
 
     # WHICH SITE THIS BOX IS AT IS HANDED IN, NEVER WORKED OUT.
     #
@@ -393,109 +372,6 @@ Contract:
                 continue
             nets[str(ipaddress.ip_network(f"{ip}/{prefix}", strict=False))] = ip
         return nets
-
-
-    # PER SITE, SUFFIXED. One environment can span several homes, so an unsuffixed name has exactly
-    # one slot for a value that must differ per home. Binding one router to it points every other
-    # home's sweep at the wrong house, silently, into an append-only feed.
-    LEASES_KEYS = ("URL", "USER", "PASSWORD")
-
-    def leases_env_names(site_label):
-        """The three env names for THIS site. A new site needs no code change, only its job's
-        SWEEP_SITE and six bound values."""
-        return tuple(f"MIKROTIK_{site_label.upper()}_{k}" for k in LEASES_KEYS)
-
-    # NAMED IN homes.json, under `router`: every real read goes through leases_env_names(), which
-    # no scanner of literals sees, so the settings file is where env.json learns the six names.
-
-
-    # Two shapes of environment are read. The suffixed names bind centrally and carry the site in the
-    # name, so SUFFIXED WINS when present. The unsuffixed names serve an environment rendered for one
-    # host, which has one slot per host and so gets its own home's router by construction.
-    def mikrotik_env(site_label):
-        """The site router's REST door — handed in, never worked out.
-
-        Which router serves this site, and as whom, are deployment facts: each home's door differs
-        and its credential lives in the secret store, so whatever schedules this run renders them.
-        No default and no INFERENCE, for the same reason as SWEEP_SITE: a guess keeps working after
-        a change and writes wrong rows.
-
-        Returns (values-by-canonical-key, missing, via) where `via` names which renderer
-        supplied them, because a value whose source is ambiguous is one nobody can check later.
-        """
-        names = leases_env_names(site_label)
-        vals = {k: (os.environ.get(k) or "").strip() for k in names}
-        if all(vals.values()):
-            return vals, [], "suffixed"
-        bare = {f"MIKROTIK_{k}": (os.environ.get(f"MIKROTIK_{k}") or "").strip()
-                for k in LEASES_KEYS}
-        if all(bare.values()):
-            # Mapped onto the suffixed keys so every caller downstream sees one shape.
-            return ({n: bare[f"MIKROTIK_{k}"] for n, k in zip(names, LEASES_KEYS)}, [],
-                    "unsuffixed")
-        # NEITHER IS WHOLE. Report the SUFFIXED names as missing — they are the ones an
-        # operator can bind centrally, and naming the fallback here would send somebody to
-        # place a value in the renderer that is already correct wherever it runs.
-        return vals, [k for k in names if not vals[k]], "neither"
-
-
-    def fetch_leases(site_label):
-        """GET the DHCP lease table from the site router; rows in the snapshot's shape.
-
-        Returns (rows, None) or (None, why) — the caller decides whether a failure is fatal
-        (config missing: yes, before any work) or degrades loudly (wire failure: the devices already seen are
-        still saved, and that site's leases stay as they are, visibly old).
-        """
-        import base64
-        import urllib.request
-
-        u_name, user_name, pass_name = leases_env_names(site_label)
-        vals, missing, _via = mikrotik_env(site_label)
-        if missing:
-            return None, "unset: " + ", ".join(missing)
-        url = vals[u_name].rstrip("/") + "/rest/ip/dhcp-server/lease"
-        req = urllib.request.Request(url)
-        cred = base64.b64encode(
-            f"{vals[user_name]}:{vals[pass_name]}".encode()).decode()
-        req.add_header("Authorization", "Basic " + cred)
-        try:
-            with urllib.request.urlopen(req, timeout=15) as resp:
-                # A DHCP hostname is arbitrary bytes — a router can serve one that is not UTF-8.
-                # Replace, never crash: a mangled
-                # character in one name must not cost the whole snapshot.
-                raw = json.loads(resp.read().decode("utf-8", "replace"))
-        except Exception as exc:
-            return None, f"{url}: {exc}"
-        # A REPLACED BYTE IS MARKED, NOT LEFT TO LOOK LIKE A NAME. `replace`
-        # above keeps the snapshot whole and substitutes U+FFFD for whatever the router
-        # actually holds — which is right, because the MAC and the address are ASCII and are
-        # what every consumer of this file uses. What is NOT right is letting the result sit
-        # in the feed looking like a hostname somebody chose: "TV-\ufffd\ufffd" reads as a
-        # name, and a reader cannot tell it from a device genuinely called that.
-        #
-        # So the row says so, by name, in the same act that decodes it. The alternative —
-        # refusing the row — would cost the whole
-        # site's sweep for one device's hostname, and the two fields anybody joins on are
-        # undamaged.
-        rows = []
-        for entry in raw:
-            host = entry.get("host-name", "")
-            comment = entry.get("comment", "")
-            row = {
-                "address": entry.get("address", ""),
-                "mac": entry.get("mac-address", ""),
-                "hostname": host,
-                "static": entry.get("dynamic", "true") != "true",
-                "comment": comment,
-            }
-            damaged = [f for f, v in (("hostname", host), ("comment", comment))
-                       if "\ufffd" in v]
-            if damaged:
-                row["undecodable"] = damaged
-            rows.append(row)
-        rows.sort(key=lambda r: tuple(int(o) for o in r["address"].split("."))
-                  if r["address"].count(".") == 3 else (999, 0, 0, 0))
-        return rows, None
 
 
     def site():
@@ -546,33 +422,6 @@ Contract:
                 continue
             seen[mac] = ip
         return seen
-
-
-    # EVERY ONE OF THESE THREE USED TO RETURN {} AND SAY NOTHING. `--check` has
-    # rows for the two files, but a scheduled run does not call `--check` — it calls these,
-    # and an absent file was indistinguishable from an empty one and from a present one that
-    # happened to name nothing this box can see. So the check named a prerequisite that the
-    # run then declined to enforce, which is the fail-open shape this repo has now paid for
-    # three times.
-    #
-    # They still return {} — a missing name table must not stop a sweep whose ARP half is
-    # perfectly good. What changed is that the absence is SAID, on stderr, with the
-    # consequence spelled out, so the run's own log names it. Degrade loudly, exactly as
-    # fetch_leases() already does for the router wire.
-    def _absent(canonical, path, consequence):
-        print(f"DEGRADED — {canonical}: {path} is not on this box. {consequence} "
-              f"(`rakhwala.py sweep --check` has a row for it.)", file=sys.stderr)
-
-
-    def load_oui():
-        if not os.path.exists(OUI_CSV):
-            _absent("path:ieee-oui-db", OUI_CSV,
-                    "No MAC prefix can be resolved to a manufacturer on this run; every "
-                    "vendor this run would have written is left as whatever the feed "
-                    "already holds.")
-            return {}
-        with open(OUI_CSV) as f:
-            return {r["Assignment"].upper(): r["Organization Name"] for r in csv.DictReader(f)}
 
 
     def rdns(ip):
@@ -692,6 +541,7 @@ Contract:
                             f"{len(held)} MAC(s) in ha_sweep_mac" if held is not None
                             else "the store answered without the sweep_macs set"))
         except Exception as e:   # named, never a traceback
+            logger.exception("rakhwala: check")
             results.append(("store:sweep-macs", False, f"{type(e).__name__}: {str(e)[:240]}"))
 
         missing = [c for c, ok, _ in results if not ok]
@@ -724,65 +574,6 @@ Contract:
             else:
                 _verdict(subject, "OK")
         return 0 if not missing else 1
-
-
-    def merge(site, live, seen_on, hostnames, now, oui, feed_rows=None):
-        """Fold this sweep's sightings into `feed_rows` — the MAC feed as the store holds it — and return the rows.
-
-        `publish_sweep_to_store` hands in the one list of all homes. The merge only adds.
-
-        `feed_rows=None` is the dry run, which reads no store: it merges onto nothing, so what
-        it prints is this run's sightings and nothing older.
-        """
-        feed = {r["mac"]: dict(r) for r in (feed_rows or []) if r.get("mac")}
-
-        for mac, ip in live.items():
-            row = feed.setdefault(mac, {"mac": mac, "first_seen": now, "name": None})
-            row["site"] = site
-            row["ip"] = ip
-            row["network"] = seen_on.get(mac)
-            row["last_seen"] = now
-            # A curated row carries first_seen=null and a `source` note saying it has
-            # never been seen. The first sweep that finds it must retire both, or the row
-            # contradicts itself forever.
-            if not row.get("first_seen"):
-                row["first_seen"] = now
-            row.pop("source", None)
-            # THE FALLBACK MUST NOT BE ABLE TO ERASE A FACT. This line read
-            # `oui.get(...) or "locally-administered"`, so on a box with no /usr/share/
-            # ieee-data/oui.csv the lookup table is empty, EVERY live row's vendor resolves
-            # to the fallback, and a correct manufacturer written by a sweep from a box that
-            # HAD the table is overwritten with a false one — silently, into a feed whose
-            # whole rule is that a MAC never loses an attribute. A value invented from a
-            # missing input is written where nobody looks again.
-            #
-            # Order: a live lookup wins (an OUI reassignment must reach the feed), then
-            # whatever the row already carried, then the fallback. A genuinely
-            # locally-administered MAC lands on the fallback on its first sweep and stays
-            # there, which is the same answer as before.
-            row["vendor"] = (oui.get(mac.replace(":", "")[:6])
-                             or row.get("vendor")
-                             or "locally-administered")
-            host = hostnames.get(mac)
-            if host:
-                # The reverse DNS name this run saw: discovered, the sweep's, and not the
-                # classifier's input.
-                row["hostname"] = host
-            # THE HELD NAME BEATS A NEW REVERSE DNS. A person's name is a PATCH on
-            # this row; otherwise the name is the reverse DNS of the first sighting, carried
-            # forward. A sweep never overwrites a name the row already holds.
-            row["name"] = row.get("name") or host
-
-        # Repair rows that were seen by an EARLIER sweep and still carry the curated row's
-        # "never seen on a sweep" note. The note is provably false once last_seen exists, so it
-        # goes. first_seen is left null rather than back-filled from last_seen: we know it has
-        # been seen, we do not know when it was first seen, and inventing the earlier date
-        # would be an inference stated as a fact.
-        for row in feed.values():
-            if row.get("last_seen") and "never seen" in (row.get("source") or ""):
-                row.pop("source", None)
-
-        return sorted(feed.values(), key=lambda r: (r.get("last_seen") or "", r["mac"]), reverse=True)
 
 
     def publish_to_store(site, live, seen_on, hostnames, now, oui, leases=None):
@@ -1143,7 +934,8 @@ def cmd_api(argv):
                 "(ceiling {}){}".format(_n["ttl"], _n["budget"], _n["floor"], _n["period"],
                                     _n["requests_per_period"], _n["requests_a_day"],
                                     _n["ceiling"], ("" if not _red else " — " + "; ".join(_red))))
-    except Exception as e:                                        # noqa: BLE001
+    except Exception as e:
+        logger.exception("rakhwala: cmd_api")
         row("holds", False, f"the hold numbers could not be read: {type(e).__name__}: {e}")
     # THE ALARM.COM REACH'S CONSTANTS: the mint's deadline, the stream's bound and
     # the cancel limit beside the HTTP library's own socket close wait, which it must exceed.
@@ -1152,7 +944,8 @@ def cmd_api(argv):
         _wait = _adc.socket_close_wait()
         row("adc:stream", _wait is not None and _adc.STREAM_CANCEL_LIMIT_SECONDS > _wait,
             f"bound {_adc.SOCKET_MAX_SECONDS}s, cancel limit {_adc.STREAM_CANCEL_LIMIT_SECONDS}s, socket close wait {_wait}s (aiohttp), mint deadline {_adc.MINT_DEADLINE_SECONDS}s")
-    except Exception as e:                                        # noqa: BLE001
+    except Exception as e:
+        logger.exception("rakhwala: cmd_api")
         row("adc:stream", False, f"{type(e).__name__}: {e}")
     # The numbers of the credentials' mirror, where the household has one.
     import homes
@@ -1175,7 +968,8 @@ def cmd_api(argv):
             else:
                 inconclusive.append("adc:mailbox")
                 row("adc:mailbox", True, f"the mailbox did not answer: {type(e).__name__}: {str(e)[:200]}")
-        except Exception as e:                                    # noqa: BLE001
+        except Exception as e:
+            logger.exception("rakhwala: cmd_api")
             row("adc:mailbox", False, f"the mailbox did not answer: {type(e).__name__}: {str(e)[:200]}")
 
     # ---- 3. THE GATEWAYS. The register opens these on every composition.
@@ -1199,7 +993,8 @@ def cmd_api(argv):
                     # accepts one connection at a time and would be disturbed by a probe.
                     continue
                 targets.append((kind, r["address"], port, r.get("driver")))
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
+        logger.exception("rakhwala: cmd_api")
         targets = []
         row("register:overlay", False, f"cannot read the gateways of homes.json — {e}")
     # A DEVICE THAT DOES NOT ANSWER IS INCONCLUSIVE, NOT THE GROUND'S RED (the verdict's own
@@ -1251,7 +1046,8 @@ def cmd_api(argv):
         row("gate:window-floor", True,
             f"{_floor}s — the carrier's gate window on /actuator/health must exceed it ("
             + ", ".join(f"{k} {v}s" for k, v in _chains.items()) + ")")
-    except Exception as e:                                        # noqa: BLE001
+    except Exception as e:
+        logger.exception("rakhwala: cmd_api")
         row("gate:window-floor", False, f"not computed: {type(e).__name__}: {e}")
     # EACH WIRE MODULE'S TIMEOUT AND EXCHANGE COUNT PER VERB CLASS, AND ITS LOGIN TERM:
     # the constants themselves, which every ceiling and the gate-window floor are computed from.
@@ -1262,7 +1058,8 @@ def cmd_api(argv):
             row("wire:" + _kind, True, ", ".join(
                 f"{_c} {_t}s×{_n}" for _c, (_t, _n) in _info["classes"].items())
                 + "; login term {}s".format(_info["login"]))
-    except Exception as e:                                        # noqa: BLE001
+    except Exception as e:
+        logger.exception("rakhwala: cmd_api")
         row("wire:constants", False, f"{type(e).__name__}: {e}")
     base = (os.environ.get("RAKHWALA_API_URL") or "").rstrip("/")
     if not base:
@@ -1436,7 +1233,8 @@ def cmd_api(argv):
                 warming = "composition warming"
             elif comp == "failed":
                 warming = "composition failed"
-        except Exception as e:                                    # noqa: BLE001
+        except Exception as e:
+            logger.exception("rakhwala: cmd_api")
             row("latency:doors", False,
                 f"/health did not answer, so nothing below it can be timed: "
                 f"{type(e).__name__}")
@@ -1467,7 +1265,8 @@ def cmd_api(argv):
                                             timeout=CONSUMER_TIMEOUT_SECONDS) as r:
                     r.read(1)
                 took = _time.monotonic() - started
-            except Exception as e:                                # noqa: BLE001
+            except Exception as e:
+                logger.exception("rakhwala: cmd_api")
                 took = _time.monotonic() - started
                 unreachable.append(f"{path} {type(e).__name__} after {took:.1f}s")
                 continue
@@ -1772,7 +1571,8 @@ def cmd_register(argv):
         except register_publish.StoreRefused as e:
             print(f"FAIL store:kinds          {e}")
             bad.append("store:kinds")
-        except Exception as e:  # noqa: BLE001 — a check names its failure, it does not die
+        except Exception as e:   # a check names its failure, it does not die
+            logger.exception("rakhwala: cmd_register")
             print("warn store:kinds          the store did not answer, so this says nothing "
                   f"about the key: {e}")
         # EACH TABLE IS READ ONCE. One paged read of
@@ -1801,7 +1601,8 @@ def cmd_register(argv):
                 print(f"      the store answers but holds no rows for {', '.join(empty)} — "
                       f"the door and the grant are working and nothing has been published "
                       f"to this ground yet")
-        except Exception as e:  # noqa: BLE001 — a check names its failure, it does not die
+        except Exception as e:   # a check names its failure, it does not die
+            logger.exception("rakhwala: cmd_register")
             print(f"FAIL store:read-back     {e}")
             bad.append("store:read-back")
 
@@ -1857,7 +1658,8 @@ def cmd_register(argv):
                 print(f"      {r}")
             if refused:
                 bad.append("reach")
-        except Exception as e:  # noqa: BLE001 — a check names its failure, it does not die
+        except Exception as e:   # a check names its failure, it does not die
+            logger.exception("rakhwala: cmd_register")
             print(f"FAIL compose: {e}")
             bad.append("compose")
 
@@ -1913,7 +1715,8 @@ def cmd_register(argv):
                         _sets["device_types"], _sets["drivers"], devices):
                     print(f"warn not-carried          {_d} via {_drv}: {_verb} reads {_f}, which "
                           f"the driver does not carry — the attempt is the probe")
-            except Exception as e:  # noqa: BLE001 — a check names its failure, it does not die
+            except Exception as e:   # a check names its failure, it does not die
+                logger.exception("rakhwala: cmd_register")
                 print(f"FAIL validator           did not run: {type(e).__name__}: {e}")
                 bad.append("validator")
 
@@ -1987,7 +1790,8 @@ def cmd_register(argv):
                 bad.append("store:gateway_id")
         except _SkipComparison:
             pass          # already reported above, with what it skipped and why
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
+            logger.exception("rakhwala: cmd_register")
             print(f"FAIL store:row-for-row   {e}")
             bad.append("store:row-for-row")
 
@@ -2031,7 +1835,8 @@ def cmd_register(argv):
                 print(f"      snapshot-behind {t} {'/'.join(str(x) for x in k)}: {what}")
             if len(lag) > 20:
                 print(f"      ... and {len(lag) - 20} more")
-        except Exception as e:  # noqa: BLE001 — a check names its failure, it does not die
+        except Exception as e:   # a check names its failure, it does not die
+            logger.exception("rakhwala: cmd_register")
             print(f"FAIL snapshot              {e}")
             bad.append("snapshot")
 
@@ -2090,7 +1895,8 @@ def cmd_register(argv):
                       f"each row is still served")
                 for m_ in moved[:20]:
                     print(f"      {m_}")
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
+            logger.exception("rakhwala: cmd_register")
             print(f"FAIL classifier          {e}")
             bad.append("classifier")
 
@@ -2145,7 +1951,8 @@ def cmd_register(argv):
                       f"observed ip disagree")
                 for d_ in disagree[:20]:
                     print(f"      {d_}")
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
+            logger.exception("rakhwala: cmd_register")
             print(f"FAIL addresses           {e}")
             bad.append("addresses")
 
@@ -2174,7 +1981,8 @@ def cmd_register(argv):
                 print(f"      not live (retired or never held) {k}")
             if unlisted:
                 bad.append("seed:landing")
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
+            logger.exception("rakhwala: cmd_register")
             print(f"FAIL seed:landing        {e}")
             bad.append("seed:landing")
 
@@ -2204,7 +2012,8 @@ def cmd_register(argv):
                          len(corrections), len(out), len(res), len(unm)))
                 if unm:
                     bad.append("corrections")
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
+            logger.exception("rakhwala: cmd_register")
             print(f"FAIL corrections         {e}")
             bad.append("corrections")
 
@@ -2427,7 +2236,8 @@ def cmd_register(argv):
                 graded = register_validate.from_store(register_publish.read_rows)
                 graded["devices"] = devices
                 return register_validate.grade(graded), None
-            except Exception as e:  # noqa: BLE001 — the store's refusal, named on the arm line
+            except Exception as e:   # the store's refusal, named on the arm line
+                logger.exception("rakhwala: grade")
                 return [], f"{type(e).__name__}: {e}"
 
         if problems:
@@ -2456,7 +2266,8 @@ def cmd_register(argv):
         run()
     except SystemExit:
         raise
-    except Exception as e:  # noqa: BLE001 — the arm line is the final write on every exit
+    except Exception as e:   # the arm line is the final write on every exit
+        logger.exception("rakhwala: cmd_register")
         import traceback
         traceback.print_exc(file=sys.stdout)
         print(f"register: {type(e).__name__}: {e}")
@@ -2517,8 +2328,8 @@ def _store_phase_probe(url, timeout=30.0):
         try:
             while sock.recv(65536):
                 pass
-        except Exception:                                          # noqa: BLE001
-            pass
+        except Exception:
+            logger.exception("rakhwala: store_phase_probe")
         sock.close()
         total = _t.monotonic() - t0
         where = ("tls" if t_tls > max(t_ttfb, t_dns, t_tcp)
@@ -2526,7 +2337,8 @@ def _store_phase_probe(url, timeout=30.0):
                  else "dns" if t_dns > t_tcp else "tcp")
         return (f"dns={t_dns:.3f} tcp={t_tcp:.3f} tls={t_tls:.3f} ttfb={t_ttfb:.3f} "
                 f"total={total:.3f}  [{status}]  the seconds are mostly in: {where}")
-    except Exception as e:                                          # noqa: BLE001
+    except Exception as e:
+        logger.exception("rakhwala: store_phase_probe")
         return f"not measured: {type(e).__name__}: {str(e)[:120]}"
 
 

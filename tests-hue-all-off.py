@@ -129,8 +129,8 @@ b = Bridge(house())
 try:
     send(b, reach=OTHER)
     check("another server's bridge is not written", False)
-except Exception as e:                                           # noqa: BLE001 — any refusal, graded below
-    check("another server's bridge is not written", not b.puts(), f"{type(e).__name__}: {e}")
+except register.Refused as e:
+    check("another server's bridge is not written", e.reason == "not-owner" and not b.puts(), f"{type(e).__name__}: {e}")
 
 print("\nthe count")
 value = {"lights": house(), "room_of": {}}

@@ -27,6 +27,10 @@ import threading
 import time
 import urllib.request
 
+import fault_log
+
+logger = fault_log.logger
+
 ISSUER_ENV = "RAKHWALA_OIDC_ISSUER"
 AUDIENCE = "rakhwala"
 ROLE = "operator"
@@ -94,6 +98,7 @@ def _key(iss, kid):
         except NotAdmitted:
             raise
         except Exception as e:
+            logger.exception("person: key")
             raise NotAdmitted(f"the issuer's keys could not be read: {e}") from e
         for k in keys:
             if k.get("kid") == kid and k.get("kty") == "RSA":
@@ -130,6 +135,7 @@ def admit(authorization, now=None):
         claims = json.loads(_b64(parts[1]))
         sig = _b64(parts[2])
     except Exception as e:
+        logger.exception("person: admit")
         raise NotAdmitted(f"the bearer does not decode: {e}") from e
     if header.get("alg") != "RS256" or not header.get("kid"):
         raise NotAdmitted(f"the token's header is alg {header.get('alg')!r} kid "

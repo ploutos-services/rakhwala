@@ -24,8 +24,11 @@ import os
 import sys
 import time
 
+import fault_log
 import heartbeat
 from logic import alert, door, memory
+
+logger = fault_log.logger
 
 # The longest sleep: a changed clock is seen within it, and a stop at once.
 NAP_SECONDS = 5
@@ -171,7 +174,8 @@ def forever(rule, cycle, book, out=print, stop=None, now=time.time, sleep=time.s
         while stop is None or not stop.is_set():
             try:
                 got = cycle()
-            except Exception as e:                                # noqa: BLE001 — journalled, red
+            except Exception as e:   # journalled, red
+                logger.exception("process: forever")
                 out(f"FAIL  run-raised  {type(e).__name__}: {e}")
                 got = 70
             if first and got and _door_away():

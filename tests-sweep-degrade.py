@@ -19,39 +19,15 @@ runs the real merge over it.
 
     python3 tests-sweep-degrade.py
 """
+import inspect
 import io
 import json
-import os
 import pathlib
 import sys
 import tempfile
-import types
 from contextlib import redirect_stderr
 
-REPO = pathlib.Path(__file__).resolve().parent
-src = (REPO / "rakhwala.py").read_text()
-
-# cmd_sweep builds its world in a nested scope, so the block is lifted out and given the
-# names it closes over. The bounds are asserted rather than assumed: a rename upstream must
-# break this file loudly instead of silently grading an older copy of the code.
-def lift(first, last):
-    """Lift one contiguous run of cmd_sweep's nested defs out to module level.
-
-    The bounds are asserted rather than assumed: a rename upstream must break this file
-    loudly instead of silently grading an older copy of the code.
-    """
-    start = src.index(first)
-    end = src.index(last)
-    assert start < end, f"{first!r} no longer precedes {last!r} in rakhwala.py"
-    return "\n".join(l.removeprefix("    ") for l in src[start:end].splitlines())
-
-
-# Two runs, because everything between them closes over fcntl, sockets and a thread pool
-# that this file has no business exercising.
-LOADERS = lift("    def _absent(canonical", "    def rdns(ip):")
-MERGE = lift("    def merge(site,", "    def publish_to_store(")
-assert "def load_oui(" in LOADERS and 'row["vendor"]' in MERGE, "cmd_sweep's shape moved"
-block = LOADERS + "\n" + MERGE
+import sweep_feed
 
 fail = 0
 
@@ -64,21 +40,11 @@ def check(label, ok, detail=""):
 
 
 def world(tmp, oui_csv=None, feed=None):
-    """A sweep scope wired to a throwaway directory. Any path left None does not exist."""
-    d = pathlib.Path(tmp)
-    paths = {}
-    for name, content, fn in (("OUI_CSV", oui_csv, "oui.csv"),):
-        p = d / fn
-        if content is not None:
-            p.write_text(content)
-        paths[name] = str(p)
-    mod = types.ModuleType("sweep")
-    mod.__dict__.update({"os": os, "json": json, "csv": __import__("csv"), "sys": sys, **paths})
-    exec(compile(block, "<sweep>", "exec"), mod.__dict__)
-    # The feed merge() folds into is the STORE's rows, handed in by the publisher; the fixture
-    # hands them in the same way.
-    mod.feed_rows = json.loads(feed) if feed is not None else None
-    return mod
+    """The maker's table in a throwaway folder (None: it does not exist), and the rows the store holds."""
+    path = pathlib.Path(tmp) / "oui.csv"
+    if oui_csv is not None:
+        path.write_text(oui_csv)
+    return str(path), json.loads(feed) if feed is not None else None
 
 
 OUI = "Registry,Assignment,Organization Name,Organization Address\nMA-L,00005E,Example Devices,x\n"
@@ -91,9 +57,10 @@ def one_row(vendor):
                         "last_seen": "2030-02-01T00:00:00+00:00"}])
 
 
-def merged(mod):
-    rows = mod.merge("COTTAGE", {MAC: "192.0.2.9"}, {MAC: "192.0.2.0/24"}, {MAC: "kitchen-pi.lan"},
-                     "2030-02-23T00:00:00+00:00", mod.load_oui(), feed_rows=mod.feed_rows)
+def merged(m):
+    path, feed_rows = m
+    rows = sweep_feed.merge("COTTAGE", {MAC: "192.0.2.9"}, {MAC: "192.0.2.0/24"}, {MAC: "kitchen-pi.lan"},
+                     "2030-02-23T00:00:00+00:00", sweep_feed.load_oui(path), feed_rows=feed_rows)
     return {r["mac"]: r for r in rows}[MAC]
 
 
@@ -125,15 +92,15 @@ with tempfile.TemporaryDirectory() as tmp:
 
 # ── 4 · THE SWEEP READS NO NAMES FILE ──────────────────────────────────────────────────────
 check("merge() takes no curated input and the loaders read no names file",
-      "curated" not in MERGE.split(":", 1)[0] and "load_curated" not in LOADERS
-      and "device-names" not in LOADERS + MERGE, True)
+      "curated" not in inspect.signature(sweep_feed.merge).parameters
+      and not hasattr(sweep_feed, "load_curated") and "device-names" not in inspect.getsource(sweep_feed))
 
 # ── 5 · A PRESENT TABLE SAYS NOTHING — a degradation notice on a healthy run is noise ──────
 with tempfile.TemporaryDirectory() as tmp:
     m = world(tmp, oui_csv=OUI)
     err = io.StringIO()
     with redirect_stderr(err):
-        m.load_oui()
+        sweep_feed.load_oui(m[0])
     check("a run with the OUI table present prints nothing", err.getvalue() == "",
           repr(err.getvalue()))
 

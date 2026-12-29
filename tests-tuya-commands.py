@@ -113,7 +113,7 @@ for verb, values in (("set_temperature", {"fahrenheit": 70}), ("set_heater", {"o
         with ownership.reach_of_call(REACH):
             act._tuya(verb, ADDR, dict(values, key=KEY, gw_id=GW, session=w))
         check(f"{verb} is gated: a process that does not own {REACH} writes nothing", False)
-    except Exception as e:                                       # noqa: BLE001
+    except ownership.NotOwner as e:
         check(f"{verb} is gated: a process that does not own {REACH} writes nothing",
               not controls(w), f"{type(e).__name__}: {e}")
 os.environ["RAKHWALA_OWNS_REACHES"] = json.dumps([REACH])

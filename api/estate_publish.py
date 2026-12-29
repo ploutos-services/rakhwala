@@ -10,7 +10,6 @@ import json
 
 import keep
 import register_publish
-from register_publish import PublishError  # noqa: F401 — re-exported for callers
 
 # ── the tables, their columns, and what identifies a row ────────────────────────────────
 

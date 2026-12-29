@@ -19,6 +19,10 @@ import time
 
 import wire
 
+import fault_log
+
+logger = fault_log.logger
+
 KIND = "telnet-lutron"
 SHAPE = "socket"
 PORT = 23
@@ -243,8 +247,8 @@ class HeldConnection:
                 if m and self.on_event is not None:
                     try:
                         self.on_event(int(m.group(1)), float(m.group(2)), at)
-                    except Exception:                            # noqa: BLE001 — never the reader
-                        pass
+                    except Exception:   # never the reader
+                        logger.exception("wire_telnet_lutron: read")
 
     def _die(self, why):
         with self.cond:

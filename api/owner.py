@@ -23,6 +23,10 @@ import time
 
 import reaches as _reaches
 
+import fault_log
+
+logger = fault_log.logger
+
 RUNTIME = {"rt": None}
 
 
@@ -42,7 +46,8 @@ def _period(reach_key, devs):
     try:
         got = register_validate.derived_periods(register.device_types(), register.drivers(),
                                                 devs, register_store_reaches())
-    except Exception:                                            # noqa: BLE001
+    except Exception:
+        logger.exception("owner: period")
         return None
     return (got.get(reach_key) or {}).get("period")
 
@@ -62,6 +67,10 @@ def _sleeps(type_name):
     import register
     t = next((t for t in register.device_types() if t.get("type") == type_name), None) or {}
     return bool(t.get("sleeps"))
+
+
+class BadAnswer(RuntimeError):
+    """A vendor answered, and not with what was asked."""
 
 
 class DeadlinePassed(Exception):
@@ -87,6 +96,7 @@ def _on_reach(reach, fn, *args, deadline=None):
             # THE WIRE DECIDES WHAT AN ERROR COSTS THE SESSION: the held session is dropped
             # on a lost session and on a lockout, its cause carried to the reach; an unanswered
             # exchange keeps it. No arm drops a session on an error it was not told is a lost one.
+            logger.exception("owner: run")
             cost = getattr(e, "cost", None)
             if cost in ("session-lost", "locked-out"):
                 reach.drop_session(cost)
@@ -109,7 +119,8 @@ def cycle(reach):
     import register
     try:
         templates = register.members_templates()
-    except Exception as e:                                       # noqa: BLE001 — not yet
+    except Exception as e:   # not yet
+        logger.exception("owner: cycle")
         reach.last_error = f"the register hold: {e}"
         return None
     if not reach.cycles:
@@ -134,7 +145,8 @@ def cycle(reach):
         try:
             _take_members(reach, tmpl)
             members_read = True
-        except Exception as e:                                   # noqa: BLE001 — named
+        except Exception as e:
+            logger.exception("owner: cycle")
             reach.members_error = f"{type(e).__name__}: {e}"
             reach.last_error = reach.members_error
             answered = False
@@ -163,7 +175,8 @@ def cycle(reach):
            for d in devs for r in d.get("routes") or [] if r.get("reach") == reach.key):
         try:
             _alarm_cycle(reach, devs, drivers)
-        except Exception as e:                                   # noqa: BLE001 — named
+        except Exception as e:
+            logger.exception("owner: cycle")
             reach.last_error = f"{type(e).__name__}: {e}"
             reach.drop_session()
             return False
@@ -178,7 +191,8 @@ def cycle(reach):
                                    and act.lists(drivers.get(r.get("driver")))}):
             try:
                 listed[driver_name] = _take_listing(reach, drivers[driver_name], devs)
-            except Exception as e:                               # noqa: BLE001 — named
+            except Exception as e:
+                logger.exception("owner: cycle")
                 listed[driver_name] = e
                 answered = False
                 failures.append(e)
@@ -203,9 +217,10 @@ def cycle(reach):
                 _gateway_from_members(reach, d)
             try:
                 _gateway_read(reach, d, drivers, started)
-            except Exception as e:                               # noqa: BLE001 — named
+            except Exception as e:
                 # A FAILED GATEWAY READ KEEPS WHAT IS HELD, to its age: named on the
                 # reading, and the reach's red only where it ends the cycle.
+                logger.exception("owner: cycle")
                 _gateway_failed(reach, d, drivers, e)
                 if _stops_cycle(e):
                     answered = False
@@ -241,7 +256,8 @@ def cycle(reach):
                     extra = sorted(set(st) - set(_type_fields(d.get("type"))))
                     if extra:
                         reach.undeclared[d.get("type")] = extra
-            except Exception as e:                               # noqa: BLE001 — named
+            except Exception as e:
+                logger.exception("owner: cycle")
                 prev = reach.readings.get(key) or {}
                 reach.readings[key] = dict(prev, error=f"{type(e).__name__}: {e}",
                                            error_at=time.time())
@@ -365,7 +381,7 @@ def _take_listing(reach, driver, devs, deadline=None):
     status, got = _on_reach(reach, act._call, driver, "list", act._address(driver, d0, r0),
                             act._wire_values(driver, d0, r0), reach.key, deadline=deadline)
     if status != 200 or not isinstance(got, dict):
-        raise RuntimeError(f"the {driver['driver']} listing answered {status}")
+        raise BadAnswer(f"the {driver['driver']} listing answered {status}")
     if got.get("houses") is not None:
         reach.listing_houses = got["houses"]
     return got.get("readings") or {}
@@ -661,11 +677,12 @@ def _meta(reach, device, driver, route, prev_answered):
         address = act._address(driver, device, route)
         status, got = _on_reach(reach, act._call, driver, "identity", address, {}, reach.key)
         if status != 200 or not isinstance(got, dict):
-            raise RuntimeError(f"the identity call answered {status}")
+            raise BadAnswer(f"the identity call answered {status}")
         reach.meta[device["key"]] = {"answered": True, "as_of": _reaches.now_iso(),
                                      "source": got.get("source"),
                                      "fields": {f: got.get(f) for f in fields}}
-    except Exception as e:                                       # noqa: BLE001
+    except Exception as e:
+        logger.exception("owner: meta")
         reach.meta[device["key"]] = dict(held or {}, answered=False,
                                          error=f"{route.get('driver')} identity read: "
                                                f"{type(e).__name__}: {e}")
@@ -712,7 +729,8 @@ def members_max_age():
         ages = [f.get("max_age_seconds") for t in register.device_types()
                 for f in t.get("state") or [] if f.get("field") == "members"
                 and isinstance(f.get("max_age_seconds"), (int, float))]
-    except Exception:                                            # noqa: BLE001
+    except Exception:
+        logger.exception("owner: members_max_age")
         ages = []
     return min(ages) if ages else MEMBERS_MAX_AGE_SECONDS
 
@@ -888,7 +906,8 @@ def lost_family_cells(rows, lost):
     composed = {d.get("key") for d in rows}
     try:
         raw = register_store._rows()
-    except Exception:                                            # noqa: BLE001 — nothing held
+    except Exception:   # nothing held
+        logger.exception("owner: lost_family_cells")
         return {}
     types = {}
     for d in raw.get("devices") or []:
@@ -937,6 +956,7 @@ def _fresh_read_sync(reach, driver, device, route, deadline=None, started=None):
         try:
             _gateway_read(reach, device, drivers, started or time.time())
         except Exception as e:
+            logger.exception("owner: fresh_read_sync")
             _gateway_failed(reach, device, drivers, e)
             if _stops_cycle(e):
                 raise

@@ -1,6 +1,6 @@
-"""Counts what ruff finds in a tree, by file and by rule, against the numbers the tree holds in `faults.json`.
+"""What ruff finds in a tree. There is nothing to find: a change that adds a fault is refused.
 
-A number may only fall, and the file follows it down. ruff is told to look through every mark that silences it, and the
+ruff is told to look through every mark that silences it, and the
 marks are counted too, as `silenced`. It reads each Python file git knows or would add, whatever its folder. An engine
 that is absent, at another version or failing is an error, never a count of none.
 """
@@ -66,27 +66,6 @@ def places(tree, names):
     return dict(found)
 
 
-def counts(found):
-    out = collections.defaultdict(dict)
-    for (name, rule), lines in sorted(found.items()):
-        out[name][rule] = len(lines)
-    return dict(out)
-
-
-def compare(found, held):
-    """(what rose, what fell), each a line to print."""
-    now = counts(found)
-    rose, fell = [], []
-    for name in sorted(set(now) | set(held)):
-        for rule in sorted(set(now.get(name, {})) | set(held.get(name, {}))):
-            n, was = now.get(name, {}).get(rule, 0), held.get(name, {}).get(rule, 0)
-            if n > was:
-                rose.append(f"{name}: {rule} was {was}, is {n}, at line " + ", ".join(map(str, found[name, rule])))
-            elif n < was:
-                fell.append(f"{name}: {rule} was {was}, is {n}")
-    return rose, fell
-
-
 def planted():
     """The kinds seen in a small tree with one fault in the open and one behind each sort of mark."""
     hidden = {"open.py": "", "noqa.py": "  # no" + "qa", "ruff.py": "  # ru" + "ff: ignore[F401]"}
@@ -99,25 +78,16 @@ def planted():
 PLANTED = {("open.py", "F401"), ("noqa.py", "F401"), ("ruff.py", "F401"), ("noqa.py", "silenced"), ("ruff.py", "silenced")}
 
 
-def main(tree, args):
-    """The test of one tree; with `--write`, its counts are saved instead. Returns the exit code."""
-    tree = pathlib.Path(tree)
-    path = tree / "faults.json"
+def main(tree):
+    """The test of one tree. Returns the exit code."""
     try:
-        found, seen = places(tree, python_files(tree)), planted()
+        found, seen = places(tree, python_files(pathlib.Path(tree))), planted()
     except CannotCount as e:
         print(f"FAIL  the count was made\nFAIL      {e}")
         return 1
-    held = json.loads(path.read_text()) if path.is_file() else None
-    rose, fell = compare(found, held or {})
-    if args == ["--write"] and (held is None or not rose):
-        path.write_text(json.dumps(counts(found), indent=1, sort_keys=True) + "\n")
-        print(f"{sum(map(len, found.values()))} written to faults.json")
-        return 0
     results = [("the planted faults are seen, hidden or not", sorted(map(str, PLANTED - seen))),
-               ("no count rose", rose),
-               ("the held counts are the counts now (python3 tests-faults.py --write)", fell)]
+               ("the tree has no fault and hides none",
+                [f"{name}: {rule} at line {', '.join(map(str, lines))}" for (name, rule), lines in sorted(found.items())])]
     for label, wrong in results:
         print(f"{'FAIL' if wrong else 'ok  '}  {label}" + "".join(f"\nFAIL      {w}" for w in wrong))
-    print(f"{sum(map(len, found.values()))} left")
     return 1 if any(wrong for _label, wrong in results) else 0

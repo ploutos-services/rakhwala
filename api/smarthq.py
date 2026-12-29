@@ -29,6 +29,10 @@ import urllib.parse
 
 import wire
 
+import fault_log
+
+logger = fault_log.logger
+
 LOGIN = "https://accounts.brillion.geappliances.com"
 API = "https://api.brillion.geappliances.com"
 # GE's own mobile client id, secret and redirect are the KIND'S CONSTANTS (`wire_https_smarthq.py`),
@@ -196,6 +200,7 @@ def session(w, user, password):
     except (WireError, wire.WireFailure):
         raise
     except Exception as e:
+        logger.exception("smarthq: session")
         raise WireError(f"GE's sign-in did not complete: {type(e).__name__}: {e}") from e
 
 

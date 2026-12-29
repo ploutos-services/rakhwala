@@ -76,7 +76,10 @@ import tuya
 import wattbox
 import wire
 
+import fault_log
 import request_trace
+
+logger = fault_log.logger
 
 # ------------------------------------------------------------------ wire rendering
 
@@ -1145,7 +1148,8 @@ def _bearer_session(w, token, cache_path, cache_read, cache_write):
     w.bearer = token
     try:
         state = cache_read(cache_path) or {}
-    except Exception:                                            # noqa: BLE001
+    except Exception:
+        logger.exception("act: bearer_session")
         state = {}
     w.expires_at = state.get("expires_at") or None
     if state.get("bypass"):

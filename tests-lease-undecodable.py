@@ -18,20 +18,11 @@ the shape of the failure — a Latin-1 0xe5 inside an otherwise clean JSON docum
 
     python3 tests-lease-undecodable.py
 """
-import json
 import os
-import pathlib
 import sys
-import types
+from unittest import mock
 
-REPO = pathlib.Path(__file__).resolve().parent
-src = (REPO / "rakhwala.py").read_text()
-
-start = src.index("    LEASES_KEYS = (")
-end = src.index("    def site():")
-assert start < end, "cmd_sweep's shape moved"
-block = "\n".join(l.removeprefix("    ") for l in src[start:end].splitlines())
-assert "def fetch_leases(" in block, "cmd_sweep's shape moved"
+import sweep_feed
 
 fail = 0
 
@@ -60,30 +51,11 @@ class FakeResp:
 
 
 def sweep_with(payload):
-    """A fetch_leases whose wire returns exactly these bytes."""
-    mod = types.ModuleType("sweep")
-    fake_os = types.SimpleNamespace(
-        environ={"MIKROTIK_COTTAGE_URL": "http://router.example/", "MIKROTIK_COTTAGE_USER": "u",
-                 "MIKROTIK_COTTAGE_PASSWORD": "p"},
-        path=os.path)
-    mod.__dict__.update({"os": fake_os, "sys": sys, "json": json})
-    exec(compile(block, "<sweep>", "exec"), mod.__dict__)
-    real_urlopen = None
-
-    class FakeUrllib:
-        class request:
-            Request = staticmethod(lambda url: types.SimpleNamespace(add_header=lambda *a: None))
-            urlopen = staticmethod(lambda req, timeout=None: FakeResp(payload))
-
-    mod.__dict__["urllib"] = FakeUrllib
-    # fetch_leases imports urllib.request INSIDE the function, so the module-level name above is
-    # not what it binds. Patch the real module for the duration instead — narrow and restored.
-    import urllib.request as ur
-    real_urlopen, ur.urlopen = ur.urlopen, lambda req, timeout=None: FakeResp(payload)
-    try:
-        return mod.fetch_leases("COTTAGE")
-    finally:
-        ur.urlopen = real_urlopen
+    """fetch_leases, with a wire that returns exactly these bytes."""
+    door = {"MIKROTIK_COTTAGE_URL": "http://router.example/", "MIKROTIK_COTTAGE_USER": "u",
+            "MIKROTIK_COTTAGE_PASSWORD": "p"}
+    with mock.patch.dict(os.environ, door), mock.patch("urllib.request.urlopen", return_value=FakeResp(payload)):
+        return sweep_feed.fetch_leases("COTTAGE")
 
 
 # ── THE SHAPE OF THE FAILURE ──────────────────────────────────────────────────────────────────

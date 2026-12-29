@@ -35,7 +35,10 @@ import json
 import act
 import register
 
+import fault_log
 import homes
+
+logger = fault_log.logger
 
 # The three ways a value can relate to the thing it describes. Declared per field in
 # the device_type rows; this is only the vocabulary and the order of trust.
@@ -242,6 +245,7 @@ def _read_one(device, types):
         row["unread_scope"] = "device"
         return row
     except Exception as e:                                  # a driver that threw, named
+        logger.exception("grid: read_one")
         row["unread"] = f"{type(e).__name__}: {e}"
         row["unread_scope"] = "device"
         return row
@@ -353,6 +357,7 @@ def build(read=True, houses=homes.NAMES, include_gateway_children=True):
                 try:
                     read_rows[d["key"]] = f.result()
                 except Exception as e:
+                    logger.exception("grid: build")
                     row = _structure_only(d)
                     row["unread"] = f"{type(e).__name__}: {e}"
                     row["unread_scope"] = "device"

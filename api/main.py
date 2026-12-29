@@ -27,8 +27,11 @@ import register
 import register_publish
 import store_cache
 
+import fault_log
 import homes
 import request_trace
+
+logger = fault_log.logger
 
 # THE OWNER'S INSTANCE HOLDS THE api KEY: its holds read the register's tables
 # with it, and it writes no register table.
@@ -318,7 +321,8 @@ def _warming():
     if rt is not None:
         try:
             gateways = register.members_templates()
-        except Exception:                                        # noqa: BLE001
+        except Exception:
+            logger.exception("main: warming")
             gateways = {}
         out += [{"hold": r.key, "attempt": r.cycles, "last_error": r.members_error}
                 for k, r in sorted(rt.reaches.items()) if k in gateways and r.members is None]

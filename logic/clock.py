@@ -7,6 +7,10 @@ daylight-saving day is 23 or 25 hours and no device's reading is leaned on. The 
 """
 import datetime
 
+import fault_log
+
+logger = fault_log.logger
+
 
 def local(now, zone):
     """(local datetime, None) for the UTC instant `now` in `zone`, or (None, why) where the zone
@@ -16,6 +20,7 @@ def local(now, zone):
     try:
         import zoneinfo
         tz = zoneinfo.ZoneInfo(str(zone))
-    except Exception as e:                                       # noqa: BLE001 — named
+    except Exception as e:
+        logger.exception("clock: local")
         return None, f"the zone {zone!r} does not load: {type(e).__name__}: {e}"
     return now.astimezone(tz), None

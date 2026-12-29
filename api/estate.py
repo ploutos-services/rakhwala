@@ -33,7 +33,10 @@ with nothing in it.
 
 import estate_store
 
+import fault_log
 import homes
+
+logger = fault_log.logger
 
 
 class NotConfigured(Exception):
@@ -137,7 +140,8 @@ def _device_entries():
                 "as_of": None,
             }
             entries.append(entry_)
-    except Exception as e:  # noqa: BLE001 — every failure below becomes a named notice
+    except Exception as e:   # every failure below becomes a named notice
+        logger.exception("estate: device_entries")
         notice = (f"rakhwala could not compose the device list just now: {type(e).__name__}: {e}. "
                   f"The register asks the gateways at read "
                   f"time, so one of them not answering empties this kind and nothing else. "

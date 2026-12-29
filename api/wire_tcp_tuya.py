@@ -40,6 +40,10 @@ import struct
 import wire
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
+import fault_log
+
+logger = fault_log.logger
+
 KIND = "tcp-tuya"
 SHAPE = "socket"
 PORT = 6668
@@ -146,6 +150,7 @@ def unframe35(key, raw):
         try:
             plain = _gcm(key, iv, raw[i + 4:i + 18], body, tag)
         except Exception as e:
+            logger.exception("wire_tcp_tuya: unframe35")
             raise wire.Unanswered(f"a 3.5 frame this key cannot open ({type(e).__name__})") from e
         code = None
         if len(plain) >= 4:
@@ -229,6 +234,7 @@ class TuyaWire:
             try:
                 got = json.loads(decrypt(key, payload).decode())
             except Exception as e:
+                logger.exception("wire_tcp_tuya: talk")
                 raise wire.Unanswered(
                     f"{address} replied with something this key cannot open "
                     f"({type(e).__name__}). The local key is per device and is re-issued by "

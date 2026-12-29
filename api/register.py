@@ -40,9 +40,11 @@ import threading
 
 import lutron
 import register_store
-import tuya  # noqa: F401  (the wire; act.py drives it)
 
+import fault_log
 import homes
+
+logger = fault_log.logger
 
 _log = logging.getLogger("rakhwala")
 
@@ -1566,7 +1568,8 @@ def _validate(rows):
         sets["devices"] = rows
         refused = register_validate.grade(sets)
         VALIDATION.update(refused=refused, graded_at=time.time(), error=None)
-    except Exception as e:                                   # noqa: BLE001 — a report, never a crash
+    except Exception as e:   # a report, never a crash
+        logger.exception("register: validate")
         VALIDATION.update(graded_at=time.time(), error=f"{type(e).__name__}: {e}")
         _log.warning("register: the validator did not run: %s", VALIDATION["error"])
 
@@ -1743,7 +1746,8 @@ def find_key(key):
     if tmpl:
         try:
             reach = ((_overlay()["defaults"].get(tmpl) or {}).get("routes") or [{}])[0].get("reach")
-        except Exception:                                        # noqa: BLE001
+        except Exception:
+            logger.exception("register: find_key")
             reach = None
     gone = next((u for u in lost if reach and reach in (u.get("reaches") or [])), None)
     fam = gone.get("family") if gone else None

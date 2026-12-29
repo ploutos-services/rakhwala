@@ -108,7 +108,7 @@ try:
     with ownership.reach_of_call(REACH):
         act._miele("start_program", None, values(w, 24000))
     check("start_program is gated: a process that does not own cloud:miele sends nothing", False)
-except Exception as e:                                           # noqa: BLE001
+except ownership.NotOwner as e:
     check("start_program is gated: a process that does not own cloud:miele sends nothing",
           not w.sent, f"{type(e).__name__}: {e}")
 os.environ["RAKHWALA_OWNS_REACHES"] = json.dumps([REACH])

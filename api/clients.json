@@ -98,10 +98,22 @@
    "why": "the sweep's routers — the inventory"
   },
   {
-   "module": "rakhwala.py",
-   "function": "fetch_leases",
+   "module": "sweep_feed.py",
+   "function": "<module>",
    "class": "non-driver client",
    "why": "the sweep's routers' lease tables"
+  },
+  {
+   "module": "edge.py",
+   "function": "<module>",
+   "class": "non-driver client",
+   "why": "it binds and listens, and calls nobody"
+  },
+  {
+   "module": "fault_log.py",
+   "function": "<module>",
+   "class": "non-driver client",
+   "why": "it names the library's error class, and calls nobody"
   }
  ]
 }

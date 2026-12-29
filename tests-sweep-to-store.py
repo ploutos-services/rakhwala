@@ -27,10 +27,11 @@ def check(what, got, want=True):
 import estate_publish as ep
 import register_publish as rp
 
+import sweep_feed
+
 
 # ── THE MERGE, WITH THE STORE AS ITS SOURCE ───────────────────────────────────────────
-# merge() lives inside cmd_sweep, so it is exercised through the module the way the sweep
-# builds it: a store row goes in, a merged row comes out, and nothing is lost.
+# A store row goes in, a merged row comes out, and nothing is lost.
 def load():
     spec = importlib.util.spec_from_file_location("rk", str(ROOT / "rakhwala.py"))
     m = importlib.util.module_from_spec(spec)
@@ -41,7 +42,7 @@ def load():
 rk = load()
 check("the sweep publishes through the store, not through git",
       hasattr(rk, "cmd_sweep"), True)
-src = (ROOT / "rakhwala.py").read_text()
+src = (ROOT / "rakhwala.py").read_text() + (ROOT / "sweep_feed.py").read_text()
 check("the store is what the sweep calls",
       "publish_to_store(label," in src, True)
 check("...and the git publish is GONE, not merely unreferenced",
@@ -62,10 +63,7 @@ sys.path.insert(0, str(ROOT / "tests-fixtures"))
 import khajana_stub
 
 store = khajana_stub.Khajana().env()
-_m = src[src.index("    def merge(site, live, seen_on"):src.index("    def publish_to_store(site")]
-_ns = {}
-exec(compile("\n".join(l[4:] for l in _m.splitlines()), "<merge>", "exec"), _ns)  # noqa: S102
-merge, OUI = _ns["merge"], {"00005E": "Acme"}
+merge, OUI = sweep_feed.merge, {"00005E": "Acme"}
 M1, M2, M3 = "00:00:5E:00:53:01", "00:00:5E:00:53:02", "02:00:5E:00:53:03"
 lease = lambda mac, addr, **k: {"mac": mac, "address": addr, "hostname": None, "comment": "",
                                 "static": False, **k}

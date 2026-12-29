@@ -25,6 +25,7 @@ import sys
 sys.path.insert(0, ".")
 
 import rakhwala
+import redact
 
 FAILURES = []
 
@@ -55,7 +56,7 @@ check("everything that was not the secret is still readable",
 # sample value is long: the floor is deliberate (see _SECRET_MIN) and a short sample would
 # grade the length rule rather than the key list.
 LONG = "abcdefgh12345678ijklmnop"
-for key in rakhwala.SECRET_QUERY_KEYS:
+for key in redact.SECRET_QUERY_KEYS:
     line = f"GET /x?{key}={LONG} HTTP/1.1"
     got = rakhwala.redact_secrets(line)
     check(f"{key}= is redacted", LONG not in got and f"{key}=<redacted>" in got, got)
@@ -64,7 +65,7 @@ for key in rakhwala.SECRET_QUERY_KEYS:
 # device address, not a credential — and redacting it would empty the most useful field in this
 # application's output. This arm fails if somebody adds it.
 check("bare key= is NOT in the list, because it names a device here",
-      "key" not in rakhwala.SECRET_QUERY_KEYS
+      "key" not in redact.SECRET_QUERY_KEYS
       and rakhwala.redact_secrets("key=mac:aa:bb:cc:dd:ee") == "key=mac:aa:bb:cc:dd:ee",
       rakhwala.redact_secrets("key=mac:aa:bb:cc:dd:ee"))
 
@@ -108,13 +109,13 @@ check("the library's own words are still there to read",
 # IT MUST NOT BE ABLE TO THROW. A guard on every write that raises on one odd input takes
 # the whole output with it, which is a worse outage than the leak it prevents.
 for odd in (None, "", "auth=", "auth", "=" * 5000, "auth=" + chr(0) * 20):
-    try:
-        rakhwala.redact_secrets(odd)
-    except Exception as e:  # noqa: BLE001
-        check(f"redact_secrets survives {odd!r:.20}", False, f"{type(e).__name__}: {e}")
-        break
-else:
-    check("redact_secrets survives empty, None and malformed input", True)
+    rakhwala.redact_secrets(odd)      # an error here ends this file red
+check("redact_secrets survives empty, None and malformed input", True)
+HUE = "a1B2-" * 8
+check("a key in a path is redacted, and the rest of the path is not",
+      rakhwala.redact_secrets(f"http://192.0.2.1/api/{HUE}/lights gave 500") == "http://192.0.2.1/api/<redacted>/lights gave 500")
+WORDS = "/api/1/vitals /api/v2/alerts /core/api/data/x /web/api/troubleConditions/y"
+check("a word in a path is not", rakhwala.redact_secrets(WORDS) == WORDS)
 
 # ── AND NOT TOO MUCH OF IT ───────────────────────────────────────────────────────────────────
 #
@@ -154,5 +155,5 @@ print()
 if FAILURES:
     print(f"FAILED: {len(FAILURES)} — " + ", ".join(FAILURES))
     sys.exit(1)
-print(f"all {len(rakhwala.SECRET_QUERY_KEYS) + 13} checks passed — no credential leaves this "
+print(f"all {len(redact.SECRET_QUERY_KEYS) + 13} checks passed — no credential leaves this "
       f"process, nothing is repeated into the journal, and ordinary output is untouched")

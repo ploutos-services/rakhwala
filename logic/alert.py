@@ -36,7 +36,10 @@ import time
 import urllib.error
 import urllib.request
 
+import fault_log
 import homes
+
+logger = fault_log.logger
 
 SUBJECT, EVENT = "RakhwalaSubject", "RakhwalaEvent"
 NOTICE, DRILL = "RakhwalaNotice", "RakhwalaDrill"
@@ -138,7 +141,8 @@ def _post(url, body, ctx):
             return "delivered" if r.status == 200 else f"FAILED(http={r.status})"
     except urllib.error.HTTPError as e:
         return f"FAILED(http={e.code})"
-    except Exception as e:   # noqa: BLE001 — never raises
+    except Exception as e:   # never raises
+        logger.exception("alert: post")
         return f"FAILED({type(e).__name__})"
 
 

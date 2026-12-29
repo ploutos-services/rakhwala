@@ -13,6 +13,8 @@ import json
 import os
 import sys
 
+import fault_log
+
 sys.path.insert(0, "api")
 
 import act
@@ -23,6 +25,9 @@ import ownership
 import register
 import tcc
 import wire
+
+logger = fault_log.logger
+
 
 FAILURES = []
 
@@ -39,7 +44,8 @@ def refused(fn, *args):
         fn(*args)
     except register.Refused as e:
         return e.reason
-    except Exception as e:                                       # noqa: BLE001
+    except Exception as e:
+        logger.exception("tests-climate-commands: an answer")
         return type(e).__name__
     return None
 

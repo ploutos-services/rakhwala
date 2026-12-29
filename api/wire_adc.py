@@ -17,6 +17,10 @@ import time as _time
 
 import wire
 
+import fault_log
+
+logger = fault_log.logger
+
 KIND = "adc"
 SHAPE = "library"
 
@@ -126,7 +130,8 @@ def socket_close_wait():
     try:
         import aiohttp.client
         return float(aiohttp.client.DEFAULT_WS_CLIENT_TIMEOUT.ws_close)
-    except Exception:                                            # noqa: BLE001
+    except Exception:
+        logger.exception("wire_adc: socket_close_wait")
         return None
 
 
@@ -231,6 +236,7 @@ class Owner:
             self.mints += 1
             self.mint_error = None
         except Exception as e:
+            logger.exception("wire_adc: mint")
             self.mint_error = f"{type(e).__name__}: {e}"
             raise WireError(f"the owner's mint failed: {self.mint_error}") from e
 
@@ -312,8 +318,10 @@ class Owner:
         t.cancel()
         try:
             await asyncio.wait_for(asyncio.shield(t), timeout=STREAM_CANCEL_LIMIT_SECONDS)
-        except (TimeoutError, asyncio.CancelledError, Exception):    # noqa: BLE001
-            pass
+        except asyncio.CancelledError:
+            pass          # the stream's normal end
+        except Exception:
+            logger.exception("wire_adc: close_stream")
         self.stream_task = None
 
     async def bound_stream(self):
@@ -371,7 +379,7 @@ class Handle:
     def close(self):
         try:
             self.run(self.owner.close(), timeout=STREAM_CANCEL_LIMIT_SECONDS + 5)
-        except Exception:                                        # noqa: BLE001
-            pass
+        except Exception:
+            logger.exception("wire_adc: close")
         self.loop.call_soon_threadsafe(self.loop.stop)
 

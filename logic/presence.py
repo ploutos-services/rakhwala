@@ -30,7 +30,10 @@ import sys
 import threading
 import time
 
+import fault_log
 from logic import door, memory, process, settings
+
+logger = fault_log.logger
 
 SAID = settings.of("presence", "home", "reaches", "panel", "away")
 RULE = memory.Rule("presence", converges=True, watch_seconds=2, retry_seconds=300,
@@ -407,7 +410,8 @@ def watch(rule=None, stop=None, out=print, sleep=time.sleep, now=time.monotonic)
                 rule.book.read_back(rule.subjects())
                 rule.evaluate(readings, on, trigger)
                 busy["raised"] = False
-            except Exception as e:                                # noqa: BLE001 — journalled
+            except Exception as e:   # journalled
+                logger.exception("presence: worker")
                 busy["raised"] = True
                 out(f"        DECISION FAILED: {type(e).__name__}: {e}")
             finally:

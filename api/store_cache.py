@@ -36,6 +36,10 @@ import math
 import threading
 import time
 
+import fault_log
+
+logger = fault_log.logger
+
 
 class Slow(Exception):
     """The store did not answer in the budget. Raised by a reader, never by this module."""
@@ -199,7 +203,8 @@ class Held:
         try:
             rows = self._timed(budget)
             err = None
-        except Exception as e:                          # noqa: BLE001 — recorded, named
+        except Exception as e:   # recorded, named
+            logger.exception("store_cache: run_flight")
             rows, err = None, e
         with self._lock:
             if box.get("abandoned") or self._flight is not flight:
@@ -299,6 +304,7 @@ class Held:
         try:
             rows = read(self.budget)
         except Exception as e:
+            logger.exception("store_cache: newest")
             if self.reraise:
                 raise
             raise self._unavailable(f"did not answer a read of its newest rows: {e}") from e

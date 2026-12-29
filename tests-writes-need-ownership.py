@@ -30,10 +30,15 @@ import pathlib
 import re
 import sys
 
+import fault_log
+
 sys.path.insert(0, "api")
 
 import entry
 import ownership
+
+logger = fault_log.logger
+
 
 REPO = pathlib.Path(__file__).resolve().parent
 FAILURES = []
@@ -135,7 +140,8 @@ def run_all(reach_of):
             acted.append(f"{name} ACTED")
         except ownership.NotOwner:
             pass
-        except Exception as e:  # noqa: BLE001 — anything else means it reached the wire
+        except Exception as e:
+            logger.exception("tests-writes-need-ownership: an answer")
             acted.append(f"{name} raised {type(e).__name__}")
     return acted
 
@@ -188,7 +194,8 @@ for role, world, owns in (("api", "development", {"lan:cabin:lutron"}),):
         got = "REFUSED"
     except Reached:
         got = "reached the wire"
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
+        logger.exception("tests-writes-need-ownership: an answer")
         got = type(e).__name__
     check(f"{role} ({world}, owning {sorted(owns) or 'nothing'}): a real call reaches the wire",
           got != "REFUSED", got)

@@ -33,7 +33,11 @@ import time
 
 import wire
 
+import fault_log
+import redact
 import request_trace
+
+logger = fault_log.logger
 
 _log = logging.getLogger("rakhwala")
 
@@ -153,7 +157,23 @@ class Pool:
 
 # ── one reach ────────────────────────────────────────────────────────────────────────────────
 
+class Told:
+    """An error's text on a reach. Health serves it to anybody, so it is kept without a credential."""
+
+    def __set_name__(self, owner, name):
+        self.name = "_" + name
+
+    def __get__(self, reach, owner=None):
+        return self if reach is None else getattr(reach, self.name)
+
+    def __set__(self, reach, text):
+        setattr(reach, self.name, redact.redact_secrets(text) if isinstance(text, str) else text)
+
+
 class Reach:
+    last_error = Told()
+    members_error = Told()
+
     def __init__(self, key, runtime):
         self.key = key
         self.runtime = runtime
@@ -245,8 +265,8 @@ class Reach:
         if callable(close):
             try:
                 close()
-            except Exception:                                    # noqa: BLE001
-                pass
+            except Exception:
+                logger.exception("reaches: drop_session")
 
     # ── the loop ───────────────────────────────────────────────────────────────────────────
     def start(self):
@@ -271,7 +291,8 @@ class Reach:
             try:
                 answered = self.runtime.cycle(self)
                 self.last_error = None if answered else (self.last_error or "unanswered")
-            except Exception as e:                               # noqa: BLE001 — a verdict
+            except Exception as e:   # a verdict
+                logger.exception("reaches: run")
                 answered, self.last_error = False, f"{type(e).__name__}: {e}"
             took = time.time() - t0
             was = self.state

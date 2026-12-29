@@ -34,6 +34,10 @@ import time
 
 import wire
 
+import fault_log
+
+logger = fault_log.logger
+
 # THE MINT IS ENTREZ'S OWN PAGES: its login sets a session cookie, and its token page answers the
 # owner's token for a serial. Enlighten's JSON route (login.json, then entrez's /tokens) answered
 # 502 on its token step while this route answered a token the gateway accepted.
@@ -247,8 +251,8 @@ def offset(home, now_utc=None):
         try:
             import zoneinfo
             return datetime.datetime.now(zoneinfo.ZoneInfo(tz)).strftime("%z")
-        except Exception:                       # noqa: BLE001 — a legacy alias; the clock answers
-            pass
+        except Exception:   # a legacy alias; the clock answers
+            logger.exception("enphase: offset")
     if not (date_s and time_s):
         raise wire.Unanswered("the gateway reported neither a resolvable timezone nor its own clock")
     try:
