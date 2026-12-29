@@ -129,6 +129,8 @@ async def ask(method, path, identity, client=("entry", 0)):
 
 
 async def doors():
+    code, _got, text = await ask("GET", "/v1/register/houses", "", ("127.0.0.1", 5))
+    check("anyone at all at GET /v1/register/houses is let in", code == 200, (code, text))
     for method, path, who, what in CASES:
         code, got, text = await ask(method, path, who)
         check(f"{who} at {method} {path} is let in", code == 200 and got[-1:] == [what], (code, got, text))
@@ -136,7 +138,7 @@ async def doors():
                                         ("another application", "CN=stranger@production", ("entry", 0)),
                                         ("the same name typed at the anonymous listener", who, ("127.0.0.1", 5))):
             code, got, text = await ask(method, path, identity, client)
-            check(f"  ...{label} is not, and reaches nothing", code in (401, 403, 409) and got == [], (code, got, text))
+            check(f"  ...{label} is not let in at {method} {path}, and reaches nothing", code in (401, 403, 409) and got == [], (code, got, text))
     code, got, text = await ask("GET", "/v1/act/by-key/k?floor=low", SELF)
     check("a wrong floor is `bad-parameter`", code == 409 and "bad-parameter" in text and got == [], text)
     code, got, text = await ask("GET", "/v1/act/lamp?fresh=false", "")

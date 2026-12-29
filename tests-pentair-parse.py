@@ -113,8 +113,7 @@ for name, fn, buf in (("status", pentair._status, STATUS), ("pump", pentair._pum
         pass
 
 if failures:
-    print("FAIL")
     for f in failures:
-        print("  " + f)
+        print("FAIL  " + f)
     sys.exit(1)
 print(f"ok    {len(circuits)} circuits named; status and pump decode to their last byte")

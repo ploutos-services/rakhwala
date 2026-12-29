@@ -65,14 +65,14 @@ def mailbox_line(token_uri):
 
 
 line, out = mailbox_line(f"http://127.0.0.1:{dead_port}/token")
-check("a token door that does not answer is INC, never FAIL", line.startswith("INC "),
+check("a token door that does not answer is inconclusive, never red", line.startswith("INC "),
       line or out[-300:])
 STATUS["code"] = 503
 line, out = mailbox_line(f"http://127.0.0.1:{srv.server_port}/token")
 check("a token door answering 503 is INC", line.startswith("INC "), line or out[-300:])
 STATUS["code"] = 400
 line, out = mailbox_line(f"http://127.0.0.1:{srv.server_port}/token")
-check("a token door answering 400 — the credential refused — is FAIL", line.startswith("FAIL"),
+check("a token door answering 400 — the credential refused — is red", line.startswith("FAIL"),
       line or out[-300:])
 srv.shutdown()
 

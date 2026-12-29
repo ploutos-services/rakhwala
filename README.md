@@ -123,5 +123,6 @@ through the first, and cannot switch anything.
 
     pip install -r requirements-tests.txt
     python3 run-tests.py
+    python3 seen_to_fail.py play .      # breaks the program in a copy, once for each test, and asks that the test goes red
 
 They need git and this folder writable, and no device, no network and no store.

@@ -1,0 +1,659 @@
+[
+ {
+  "test": "tests-actuator-doors.py",
+  "file": "api/actuator.py",
+  "from": "        return {\"door\": \"khajana\", \"ok\": False, \"detail\": \"KHAJANA_URL is not set\"}\n",
+  "to": "        return {\"door\": \"khajana\", \"ok\": True, \"detail\": \"KHAJANA_URL is not set\"}\n",
+  "red": "no KHAJANA_URL is a row saying so, never an exception"
+ },
+ {
+  "test": "tests-actuator-tree.py",
+  "file": "api/actuator.py",
+  "from": "        \"modified\": sorted(mod)[:10] or None,\n",
+  "to": "        \"modified\": (not (sorted(mod)[:10] or None)),\n",
+  "red": "a modified tracked file IS dirt, and the path is named"
+ },
+ {
+  "test": "tests-alarm-owner.py",
+  "file": "api/wire_adc.py",
+  "from": "        return float(aiohttp.client.DEFAULT_WS_CLIENT_TIMEOUT.ws_close)\n",
+  "to": "        return None\n",
+  "red": "the cancel limit is above the HTTP library's socket close wait, read off the installed version"
+ },
+ {
+  "test": "tests-another-owner.py",
+  "file": "api/actuator.py",
+  "from": "        return out.stdout.strip() or None\n",
+  "to": "        return (not (out.stdout.strip() or None))\n",
+  "red": "the program still learns its commit"
+ },
+ {
+  "test": "tests-app-logging.py",
+  "file": "api/main.py",
+  "from": "    if not handlers:\n",
+  "to": "    if not (not handlers):\n",
+  "red": "with no handler anywhere up the chain the wiring REFUSES rather than pretending"
+ },
+ {
+  "test": "tests-bluos-commands.py",
+  "file": "api/bluos.py",
+  "from": "    return el.text if el is not None and el.text is not None else None\n",
+  "to": "    return None\n",
+  "red": "back on a radio stream: the player's <error> is Declined, naming its message"
+ },
+ {
+  "test": "tests-bluos-model.py",
+  "file": "api/bluos.py",
+  "from": "        \"model\": full or None,\n",
+  "to": "        \"model\": (not (full or None)),\n",
+  "red": "a read serves the model /SyncStatus names"
+ },
+ {
+  "test": "tests-boolean-params.py",
+  "file": "api/register.py",
+  "from": "        out[name] = value\n    return out\n",
+  "to": "        out[name] = value\n    return None\n",
+  "red": "arm_stay.force_bypass takes True"
+ },
+ {
+  "test": "tests-catalog-resolve.py",
+  "file": "api/catalog.py",
+  "from": "            if ip:\n",
+  "to": "            if not (ip):\n",
+  "red": "the good name resolved"
+ },
+ {
+  "test": "tests-check-mailbox.py",
+  "file": "api/entry.py",
+  "from": "    return (m.get(\"identity\") or {}).get(\"entrypoints\") or []\n",
+  "to": "    return (not ((m.get(\"identity\") or {}).get(\"entrypoints\") or []))\n",
+  "red": "a token door that does not answer is inconclusive, never red"
+ },
+ {
+  "test": "tests-climate-commands.py",
+  "file": "api/nexia.py",
+  "from": "    return _run_mode(w, item, \"run_schedule\")\n",
+  "to": "    return None\n",
+  "red": "release posts run_schedule to the zone's run-mode action"
+ },
+ {
+  "test": "tests-command-check.py",
+  "file": "logic/command_check.py",
+  "from": "    if never and not list_never:\n",
+  "to": "    if not (never and not list_never):\n",
+  "red": "the default report counts the never-commanded and says how to see them"
+ },
+ {
+  "test": "tests-command-ledger.py",
+  "file": "api/ledger.py",
+  "from": "        with self._cv:\n            if len(self._q) >= self.depth:\n                oldest = self._q.popleft()\n                self.lost += 1\n                # THE ROW IS WRITTEN WHOLE TO THE JOURNAL, so a lost row is a line someone can\n                # still import — never a silent gap in the ledger.\n                print(request_trace.prefix() + \"ledger-lost \"\n                      + json.dumps(oldest, sort_keys=True), file=sys.stderr, flush=True)\n            self._q.append(row)\n            self._cv.notify()\n        self._start()\n",
+  "to": "        return None\n",
+  "red": "an exit's flush waits while the thread is sending the head row"
+ },
+ {
+  "test": "tests-composition-field.py",
+  "file": "api/actuator.py",
+  "from": "    if warming:\n",
+  "to": "    if not (warming):\n",
+  "red": "every input held: held"
+ },
+ {
+  "test": "tests-correction-doors.py",
+  "file": "api/register_publish.py",
+  "from": "    if not corrections:\n",
+  "to": "    if not (not corrections):\n",
+  "red": "absent: outstanding"
+ },
+ {
+  "test": "tests-corrections-partial.py",
+  "file": "api/keep.py",
+  "from": "                     if v.get(\"class\") == \"curated\")\n",
+  "to": "                     if (not (v.get(\"class\") == \"curated\")))\n",
+  "red": "the caller's list holds every write that landed before it"
+ },
+ {
+  "test": "tests-dark-reach-row.py",
+  "file": "rakhwala.py",
+  "from": "    if answered:\n",
+  "to": "    if not (answered):\n",
+  "red": "one dark gateway among answering ones is not red"
+ },
+ {
+  "test": "tests-entry-derivation.py",
+  "file": "api/entry.py",
+  "from": "        e.get(\"check_command\") and _normalise(shlex.split(e[\"check_command\"])) == got\n",
+  "to": "        (not (e.get(\"check_command\") and _normalise(shlex.split(e[\"check_command\"])) == got))\n",
+  "red": "...and not a command"
+ },
+ {
+  "test": "tests-environment-gate.py",
+  "file": "api/act.py",
+  "from": "        return ownership.select(reach, action)\n",
+  "to": "        return None\n",
+  "red": "a WRITE to an unowned reach (production) is refused `not-owner`, never `wrong-environment`"
+ },
+ {
+  "test": "tests-fault-log.py",
+  "file": "fault_log.py",
+  "from": "    return \"\\nafter \".join(out)\n",
+  "to": "    return None\n",
+  "red": "is written, with its class, its line and the error behind it"
+ },
+ {
+  "test": "tests-faults.py",
+  "file": "api/wire.py",
+  "from": "import json as _json\n",
+  "to": "import json as _json\nimport json as _never\n",
+  "red": "the tree has no fault"
+ },
+ {
+  "test": "tests-garage-fresh.py",
+  "file": "api/adc.py",
+  "from": "    if len(parts) != 1:\n",
+  "to": "    if not (len(parts) != 1):\n",
+  "red": "open, held DISARMED, now ARMED_AWAY: precondition-unmet"
+ },
+ {
+  "test": "tests-garage-once.py",
+  "file": "logic/arrive.py",
+  "from": "    if peer in trusted:\n",
+  "to": "    if peer not in trusted:\n",
+  "red": "the chat server's own call is admitted",
+  "rule": [
+   "the garage command",
+   "lets in"
+  ]
+ },
+ {
+  "test": "tests-garage-once.py",
+  "file": "logic/arrive.py",
+  "from": "    if (form.get(\"user_id\") or [\"\"])[0] != user:\n",
+  "to": "    if False:\n",
+  "red": "another user is refused",
+  "rule": [
+   "the garage command",
+   "refuses"
+  ]
+ },
+ {
+  "test": "tests-gate-every-write-primitive.py",
+  "file": "api/ring.py",
+  "from": "def _refresh(",
+  "to": "def _refresh_it(",
+  "red": "every ungated write primitive is classified"
+ },
+ {
+  "test": "tests-holds.py",
+  "file": "api/store_cache.py",
+  "from": "            self._seeded_inf = at is not None and math.isinf(at)\n",
+  "to": "            self._seeded_inf = (not (at is not None and math.isinf(at)))\n",
+  "red": "a hold seeded at inf starts no thread"
+ },
+ {
+  "test": "tests-houses.py",
+  "file": "api/main.py",
+  "from": "    return {\"houses\": homes.houses()}\n",
+  "to": "    return None\n",
+  "red": "the route answers with them"
+ },
+ {
+  "test": "tests-hue-all-off.py",
+  "file": "api/act.py",
+  "from": "    if not v:\n",
+  "to": "    if not (not v):\n",
+  "red": "verified is False when 1 lamp(s) that can be heard stay lit"
+ },
+ {
+  "test": "tests-identity-in-read.py",
+  "file": "api/wire.py",
+  "from": "            return _json.loads(self.body or b\"null\")\n",
+  "to": "            return None\n",
+  "red": "a read serves /version's model and serial"
+ },
+ {
+  "test": "tests-integra.py",
+  "file": "api/integra.py",
+  "from": "    return {\"on\": on}\n",
+  "to": "    return None\n",
+  "red": "set_on {'on': True}"
+ },
+ {
+  "test": "tests-latency-row.py",
+  "file": "api/entry.py",
+  "from": "    return (m.get(\"identity\") or {}).get(\"entrypoints\") or []\n",
+  "to": "    return (not ((m.get(\"identity\") or {}).get(\"entrypoints\") or []))\n",
+  "red": "a warming process passes the latency row"
+ },
+ {
+  "test": "tests-lease-undecodable.py",
+  "file": "sweep_feed.py",
+  "from": "    if missing:\n",
+  "to": "    if not (missing):\n",
+  "red": "an undecodable byte does not cost the snapshot"
+ },
+ {
+  "test": "tests-lock.py",
+  "file": "Dockerfile",
+  "from": "@sha256:",
+  "to": "@md5:",
+  "red": "the container's image is named by its digest"
+ },
+ {
+  "test": "tests-loop-reads.py",
+  "file": "api/act.py",
+  "from": "    return (fn(members_value, key), True) if fn is not None else (None, False)\n",
+  "to": "    return (fn(members_value, key), True) if fn is not None else (None, True)\n",
+  "red": "a routed gateway's own row is never read as a device"
+ },
+ {
+  "test": "tests-miele-commands.py",
+  "file": "api/act.py",
+  "from": "    if driver_name == \"hue\":\n",
+  "to": "    if not (driver_name == \"hue\"):\n",
+  "red": "a 5xx is accepted as for every miele write; the vendor forwards what it 5xxs"
+ },
+ {
+  "test": "tests-miele-seed.py",
+  "file": "api/miele.py",
+  "from": "    tmp = f\"{path}.new\"\n    try:\n        d = os.path.dirname(path)\n        if d:\n            os.makedirs(d, exist_ok=True)\n        # 0600 AT CREATION, not after the rename: between replace and chmod\n        # the live token sat at the umask's mercy — and the manifest promises the cache is\n        # written 0600 through a rename. os.open carries the mode into creation itself.\n        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), \"w\") as fh:\n            json.dump(value, fh)\n            fh.flush()\n            os.fsync(fh.fileno())\n        os.replace(tmp, path)\n    except OSError as e:\n        raise TokenLost(\n            f\"Miele returned a NEW refresh token and it could not be written to {path}: {e}. \"\n            f\"The token that was just sent is now retired by Miele, so this is not \"\n            f\"recoverable by retrying — its owner must re-authorise at developer.miele.com.\"\n        ) from e\n",
+  "to": "    return None\n",
+  "red": "and the rotated token is persisted as the cache's own"
+ },
+ {
+  "test": "tests-no-secret-in-output.py",
+  "file": "rakhwala.py",
+  "from": "    if not root.handlers:\n",
+  "to": "    if not (not root.handlers):\n",
+  "red": "fifty identical vendor errors print ONCE, not fifty times"
+ },
+ {
+  "test": "tests-one-list.py",
+  "file": "api/register_publish.py",
+  "from": "        routes.append({c: (d.get(\"key\") if c == \"device_key\" else r.get(c))\n",
+  "to": "        routes.append({c: (d.get(\"key\") if (not (c == \"device_key\")) else r.get(c))\n",
+  "red": "and carries the reach it was given"
+ },
+ {
+  "test": "tests-ownership-door.py",
+  "file": "api/act.py",
+  "from": "    if spec is None:\n",
+  "to": "    if not (spec is None):\n",
+  "red": "`_call` refuses a write to an unowned reach `not-owner` before dispatch"
+ },
+ {
+  "test": "tests-pentair-commands.py",
+  "file": "api/register.py",
+  "from": "        if name not in declared:\n",
+  "to": "        if not (name not in declared):\n",
+  "red": "a set point outside 40..104 is refused at the door, not clamped"
+ },
+ {
+  "test": "tests-pentair-parse.py",
+  "file": "api/pentair.py",
+  "from": "        if device:\n",
+  "to": "        if not (device):\n",
+  "red": "the Pool circuit's preset speed"
+ },
+ {
+  "test": "tests-person-act.py",
+  "file": "api/person.py",
+  "from": "    if ROLE not in roles:\n",
+  "to": "    if ROLE in roles:\n",
+  "red": "a token with operator is admitted",
+  "rule": [
+   "a person's word",
+   "lets in"
+  ]
+ },
+ {
+  "test": "tests-person-act.py",
+  "file": "api/person.py",
+  "from": "    if ROLE not in roles:\n",
+  "to": "    if False:\n",
+  "red": "no operator role is refused",
+  "rule": [
+   "a person's word",
+   "refuses"
+  ]
+ },
+ {
+  "test": "tests-powerview-commands.py",
+  "file": "api/powerview.py",
+  "from": "    if isinstance(payload, dict) and payload.get(\"err\"):\n",
+  "to": "    if not (isinstance(payload, dict) and payload.get(\"err\")):\n",
+  "red": "the gateway's err 0 is accepted"
+ },
+ {
+  "test": "tests-recorded-reads.py",
+  "file": "api/front.py",
+  "from": "    return get(\"/v1/state/by-key/\" + urllib.parse.quote(key, safe=\"\"), timeout=timeout)\n",
+  "to": "    return None\n",
+  "red": "Hall Shade: the recorded reading comes back through the front's state(key)"
+ },
+ {
+  "test": "tests-recording-wire.py",
+  "file": "api/adc.py",
+  "from": "    return {\"state\": _state(find_door(c, door_id))}\n",
+  "to": "    return None\n",
+  "red": "alarm.com: its library's exchanges replay through its wire and the real driver parses them"
+ },
+ {
+  "test": "tests-register-store.py",
+  "file": "api/register_store.py",
+  "from": "        if c:\n",
+  "to": "        if not (c):\n",
+  "red": "...and the store's comment column lands back as $comment"
+ },
+ {
+  "test": "tests-route-address.py",
+  "file": "api/act.py",
+  "from": "    if route.get(\"address\"):\n",
+  "to": "    if not (route.get(\"address\")):\n",
+  "red": "a LAN route on a device whose preferred route is the cloud reads the lease, not the cloud host"
+ },
+ {
+  "test": "tests-route-host-names.py",
+  "file": "rakhwala.py",
+  "from": "    return sorted({r.get(\"address\") for d in devices for r in d.get(\"routes\") or []\n                   if r.get(\"address\") and not str(r[\"address\"]).startswith(\"/\")})\n",
+  "to": "    return None\n",
+  "red": "host names and ips are resolved, once each, sorted"
+ },
+ {
+  "test": "tests-rows-that-fit.py",
+  "file": "api/register_publish.py",
+  "from": "    _fits(table, cells, whole=False)\n    return _asked(keep.said_by_person, table, key, cells, timeout=timeout)\n",
+  "to": "    return None\n",
+  "red": "a person's word that the enum does not have is refused"
+ },
+ {
+  "test": "tests-save-rows.py",
+  "file": "logic/memory.py",
+  "from": "    return bool(row) and bool(row.get(\"owed\"))\n",
+  "to": "    return (not (bool(row) and bool(row.get(\"owed\"))))\n",
+  "red": "...the row that owes an act is the newest the rule reads, whole"
+ },
+ {
+  "test": "tests-seen-to-fail.py",
+  "file": "seen_to_fail.py",
+  "from": "        return \"it stays green\"\n",
+  "to": "        return \"\"\n",
+  "red": "blind: it stays green"
+ },
+ {
+  "test": "tests-settings-folder.py",
+  "file": "api/entry.py",
+  "from": "    if len(full) == 1:\n",
+  "to": "    if not (len(full) == 1):\n",
+  "red": "a command of its own runs"
+ },
+ {
+  "test": "tests-shades.py",
+  "file": "api/ledger.py",
+  "from": "    return row\n",
+  "to": "    return None\n",
+  "red": "an unchanged class writes no row and is sent again, under the same key"
+ },
+ {
+  "test": "tests-slow-request-log.py",
+  "file": "api/main.py",
+  "from": "        if took >= SLOW_REQUEST_SECONDS:\n",
+  "to": "        if not (took >= SLOW_REQUEST_SECONDS):\n",
+  "red": "no line for a fast door"
+ },
+ {
+  "test": "tests-smarthq-commands.py",
+  "file": "api/register.py",
+  "from": "        if name not in declared:\n",
+  "to": "        if not (name not in declared):\n",
+  "red": "a mode outside the type's list is refused at the door"
+ },
+ {
+  "test": "tests-smartthings-rotation.py",
+  "file": "api/smartthings.py",
+  "from": "        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), \"w\") as fh:\n",
+  "to": "        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 385), \"w\") as fh:\n",
+  "red": "...and the cache is not world-readable"
+ },
+ {
+  "test": "tests-solar-day.py",
+  "file": "api/solar_day.py",
+  "from": "    return keys\n",
+  "to": "    return None\n",
+  "red": "the CTs are the register's solar-ct rows"
+ },
+ {
+  "test": "tests-store-serve.py",
+  "file": "api/keep.py",
+  "from": "            on_table(table, time.monotonic() - at)\n    return out\n",
+  "to": "            on_table(table, time.monotonic() - at)\n    return None\n",
+  "red": "and with no budget it completes"
+ },
+ {
+  "test": "tests-sweep-degrade.py",
+  "file": "sweep_feed.py",
+  "from": "    print(f\"DEGRADED — {canonical}: {path} is not on this box. {consequence} \"\n          f\"(`rakhwala.py sweep --check` has a row for it.)\", file=sys.stderr)\n",
+  "to": "    return None\n",
+  "red": "...and the run SAYS the table was absent, on stderr"
+ },
+ {
+  "test": "tests-sweep-to-store.py",
+  "file": "api/keep.py",
+  "from": "        return {\"table\": table_of(table), \"id\": _name(table, key), \"changed\": sorted(cells)}\n    return deciding(act)\n",
+  "to": "        return {\"table\": table_of(table), \"id\": _name(table, key), \"changed\": sorted(cells)}\n    return None\n",
+  "red": "a person's name and note stay, whatever the DNS says now"
+ },
+ {
+  "test": "tests-tcc-wire.py",
+  "file": "api/wire_https_tcc.py",
+  "from": "    return urllib.parse.urlparse(url or \"\").path.rstrip(\"/\") == SIGN_IN_PATH\n",
+  "to": "    return (not (urllib.parse.urlparse(url or \"\").path.rstrip(\"/\") == SIGN_IN_PATH))\n",
+  "red": "a redirect to an error page is unanswered and sends no login"
+ },
+ {
+  "test": "tests-tls-verify.py",
+  "file": "api/wire_http.py",
+  "from": "        if not self._verifies(url):\n",
+  "to": "        if not (not self._verifies(url)):\n",
+  "red": "the gateway's request carries the unchecked context, the cloud's carries none of its own"
+ },
+ {
+  "test": "tests-tuya-35.py",
+  "file": "api/tuya.py",
+  "from": "    return w.talk(\"write\", address, key, CONTROL, {\n        \"devId\": gw_id, \"uid\": gw_id, \"t\": int(time.time()), \"dps\": dps,\n    }, version=version)\n",
+  "to": "    return None\n",
+  "red": "tuya.set_dp at 3.5: CONTROL_NEW, protocol 5, the dps, behind the 3.5 header; ack {}"
+ },
+ {
+  "test": "tests-tuya-commands.py",
+  "file": "api/ownership.py",
+  "from": "    _OWNED.update(read=False, set=None, directory=None, error=None)\n",
+  "to": "    return None\n",
+  "red": "set_temperature is gated: a process that does not own lan:cottage:tuya writes nothing"
+ },
+ {
+  "test": "tests-web-address.py",
+  "file": "api/act.py",
+  "from": "    mod = _driver_module(driver_name)\n    fn = getattr(mod, \"reading_of\", None)\n    return (fn(members_value, key), True) if fn is not None else (None, False)\n",
+  "to": "    return None\n",
+  "red": "a driver that is not in the table is `no-such-driver`"
+ },
+ {
+  "test": "tests-who-may.py",
+  "file": "api/who_may.py",
+  "from": "async def anyone():",
+  "to": "async def anyone(x_word: str = fastapi.Header()):",
+  "red": "anyone at all at GET /v1/register/houses is let in",
+  "rule": [
+   "anyone",
+   "lets in"
+  ]
+ },
+ {
+  "test": "tests-who-may.py",
+  "file": "api/who_may.py",
+  "from": "    if not ok:\n",
+  "to": "    if ok:\n",
+  "red": "CN=monitoring@production at GET /actuator/info is let in",
+  "rule": [
+   "watcher",
+   "lets in"
+  ]
+ },
+ {
+  "test": "tests-who-may.py",
+  "file": "api/who_may.py",
+  "from": "    if not ok:\n",
+  "to": "    if False:\n",
+  "red": "another application is not let in at GET /actuator/info",
+  "rule": [
+   "watcher",
+   "refuses"
+  ]
+ },
+ {
+  "test": "tests-who-may.py",
+  "file": "api/who_may.py",
+  "from": "    why = ownership.admit(\"credentials\", identity)\n    if why:\n",
+  "to": "    why = ownership.admit(\"credentials\", identity)\n    if not why:\n",
+  "red": "CN=rakhwala@production at GET /v1/register/credentials is let in",
+  "rule": [
+   "credentials",
+   "lets in"
+  ]
+ },
+ {
+  "test": "tests-who-may.py",
+  "file": "api/who_may.py",
+  "from": "    why = ownership.admit(\"credentials\", identity)\n    if why:\n",
+  "to": "    why = ownership.admit(\"credentials\", identity)\n    if False:\n",
+  "red": "another application is not let in at GET /v1/register/credentials",
+  "rule": [
+   "credentials",
+   "refuses"
+  ]
+ },
+ {
+  "test": "tests-who-may.py",
+  "file": "api/who_may.py",
+  "from": "    why = ownership.admit_recording(identity)\n    if why:\n",
+  "to": "    why = ownership.admit_recording(identity)\n    if not why:\n",
+  "red": "CN=rakhwala@production at GET /v1/recording is let in",
+  "rule": [
+   "recording",
+   "lets in"
+  ]
+ },
+ {
+  "test": "tests-who-may.py",
+  "file": "api/who_may.py",
+  "from": "    why = ownership.admit_recording(identity)\n    if why:\n",
+  "to": "    why = ownership.admit_recording(identity)\n    if False:\n",
+  "red": "another application is not let in at GET /v1/recording",
+  "rule": [
+   "recording",
+   "refuses"
+  ]
+ },
+ {
+  "test": "tests-who-may.py",
+  "file": "api/who_may.py",
+  "from": "    why = ownership.admit(\"act\", identity)\n    if why:\n",
+  "to": "    why = ownership.admit(\"act\", identity)\n    if not why:\n",
+  "red": "CN=rakhwala@production at POST /v1/act is let in",
+  "rule": [
+   "act",
+   "lets in"
+  ]
+ },
+ {
+  "test": "tests-who-may.py",
+  "file": "api/who_may.py",
+  "from": "    why = ownership.admit(\"act\", identity)\n    if why:\n",
+  "to": "    why = ownership.admit(\"act\", identity)\n    if False:\n",
+  "red": "another application is not let in at POST /v1/act",
+  "rule": [
+   "act",
+   "refuses"
+  ]
+ },
+ {
+  "test": "tests-who-may.py",
+  "file": "api/who_may.py",
+  "from": "\"GET /v1/act/by-key/{key}\")\n    return _fresh(request, x_client_identity, floor)\n",
+  "to": "\"GET /v1/act/by-key/{key}\")\n    raise _refuse(\"not-admitted\", \"nobody\")\n",
+  "red": "CN=rakhwala@production at GET /v1/act/lamp is let in",
+  "rule": [
+   "fresh_read",
+   "lets in"
+  ]
+ },
+ {
+  "test": "tests-who-may.py",
+  "file": "api/who_may.py",
+  "from": "\"GET /v1/act/by-key/{key}\")\n    return _fresh(request, x_client_identity, floor)\n",
+  "to": "\"GET /v1/act/by-key/{key}\")\n    return None\n",
+  "red": "another application is not let in at GET /v1/act/lamp",
+  "rule": [
+   "fresh_read",
+   "refuses"
+  ]
+ },
+ {
+  "test": "tests-who-may.py",
+  "file": "api/who_may.py",
+  "from": "        return None\n    return _fresh(request, x_client_identity, floor)\n",
+  "to": "        return None\n    raise _refuse(\"not-admitted\", \"nobody\")\n",
+  "red": "CN=rakhwala@production at GET /v1/act/by-key/k is let in",
+  "rule": [
+   "fresh_read_or_front",
+   "lets in"
+  ]
+ },
+ {
+  "test": "tests-who-may.py",
+  "file": "api/who_may.py",
+  "from": "        return None\n    return _fresh(request, x_client_identity, floor)\n",
+  "to": "        return None\n    return None\n",
+  "red": "another application is not let in at GET /v1/act/by-key/k",
+  "rule": [
+   "fresh_read_or_front",
+   "refuses"
+  ]
+ },
+ {
+  "test": "tests-wire-dispatch.py",
+  "file": "api/act.py",
+  "from": "    \"telnet-wattbox\": (_wattbox, ",
+  "to": "    \"telnet-other\": (_wattbox, ",
+  "red": "every branch name of _call's dispatch table is a wire of the enum"
+ },
+ {
+  "test": "tests-write-safety.py",
+  "file": "api/act.py",
+  "from": "        w.secrets.add(values.get(\"key\"), \"{key}\")\n    if verb == \"members\":\n",
+  "to": "        w.secrets.add(values.get(\"key\"), \"{key}\")\n    if not (verb == \"members\"):\n",
+  "red": "...and the template path IS there, so the refusal still says which door"
+ },
+ {
+  "test": "tests-writes-need-ownership.py",
+  "file": "api/ownership.py",
+  "from": "        if reach is None or reach not in got:\n",
+  "to": "        if reach is None or reach in got:\n",
+  "red": "a real call reaches the wire",
+  "rule": [
+   "who may write to a device",
+   "lets in"
+  ]
+ },
+ {
+  "test": "tests-writes-need-ownership.py",
+  "file": "api/ownership.py",
+  "from": "        if reach is None or reach not in got:\n",
+  "to": "        if False:\n",
+  "red": "every device write refuses",
+  "rule": [
+   "who may write to a device",
+   "refuses"
+  ]
+ }
+]
