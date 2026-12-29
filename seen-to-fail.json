@@ -711,5 +711,12 @@
   "from": "            or _against_the_types(kind, subject, row))\n",
   "to": "            or [])\n",
   "red": "  ...and alone it is refused before it is sent"
+ },
+ {
+  "test": "tests-tcc-wire.py",
+  "file": "api/wire_https_tcc.py",
+  "from": "    folder = (os.environ.get(\"RAKHWALA_VERDICT_DIR\") or \"\").strip() or tempfile.gettempdir()\n",
+  "to": "    folder = tempfile.gettempdir()\n",
+  "red": "the sign-in's stamp lies in the folder that a restart leaves"
  }
 ]

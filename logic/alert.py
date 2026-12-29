@@ -25,7 +25,7 @@ never said. So what #alerts must be told is a change of LABELS, and what it must
     DRILLS — a post that tests the alert path. An event's shape, its summary beginning
     `DRILL`, routed to a receiver with no config: Alertmanager's own API shows it took the post.
 
-Every send writes one line to the alert log beside the heartbeat under RAKHWALA_VERDICT_DIR.
+Every send writes one line to the program's own output, which the journal keeps.
 """
 import datetime
 import json

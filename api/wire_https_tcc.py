@@ -82,8 +82,10 @@ def _account(user: str | None) -> str:
 
 
 def stamp_path(user: str | None) -> str:
-    """The floor's stamp, per account — the owner's file."""
-    return os.path.join(tempfile.gettempdir(), f"rakhwala-tcc-login.{_account(user)}.stamp")
+    """The floor's stamp, per account — the owner's file. It lies beside the heartbeats, where a restart leaves it:
+    a service's /tmp may be its own and new at each start, and the floor would be gone with it."""
+    folder = (os.environ.get("RAKHWALA_VERDICT_DIR") or "").strip() or tempfile.gettempdir()
+    return os.path.join(folder, f"rakhwala-tcc-login.{_account(user)}.stamp")
 
 
 def last_login(user: str | None) -> float | None:

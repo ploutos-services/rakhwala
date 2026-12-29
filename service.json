@@ -216,7 +216,8 @@
     "ups",
     "shades",
     "command-check",
-    "timed"
+    "timed",
+    "proof"
    ],
    "description": "host:port of the anonymous listener, on the loopback. It reads; it commands nothing."
   },
@@ -320,7 +321,12 @@
     "shades",
     "command-check",
     "timed",
-    "sweep"
+    "sweep",
+    "api",
+    "solar-day",
+    "register",
+    "identity",
+    "proof"
    ],
    "description": "A folder where each rule writes when it last ran."
   },
@@ -346,7 +352,8 @@
     "ups",
     "shades",
     "command-check",
-    "timed"
+    "timed",
+    "sweep"
    ],
    "description": "An Alertmanager. Not set, the rules run and nobody is told.",
    "required": false
@@ -360,7 +367,8 @@
     "ups",
     "shades",
     "command-check",
-    "timed"
+    "timed",
+    "sweep"
    ],
    "description": "The folder of the client certificate for it.",
    "required": false

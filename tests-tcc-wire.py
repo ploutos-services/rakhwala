@@ -43,6 +43,8 @@ class Clock:
 CLOCK = Clock()
 wire_https_tcc.time = CLOCK
 STAMPS = tempfile.mkdtemp(prefix="tcc-floor-")
+os.environ.update(RAKHWALA_VERDICT_DIR=STAMPS)
+check("the sign-in's stamp lies in the folder that a restart leaves", os.path.dirname(wire_https_tcc.stamp_path("u")) == STAMPS)
 wire_https_tcc.stamp_path = lambda user: os.path.join(STAMPS, f"{user}.stamp")
 
 
