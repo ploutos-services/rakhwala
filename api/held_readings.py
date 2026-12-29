@@ -21,7 +21,7 @@ MEMBERS_MAX_AGE_SECONDS = 600
 
 
 class _HeldMembers:
-    """register.MEMBERS_SOURCE['held'] in the owner: a reach's members reading, refused by
+    """gateway_members.MEMBERS_SOURCE['held'] in the owner: a reach's members reading, refused by
     name when absent or aged past the gateway type's max_age_seconds."""
 
     def __init__(self, rt: 'reaches.Runtime') -> None:

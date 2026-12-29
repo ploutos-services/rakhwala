@@ -2,7 +2,7 @@
 
 WHAT IT GRADES. Every row the register serves, against the shape the schema declares for its
 kind — the type, driver, knowledge and reach rows, the six information tables, and the composed
-devices in their SERVED form (`key` removed, as `register.everything()` serves them). Keys and
+devices in their SERVED form (`key` removed, as `compose.everything()` serves them). Keys and
 values both: a key no shape declares is refused, and so is a value its enum does not admit. The
 shapes are closed (`additionalProperties: false`), so a row grows a key only when the schema does.
 
@@ -244,7 +244,22 @@ def write_refusals(table: str, row: dict[str, typing.Any], whole: bool) -> list[
         absent = (set(keep.persons(table)) if whole else set(subject)) - set(row)
         errors = [e for e in _validator(KINDS[kind][0]).iter_errors(subject)
                   if not _of_absent(e, subject, absent, whole)]
-    return [_where(e) for e in sorted(errors, key=lambda e: [str(p) for p in e.absolute_path])]
+    return ([_where(e) for e in sorted(errors, key=lambda e: [str(p) for p in e.absolute_path])]
+            or _against_the_types(kind, subject, row))
+
+
+def _against_the_types(kind: str, subject: dict[str, typing.Any], row: dict[str, typing.Any]) -> list[str]:
+    """[reason] — what a type or a driver that is written alone names and no type has, as a publish grades it."""
+    import register_store
+    if not (kind == "device_types" and "actions" in row or kind == "drivers" and "calls" in row):
+        return []
+    types = register_store.device_types(rows=register_store.shipped())
+    if kind == "drivers":
+        return [w for _n, w in validate_rules.template_refusals([subject], types)]
+    types = [t for t in types if t.get("type") != subject.get("type")] + [subject]
+    ruled = (validate_rules.param_refusals(types) + validate_rules.gateway_refusals(types)
+             + validate_rules.requires_refusals(types))
+    return [w for n, w in ruled if n == f"type:{subject.get('type')}"]
 
 
 def _of_absent(err: typing.Any, subject: dict[str, typing.Any], absent: set[str], whole: bool) -> bool:
@@ -270,7 +285,8 @@ def rows_that_do_not_fit(sets: dict[str, list[dict[str, typing.Any]]],
     types = register_store.device_types(rows=sets if sets.get("device_types") else register_store.shipped())
     drivers = register_store.drivers(rows=sets) if sets.get("drivers") else []
     facts = register_store.knowledge(rows=sets) if sets.get("knowledge") else []
-    ruled = validate_rules.param_refusals(types) + validate_rules.gateway_refusals(types)
+    ruled = (validate_rules.param_refusals(types) + validate_rules.gateway_refusals(types)
+             + validate_rules.requires_refusals(types))
     for t in types:
         whys = [w for _n, w in validate_rules.shape_refusals("device_types", [t])]
         whys += [w for n, w in ruled if n == f"type:{t.get('type')}"]

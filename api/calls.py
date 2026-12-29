@@ -266,7 +266,7 @@ def _call(driver: dict[str, typing.Any], verb: str, address: str | None, values:
     # and garage — checked at the POINT OF ACTION, on every call. The selector decides by what
     # this process IS: the owner (`api`) writes only a reach it owns; any other entry writes
     # nothing — the logic acts at its instance's door. Reads are free.
-    # Raised as a register.Refused so the door answers a named refusal, not a 500.
+    # Raised as a refusals.Refused so the door answers a named refusal, not a 500.
     if verb not in seam.READ_VERBS:
         _select(reach, f"{driver['driver']}: {verb} at {address}")
     with ownership.reach_of_call(reach):
@@ -463,7 +463,7 @@ def _address(driver: dict[str, typing.Any], device: dict[str, typing.Any], route
     # fallback deliberately: this estate has one resolver, and a driver that could only
     # reach a device while DNS was healthy would be a worse trade than the lease change
     # this replaces. The name is preferred because a lease MOVES silently.
-    # THE NAME IS THE PREFERRED ROUTE'S ADDRESS (register._preferred_address), so on a device
+    # THE NAME IS THE PREFERRED ROUTE'S ADDRESS (listed._preferred_address), so on a device
     # whose preferred route goes through another reach it names THAT reach's host, such as a
     # TV's LAN route reading api.smartthings.com:8001. A name another reach's route
     # carries is not this route's endpoint; the lease answers instead.

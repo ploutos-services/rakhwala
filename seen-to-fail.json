@@ -23,8 +23,8 @@
  {
   "test": "tests-another-owner.py",
   "file": "api/standing.py",
-  "from": "        return out.stdout.strip() or None\n",
-  "to": "        return (not (out.stdout.strip() or None))\n",
+  "from": "    return _git_says(*args) or None\n",
+  "to": "    return None\n",
   "red": "the program still learns its commit"
  },
  {
@@ -697,5 +697,19 @@
   "from": "not given.startswith(base + \"/\")",
   "to": "False",
   "red": "'https://w.example/a' is not"
+ },
+ {
+  "test": "tests-actuator-tree.py",
+  "file": "api/standing.py",
+  "from": "\"dirty\": None if tracked is None else bool(mod),",
+  "to": "\"dirty\": bool(mod),",
+  "red": "where git does not answer, dirty is null and not false"
+ },
+ {
+  "test": "tests-rows-that-fit.py",
+  "file": "api/register_validate.py",
+  "from": "            or _against_the_types(kind, subject, row))\n",
+  "to": "            or [])\n",
+  "red": "  ...and alone it is refused before it is sent"
  }
 ]

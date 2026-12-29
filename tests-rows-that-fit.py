@@ -134,6 +134,8 @@ def broken(row, path, wrong):
 
 def refused_by_publish(kind, row):
     five = {"devices": [], "device_types": TYPES, "drivers": [], "knowledge": [], kind: [row]}
+    if kind == "device_types":            # beside the other types, which its `requires` may name
+        five[kind] = [t for t in TYPES if t["type"] != row.get("type")] + [row]
     if kind == "devices" and "routes" not in row:
         row["routes"] = None
     sets, _dropped = rp.compose_sets(five["devices"], five["device_types"], five["drivers"],
@@ -151,13 +153,32 @@ def upsert(kind, row):
 
 
 def upsert_flat(kind, flat):
+    return alone("haReach" if kind == "reaches" else estate_publish.TABLES[kind], flat)
+
+
+def alone(table, flat):
     del SENT[:]
     try:
-        rp.upsert_row("haReach" if kind == "reaches" else estate_publish.TABLES[kind], flat)
+        rp.upsert_row(table, flat)
         return "saved" if SENT else "nothing"
     except rp.PublishError as e:
         return "sent and refused" if SENT else ("refused" if "does not fit" in str(e) else str(e))
 
+
+print("what a type or a driver names, and no type has")
+NEEDY = next(t for t in TYPES if any(a.get("requires") for a in t.get("actions") or []))
+for what, cell in (("a field", {"field": "no_such_field"}), ("a type", {"device": "no-such-type"}), ("a value", {"equals": "NOT_A_STATE"})):
+    row = copy.deepcopy(NEEDY)
+    next(a for a in row["actions"] if a.get("requires"))["requires"][0].update(cell)
+    check(f"a `requires` that names {what} which is not there: the publish leaves the type out", refused_by_publish("device_types", row), True)
+    check("  ...and alone it is refused before it is sent", alone("haDeviceType", rp.flatten_type(row, {})), "refused")
+check("as shipped it is saved", (refused_by_publish("device_types", NEEDY), alone("haDeviceType", rp.flatten_type(NEEDY, {}))), (False, "saved"))
+SHIPPED_DRIVERS = json.loads((ROOT / "api/data/register/drivers.json").read_text())
+CALLS = next(d for d in SHIPPED_DRIVERS if d.get("wire") == "http" and d.get("calls"))
+row = copy.deepcopy(CALLS)
+row["calls"][0]["path"] = "/x/{nobodys_input}"
+check("a template with a place that nothing fills is refused alone too", alone("haDriver", rp.flatten_driver(row, {})), "refused")
+check("as shipped it is saved ", alone("haDriver", rp.flatten_driver(CALLS, {})), "saved")
 
 print("every rule of the schema, broken once")
 bad = []

@@ -270,7 +270,7 @@ def arm(verb: str, address: str, values: dict[str, typing.Any], driver: dict[str
         except wire.WireFailure as e:
             raise refusals.Refused("unreachable",
                                    f"Lutron processor at {address} did not answer: {e}") from e
-    user, password = values["user"], values["password"]  # pragma: allowlist secret
+    user, password = values["user"], values["password"]   # a name, no value — pragma: allowlist secret
     held = values.get("session")
     w = seam.wire_for("telnet-lutron")
     with seam.named({CannotExpress: "out-of-range", WireError: "unreachable"}):

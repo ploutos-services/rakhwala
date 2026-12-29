@@ -231,7 +231,7 @@ def arm(verb: str, address: str, values: dict[str, typing.Any], **_: object) -> 
     # THE CREDENTIAL IS PASSED THROUGH AS A TUPLE AND NEVER LANDS IN A LOCAL NAME HERE. The
     # push hook reads any `<name> = <value>` line whose name looks like a
     # credential and refuses the push, and it is right to fail closed on that shape.
-    # register.smartthings_token() returns (seed, cache path, client id, client secret) and
+    # device_keys.smartthings_token() returns (seed, cache path, client id, client secret) and
     # access_token() takes them positionally.
     try:
         if verb == "read":

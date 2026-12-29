@@ -25,12 +25,10 @@ import json
 import sys
 import typing
 
+import ledger
+
 import homes
 from logic import door, memory, running
-
-if typing.TYPE_CHECKING:
-    import ledger
-
 
 RULE = memory.Rule("command-check", converges=False)
 
@@ -193,7 +191,6 @@ class Walk:
 
 def _folded(rows: list[dict] | None = None) -> tuple[dict, dict, str | None]:
     """({device: its last proven command}, {device: its last other one}, why the ledger was not read)."""
-    ledger = memory.ledger
     proven: dict[str, tuple[str, str]] = {}
     commanded: dict[str, tuple[str, str]] = {}
     unread = None
@@ -303,7 +300,7 @@ def rows_in(lines: typing.Any) -> tuple[list[dict[str, typing.Any]], list[str]]:
         except ValueError as e:
             wrong.append(f"a line cut short or changed ({e}): {text[:80]}")
             continue
-        if not isinstance(r, dict) or set(r) != set(memory.ledger.DECISION_COLUMNS) \
+        if not isinstance(r, dict) or set(r) != set(ledger.DECISION_COLUMNS) \
                 or not memory.parse_at(r["at"]):
             wrong.append(f"not a rule's row: {text[:80]}")
             continue
@@ -319,19 +316,18 @@ def _saved(store: typing.Any, r: dict[str, typing.Any]) -> dict[str, typing.Any]
     from urllib.parse import urlencode
     got = store.get(urlencode({"rule": r["rule"], "subject": r["subject"], "at": r["at"],
                                "seq": r["seq"], "limit": 2}))["data"]
-    return memory.ledger._decoded(dict(got[0])) if got else None
+    return ledger._decoded(dict(got[0])) if got else None
 
 
 def _differ(a: dict[str, typing.Any], b: dict[str, typing.Any]) -> list[str]:
     """The columns in which two rows differ; one instant in two forms is one instant."""
-    return [c for c in memory.ledger.DECISION_COLUMNS
+    return [c for c in ledger.DECISION_COLUMNS
             if (memory.parse_at(a[c]) != memory.parse_at(b.get(c)) if c == "at" else a[c] != b.get(c))]
 
 
 def save_rows(lines: typing.Any, out: collections.abc.Callable[..., typing.Any] = print, store: 'ledger.Store | None' = None) -> int:
     """Save the rows the lines carry, oldest first, and read each back. A row that is there is left
     as it is. rc 1 when a line is wrong, a row there differs, or a row could not be saved."""
-    ledger = memory.ledger
     into = store or ledger.LOGIC
     rows, wrong = rows_in(lines)
     bad, saved = len(wrong), 0

@@ -5,11 +5,10 @@ no second copy of any fact in it.
 
 NOTHING HERE IS A LIST. Every name in the output comes from a file that already owns it:
 
-    the categories      the `type` of each row register.devices() composes, which is
-                        item-types.json's `register_type` — so a category exists here the
-                        day the classifier places a device in it, and not before
+    the categories      the `type` of each row compose.devices() composes, so a
+                        category exists here the day a device of it does, and not before
     the labels          the device_type row's `label` — one row per category, so the name is
-                        owned once (item-types.json's page types are many-to-one onto these)
+                        owned once
     the headline field  the device_type row's `headline` — the one reading that represents
                         the category in a cell, declared beside the fields it chooses from
     the freshness       the device_type row's per-field `freshness`, which is the machine
@@ -90,8 +89,8 @@ def _reading(field: str, value: bool | float, as_of: str | None, freshness: str 
 def _labels() -> dict[str, str]:
     """category -> the name a person reads. the device_type table owns it, one row per category.
 
-    IT CANNOT COME FROM item-types.json, and the first live grid is why. That file's page
-    types are MANY-TO-ONE onto these categories — Wine cooler, Fireplace, Water heater, Bed
+    IT CANNOT COME FROM THE KINDS OF THING A PERSON NAMES, and the first live grid is why. Those
+    are MANY-TO-ONE onto these categories — Wine cooler, Fireplace, Water heater, Bed
     control and Printer are all `appliance`; Audio, Television / streaming and Voice
     assistant are all `audio` — so a map built from it is whichever row happened to be read
     last, and the first grid served at the door put "Printer" on a row of wine
@@ -374,7 +373,7 @@ def build(read: bool = True, houses: tuple[str, str] = homes.NAMES, include_gate
     by ASKING A GATEWAY and no gateway answers from a CI box. It exists so tests-grid.py can
     grade the shape of this answer offline; a caller who wants the houses wants the default.
     """
-    # PARTIAL, AND THE LOSS IS NAMED. register.devices() refuses to answer at
+    # PARTIAL, AND THE LOSS IS NAMED. compose.devices() refuses to answer at
     # all when one gateway is dark, which is right for a caller holding a bare list -- and
     # wrong here, because it would take the whole grid to 503 for as long as one hub is off
     # the network, hiding every device that has nothing behind it. This page's entire

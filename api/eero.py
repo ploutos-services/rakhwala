@@ -204,7 +204,7 @@ def arm(verb: str, address: str, values: dict[str, typing.Any], **_: object) -> 
     """eero mesh units through the eero cloud. The session
     token travels in a cookie; the wire substitutes it in every refusal and recording. A restart's
     201 carries no state, so the door reads back; a pause reads its own client back."""
-    token = values["token"]  # pragma: allowlist secret
+    token = values["token"]   # a name, no value — pragma: allowlist secret
     w = seam._held_or_new("https-eero", values)
     w.secrets.add(token, "{eero_token}")
     with seam.named({SessionLost: "session-lost", WireError: "unreachable"}):

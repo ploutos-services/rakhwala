@@ -5,14 +5,14 @@ reasons and the ones this design adds; a wire's verdict carries its own cost as 
 (`session-lost`, `locked-out`, `token-refused`, `token-wait`, `sign-in-floor`). The logic's retry
 table (logic/memory.py) classes each name — `never`, `on-change` or `clock` — over this
 tuple, and the suite grades the two against each other both ways and fails on a refusal raised
-with a name outside it (tests-refusals.py).
+with a name outside it (in the private suite).
 
 THE LOGIC MAY IMPORT IT. It is imported by api/ledger.py, the logic's one `api/` import, so 7.9's
 scan admits it as one of "the modules it imports"; it imports nothing itself.
 """
 
 NAMES = (
-    # the register's own (register.Refused)
+    # the register's own (refusals.Refused)
     "ambiguous",
     "bad-parameter",
     "confirmation-required",

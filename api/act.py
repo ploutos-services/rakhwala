@@ -254,7 +254,7 @@ def _act_core(device_name: str, verb: str, params: dict[str, typing.Any] | None 
               device: dict[str, typing.Any] | None = None) -> dict[str, typing.Any]:
     """Resolve, refuse or fire, then verify — the in-process path, which the suite drives; no
     entry acts in its own process. The owner's door runs the same stages on its queue entry
-    (owner.act_entry), with the settle awaited outside the reach's lock."""
+    (acts.act_entry), with the settle awaited outside the reach's lock."""
     plan = prepare(device_name, verb, params, route_kind, confirm, device=device)
     graded, self_reading = _requires(plan["device"], plan["action"], plan["route"])
     result = write(plan, graded, self_reading)

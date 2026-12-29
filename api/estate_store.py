@@ -215,10 +215,6 @@ def sweep_macs(fresh: bool = False) -> list[dict[str, typing.Any]]:
     return _set("sweep_macs", fresh)
 
 
-def sweep_leases(fresh: bool = False) -> typing.Any:
-    return _set("sweep_leases", fresh)
-
-
 def sweep_identity(fresh: bool = False) -> list[dict[str, typing.Any]]:
     """`ha_sweep_identity` — mac, model, serial, identity_note, as_of, source."""
     return _set("sweep_identity", fresh)
@@ -267,7 +263,7 @@ def _address_order(r: dict[str, typing.Any]) -> tuple[str, tuple[int, int, int, 
 def lease_addresses(fresh: bool = False) -> dict[str, str]:
     """MAC -> IP, the map every composition resolves an address through.
 
-    `register._leases()` reads THIS. The store is the only authority.
+    `compose.py` reads THIS. The store is the only authority.
 
     ITS OWN NARROW READ, NOT `_rows()`. `_rows()` pages all ten tables, and this map sits on
     the composition path that `/v1/act` and `/v1/state` use — one table is what that path

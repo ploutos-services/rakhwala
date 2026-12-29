@@ -10,8 +10,6 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-MOVE_KEY = ""       # handed to move-to-khajana.py for the move alone, and declared nowhere
-
 READS = {"requests": 0}
 
 
@@ -48,13 +46,11 @@ class Clash(KeepError):
 def _key(role: str) -> tuple[str, str]:
     """The role's key. Each name is spelled here literally: the env emitter sees no other."""
     if role == "api":
-        return "KHAJANA_KEY_API", os.environ.get("KHAJANA_KEY_API") or ""   # pragma: allowlist secret
+        return "KHAJANA_KEY_API", os.environ.get("KHAJANA_KEY_API") or ""   # a name, no value — pragma: allowlist secret
     if role == "logic":
-        return "KHAJANA_KEY_LOGIC", os.environ.get("KHAJANA_KEY_LOGIC") or ""   # pragma: allowlist secret
+        return "KHAJANA_KEY_LOGIC", os.environ.get("KHAJANA_KEY_LOGIC") or ""   # a name, no value — pragma: allowlist secret
     if role == "jobs":
-        return "KHAJANA_KEY_JOBS", os.environ.get("KHAJANA_KEY_JOBS") or ""   # pragma: allowlist secret
-    if role == "move":
-        return "the move's key", MOVE_KEY
+        return "KHAJANA_KEY_JOBS", os.environ.get("KHAJANA_KEY_JOBS") or ""   # a name, no value — pragma: allowlist secret
     raise ValueError(f"{role} is no role of rakhwala's")
 
 

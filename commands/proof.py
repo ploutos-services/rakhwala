@@ -65,7 +65,7 @@ def run(argv: list[str]) -> None:
     ap.parse_args(argv)
     # EACH NEED READ BY ITS LITERAL NAME (an indirect read is invisible to the env emitter).
     needs = (("RAKHWALA_API_BIND", os.environ.get("RAKHWALA_API_BIND")),
-             ("KHAJANA_KEY_JOBS", os.environ.get("KHAJANA_KEY_JOBS")),   # pragma: allowlist secret
+             ("KHAJANA_KEY_JOBS", os.environ.get("KHAJANA_KEY_JOBS")),   # a name, no value — pragma: allowlist secret
              ("KHAJANA_URL", os.environ.get("KHAJANA_URL")))
     missing = [n for n, v in needs if not v]
     if missing:

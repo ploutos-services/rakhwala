@@ -119,6 +119,7 @@
   {
    "key": "KHAJANA_KEY_API",
    "kind": "secret",
+   "taken_back": "give khajana and this program a new value, and start both again",
    "required_by": [
     "api"
    ],
@@ -127,6 +128,7 @@
   {
    "key": "KHAJANA_KEY_LOGIC",
    "kind": "secret",
+   "taken_back": "give khajana and this program a new value, and start both again",
    "required_by": [
     "presence",
     "arrive",
@@ -140,6 +142,7 @@
   {
    "key": "KHAJANA_KEY_JOBS",
    "kind": "secret",
+   "taken_back": "give khajana and this program a new value, and start both again",
    "required_by": [
     "solar-day",
     "register",
@@ -383,6 +386,7 @@
   {
    "key": "HUE_KEY",
    "kind": "secret",
+   "taken_back": "remove the application from the list at account.meethue.com/apps",
    "required_by": [
     "api"
    ],

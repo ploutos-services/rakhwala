@@ -24,7 +24,7 @@ Exit codes: 0 every CT derived; 2 a need is not set; 3 the store did not answer.
 
 def run(argv: list[str]) -> None:
     # EACH NEED READ BY ITS LITERAL NAME (an indirect read is invisible to the env emitter).
-    needs = (("KHAJANA_KEY_JOBS", os.environ.get("KHAJANA_KEY_JOBS")),   # pragma: allowlist secret
+    needs = (("KHAJANA_KEY_JOBS", os.environ.get("KHAJANA_KEY_JOBS")),   # a name, no value — pragma: allowlist secret
              ("KHAJANA_URL", os.environ.get("KHAJANA_URL")))
     ap = argparse.ArgumentParser(description=DOC,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)

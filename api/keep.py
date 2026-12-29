@@ -133,7 +133,7 @@ def undescribed(role: str = "jobs", timeout: int = 15) -> list[typing.Any]:
     for t in tables():
         k, mine = kind_of(t), description(t)
         if k not in theirs:
-            if role in ("jobs", "move"):
+            if role == "jobs":
                 out.append(f"{k}: khajana has not been told of it")
             continue
         for part in ("identity", "write_once"):

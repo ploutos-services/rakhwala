@@ -126,7 +126,6 @@ class TccWire(wire_http.HttpWire):
         self.headers = dict(HEADERS)
         self.user: str | None = None
         self.password: str | None = None
-        self.logins = 0
 
     def credentials(self, user: str, password: str) -> None:
         self.user = user
@@ -194,7 +193,6 @@ class TccWire(wire_http.HttpWire):
                 f"{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(until))}", until)
         with open(stamp_path(self.user), "w") as fh:
             fh.write(str(time.time()))
-        self.logins += 1
         body = urllib.parse.urlencode({"timeOffset": "240", "UserName": self.user,
                                        "Password": self.password,
                                        "RememberMe": "false"}).encode()

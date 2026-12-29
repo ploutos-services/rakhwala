@@ -83,7 +83,7 @@ def needs(found: Found) -> None:
     # the key and holds the kinds as this build declares them is a second fact, on its own line:
     # the two can come apart.
     for k, v in (("KHAJANA_URL", os.environ.get("KHAJANA_URL")),
-                 ("KHAJANA_KEY_JOBS", os.environ.get("KHAJANA_KEY_JOBS"))):   # pragma: allowlist secret
+                 ("KHAJANA_KEY_JOBS", os.environ.get("KHAJANA_KEY_JOBS"))):   # a name, no value — pragma: allowlist secret
         print("{!s:<4} env:{}".format("ok" if v else "FAIL", k))
         if not v:
             found.bad.append(k)

@@ -32,6 +32,13 @@ SESSION_LOST = None
 VOLATILES = ()
 
 
+def one_line(text: str) -> str:
+    """The line as it is; one that would be read as two commands is not sent."""
+    if any(ord(c) < 32 or ord(c) == 127 for c in text):
+        raise wire.Unanswered("a line for upsd holds a control character, so nothing was sent")
+    return text
+
+
 class NutWire:
     def __init__(self, recorder: 'wire.Recorder | None' = None) -> None:
         self.recorder = recorder
@@ -47,7 +54,7 @@ class NutWire:
         `LOGOUT` and the close. Returns the reply's text for the driver to parse."""
         timeout = TIMEOUTS[cls]
         port = int(port or PORT)
-        send = f"LIST VAR {upsname}"
+        send = one_line(f"LIST VAR {upsname}")
         end = f"END LIST VAR {upsname}".encode()
         self.sent.append((cls, host, port, send))
         try:
@@ -91,6 +98,8 @@ class NutWire:
         # Each line beside the form it is served as: the login only ever as its placeholders.
         lines = [(f"USERNAME {user}", "USERNAME {user}"),
                  (f"PASSWORD {password}", "PASSWORD {password}"), (line, self.secrets(line))]
+        for text, _shown in lines:
+            one_line(text)
         self.sent.append((cls, host, port, self.secrets(line)))
         try:
             s = socket.create_connection((host, port), timeout=timeout)

@@ -149,7 +149,7 @@ c, w = client()
 got = c.raw("2000001")
 p = PORTAL["p"]
 check("a read landing on the sign-in page signs in once, counted at the login POST, then reads",
-      "latestData" in got and p.logins == 1 and w.logins == 1
+      "latestData" in got and p.logins == 1
       and p.sent == [("GET", "/portal/Device/CheckDataSession/2000001"), ("POST", "/portal"),
                      ("GET", "/portal/Device/CheckDataSession/2000001")], str(p.sent))
 check("  ...the read's landing is the one kept, never the login's",

@@ -183,7 +183,7 @@ def arm(verb: str, address: str, values: dict[str, typing.Any], **_: object) -> 
     """The LG washer and dryer through ThinQ Connect (api/thinq.py, after pythinqconnect). The
     personal access token is the bearer and does not rotate; a write reads the machine's profile
     and sends only an operation it offers."""
-    token = values["token"]  # pragma: allowlist secret
+    token = values["token"]   # a name, no value — pragma: allowlist secret
     w = seam._held_or_new("https-thinq", values)
     w.secrets.add(token, "{thinq_token}")
     with seam.named({CannotExpress: "out-of-range",

@@ -130,9 +130,9 @@ def reach(rows: Rows, r: Row) -> None:
                  "span {}s, ceiling {}s ({} takes × depth {} × {}s), deadline default {}s".format(c["span"], c["ceiling"], c["takes"], r.get("depth"), c["take"],
                     c["deadline_default"]))
     if r.get("token_wait_until"):
-        rows.row("token-wait:" + str(r.get("reach")), True,  # pragma: allowlist secret
+        rows.row("token-wait:" + str(r.get("reach")), True,   # a name, no value — pragma: allowlist secret
                  "a refused token or refresh: nothing is sent on the reach until {}".format(r.get("token_wait_until")))
-        rows.inconclusive.append("token-wait:" + str(r.get("reach")))  # pragma: allowlist secret
+        rows.inconclusive.append("token-wait:" + str(r.get("reach")))   # a name, no value — pragma: allowlist secret
     if r.get("sign_in_floor_until"):
         rows.row("sign-in-floor:" + str(r.get("reach")), True,
                  "a read met the sign-in floor; no sign-in is sent until {}".format(r.get("sign_in_floor_until")))

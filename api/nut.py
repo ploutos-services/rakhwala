@@ -110,8 +110,15 @@ def fields(var: dict[str, str]) -> dict[str, typing.Any]:
             "beeper": var.get("ups.beeper.status") or None}
 
 
+def _named(upsname: str) -> None:
+    """Refuse a UPS's name that is no single word: upsd reads a space or a line's end as more of the command."""
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", str(upsname)):
+        raise wire.Unanswered(f"{upsname!r} is no name of a UPS, so nothing was sent")
+
+
 def read(w: 'wire_tcp_nut.NutWire', host: str, port: int | None, upsname: str) -> dict[str, typing.Any]:
     """One read of one UPS through its kind's wire."""
+    _named(upsname)
     return fields(parse(w.list_var("read", host, port, upsname), upsname))
 
 
@@ -120,6 +127,7 @@ def instcmd(w: 'wire_tcp_nut.NutWire', host: str, port: int | None, upsname: str
     `LOGOUT`. Every line must answer `OK`; an `ERR` is the daemon's refusal, raised by name."""
     import ownership
     ownership.assert_may_write(f"tcp-nut: {verb} on {upsname} at {host}")
+    _named(upsname)
     cmd = COMMANDS.get(verb)
     if cmd is None:
         raise CommandRefused(f"{verb!r} is not an instant command this driver sends; it sends "

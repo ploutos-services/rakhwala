@@ -312,7 +312,6 @@ class Owner:
         from pyalarmdotcomajax.websockets.client import WebSocketClient
         client = WebSocketClient(self.session, self.controller._ajax_headers,
                                  self.controller.devices, None)
-        self.stream_client = client
         self.stream_task = asyncio.get_running_loop().create_task(client._connect())
         self.stream_opened_at = _time.time()
 

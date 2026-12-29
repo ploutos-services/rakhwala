@@ -56,6 +56,12 @@ _log = logging.getLogger("rakhwala")
 
 
 def _git(*args: str) -> str | None:
+    """What git says, or None where it says nothing or does not answer."""
+    return _git_says(*args) or None
+
+
+def _git_says(*args: str) -> str | None:
+    """What git says, which may be nothing; None where it did not answer, and that is in the log."""
     # THE CODE MAY BELONG TO ANOTHER ACCOUNT, so that this one cannot change what it runs; git then
     # answers only for a folder it is told to trust.
     try:
@@ -63,7 +69,9 @@ def _git(*args: str) -> str | None:
             ["git", "-c", f"safe.directory={FOLDER}", "-c", f"safe.directory={FOLDER / 'core'}",
              "-C", str(FOLDER), *args], capture_output=True, text=True, timeout=5, check=False
         )
-        return out.stdout.strip() or None
+        if out.returncode:
+            raise OSError(f"git {args[0]} ended {out.returncode}")
+        return out.stdout.strip()
     except Exception:
         went_on_logger.exception("standing: git")
         return None
@@ -241,18 +249,20 @@ def _tree_state() -> dict[str, typing.Any]:
     against it; an untracked file is residue and says nothing about the code. Paths are named, not
     counted — a name is what lets the next reader fix it from here, and `git status` prints paths,
     never contents, so nothing rendered on that ground is disclosed by them.
+
+    WHERE GIT DOES NOT ANSWER, `dirty` AND `untracked_count` ARE NULL: false would say that somebody looked.
     """
-    tracked = _git("status", "--porcelain", "--untracked-files=no") or ""
-    untracked = _git("ls-files", "--others", "--exclude-standard") or ""
+    tracked = _git_says("status", "--porcelain", "--untracked-files=no")
+    untracked = _git_says("ls-files", "--others", "--exclude-standard")
     # SPLIT, NEVER SLICE: _git strips the reply, so the first line loses the leading space of
     # its ' M path' status field and a fixed [3:] ate a character off exactly one path. Caught
     # here before it shipped, by reading the output of a check rather than that it ran.
-    mod = [ln.strip().split(None, 1)[-1] for ln in tracked.splitlines() if ln.strip()]
-    unt = [ln for ln in untracked.splitlines() if ln.strip()]
+    mod = [ln.strip().split(None, 1)[-1] for ln in (tracked or "").splitlines() if ln.strip()]
+    unt = [ln for ln in (untracked or "").splitlines() if ln.strip()]
     return {
-        "dirty": bool(mod),
+        "dirty": None if tracked is None else bool(mod),
         "modified": sorted(mod)[:10] or None,
-        "untracked_count": len(unt),
+        "untracked_count": None if untracked is None else len(unt),
         "untracked": sorted(unt)[:10] or None,
     }
 

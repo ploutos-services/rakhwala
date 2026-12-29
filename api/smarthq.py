@@ -397,7 +397,7 @@ def arm(verb: str, address: str | None, values: dict[str, typing.Any], **_: obje
     HELD: the session is the wire signed in through GE's form flow; a process that
     holds no reach signs in per call, behind the gate the sign-in carries.
     """
-    user, password = values["smarthq"]  # pragma: allowlist secret
+    user, password = values["smarthq"]   # a name, no value — pragma: allowlist secret
     gid = values["gateway_id"]
     if verb not in ("read", "set_cook", "oven_off", "set_light"):
         raise refusals.Refused("driver-cannot",

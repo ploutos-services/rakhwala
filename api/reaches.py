@@ -197,7 +197,6 @@ class Reach:
         self.last_answered: dict[str, float] = {}          # device key -> time of the last answered read
         self.last_write: dict[str, float] = {}             # device key -> time the door last wrote it
         self.cycles = 0
-        self.answered_cycles = 0
         self.cycle_seconds: float | None = None
         self.period: float | None = None
         self.state = "warming"
@@ -312,7 +311,6 @@ class Reach:
                 self.cycles += 1
                 self.cycle_seconds = took
                 if answered:
-                    self.answered_cycles += 1
                     self.state = "held"
                 else:
                     self.state = "failed"

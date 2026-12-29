@@ -73,8 +73,13 @@ with tempfile.TemporaryDirectory() as tmp:
     check("every path survives whole, including the first",
           st["modified"] == ["api/second.py", "shipped.py"], json.dumps(st))
 
+    # GIT DOES NOT ANSWER: the folder is no repository any more. "Clean" would be a word nobody measured.
+    (root / ".git").rename(root / "gone")
+    st = standing._tree_state()
+    check("where git does not answer, dirty is null and not false", st["dirty"] is None and st["untracked_count"] is None, json.dumps(st))
+
 print()
 if failures:
     print(f"FAILED: {len(failures)} — " + ", ".join(failures))
     sys.exit(1)
-print("all 4 checks passed")
+print("all checks passed")
