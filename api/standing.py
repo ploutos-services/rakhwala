@@ -61,7 +61,7 @@ def _git(*args):
         )
         return out.stdout.strip() or None
     except Exception:
-        logger.exception("actuator: git")
+        logger.exception("standing: git")
         return None
 
 
@@ -95,7 +95,7 @@ def _jobs():
         except Exception as e:
             # A heartbeat that cannot be read is a DEFECT, never a silent absence — the
             # unreadable case and the never-ran case demand different actions.
-            logger.exception("actuator: jobs")
+            logger.exception("standing: jobs")
             out[task] = {"finished_at": None, "rc": None,
                          "error": f"{type(e).__name__} reading {f.name}"}
     return out
@@ -279,7 +279,7 @@ def _probe_store(timeout=PROBE_TIMEOUT_SECONDS):
     except Exception as e:
         # NEVER FATAL. This block is one section of an actuator that monitoring polls; a door
         # that is down must show as a row saying so, not take the whole reply with it.
-        logger.exception("actuator: probe_store")
+        logger.exception("standing: probe_store")
         return {**row, "ok": False, "detail": f"{type(e).__name__}: {str(e)[:200]}"}
 
 
@@ -337,23 +337,24 @@ def _composition_state():
                 if name in STORE_INPUTS:
                     state[name] = st
         except Exception as e:   # a verdict, never a crash
-            logger.exception("actuator: composition_state")
+            logger.exception("standing: composition_state")
             state[mod.__name__] = {"hold": mod.__name__, "held": False, "attempt": 0,
                                    "last_error": f"state unavailable: {e}"}
+    import held_readings
     import owner
     rt = owner.runtime()
     if rt is not None:
         try:
             gateways = register.members_templates()
         except Exception:   # the store hold says why
-            logger.exception("actuator: composition_state")
+            logger.exception("standing: composition_state")
             gateways = {}
         for key in sorted(gateways):
             r = rt.get(key)
             if r is None:
                 continue
             m = r.members
-            aged = m is not None and time.time() - m["at"] > owner.members_max_age()
+            aged = m is not None and time.time() - m["at"] > held_readings.members_max_age()
             state[key] = {"hold": key, "held": m is not None, "attempt": r.cycles,
                           "last_error": r.members_error, "aged": aged,
                           "failed": r.verdict() == "failed"}

@@ -39,9 +39,9 @@ os.environ.update(RAKHWALA_ENVIRONMENT="development", RAKHWALA_OWNS_REACHES='["l
                   RAKHWALA_REACH_DIRECTORY="{}", RAKHWALA_OIDC_ISSUER=ISSUER)
 
 import act
+import acts
 import ledger
 import main
-import owner
 import ownership
 import person
 
@@ -98,14 +98,14 @@ def token(claims=None, kid="k1", key=KEY, **over):
 # ── the device path below admission, stubbed: what reaches it, and what the ledger is given ──
 reached, recorded = [], []
 act.prepare = lambda name, verb, params, **k: {"device": name, "verb": verb}
-owner.default_deadline = lambda plan: None
+acts.default_deadline = lambda plan: None
 
 
 async def fake_entry(plan, wait=None, deadline=None):
     reached.append(plan)
     return {"accepted": True, "verified": True, "_dest": "suite"}
 
-owner.act_entry = fake_entry
+acts.act_entry = fake_entry
 ledger.record = lambda dest, result, identity, by: recorded.append((identity, by))
 admit_asked = []
 real_admit = ownership.admit

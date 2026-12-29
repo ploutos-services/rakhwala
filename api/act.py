@@ -1736,10 +1736,11 @@ def state_of(device):
     # route and this serves it from memory, per field. A process that owns no reach reads the
     # front's hold; only one that holds neither reads the wire here — the logic reads
     # its instance's door, and no entry takes this arm.
+    import held_readings
     import owner
     if owner.runtime() is not None:
         register.refuse_elsewhere(device)
-        return owner.held_state(device)
+        return held_readings.held_state(device)
     if register.FRONT_SOURCE["on"]:
         import front
         return front.held_state_of(device["key"])

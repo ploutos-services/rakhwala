@@ -15,6 +15,8 @@ REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
 
 import act
+import exchanges
+import listings
 import owner
 import reaches
 
@@ -44,7 +46,7 @@ r.session = held
 r.held_session = lambda sign_in, values: r.session
 calls = []
 try:
-    owner._on_reach(r, failing("unanswered"))
+    exchanges._on_reach(r, failing("unanswered"))
 except act.register.Refused:
     pass
 check("an unanswered loop read is sent once — the loop re-sends nothing", len(calls) == 1,
@@ -52,7 +54,7 @@ check("an unanswered loop read is sent once — the loop re-sends nothing", len(
 check("  ...and it keeps the held session", r.session is held and r.drop_cause is None)
 calls.clear()
 try:
-    owner._on_reach(r, failing("session-lost"))
+    exchanges._on_reach(r, failing("session-lost"))
 except act.register.Refused:
     pass
 check("a read the wire names the session lost is sent once", len(calls) == 1, str(calls))
@@ -61,7 +63,7 @@ check("  ...drops the held session, its cause carried to the reach",
 r.session = held
 calls.clear()
 try:
-    owner._on_reach(r, failing("locked-out"))
+    exchanges._on_reach(r, failing("locked-out"))
 except act.register.Refused:
     pass
 check("a locked-out read drops the session too, named", r.session is None
@@ -79,7 +81,7 @@ out = {"key": "lutron:1", "name": "Suite zone", "type": "lighting-processor",
                    "gateway_id": 1}]}
 read_keys = []
 real = (register.members_templates, register.read_members, register.devices_partial,
-        register.drivers, act._state, act._address, owner._type_fields, owner._meta,
+        register.drivers, act._state, act._address, listings._type_fields, owner._meta,
         owner._period, register._sweep_rows)
 register._sweep_rows = dict
 register.members_templates = lambda overlay=None: {"lan:cottage:suite": "lutron_output"}
@@ -89,7 +91,7 @@ register.drivers = lambda: [{"driver": "lutron-ra2", "wire": "telnet-lutron", "c
 act._state = lambda driver, address, device, route=None: (
     read_keys.append(device["key"]) or {"level": 50})
 act._address = lambda driver, device, route: "192.0.2.9"
-owner._type_fields = lambda t: ({"members": {}, "clock": {}} if t == "lighting-gateway"
+listings._type_fields = lambda t: ({"members": {}, "clock": {}} if t == "lighting-gateway"
                                 else {"level": {}})
 owner._meta = lambda *a, **k: None
 owner._period = lambda key, devs: 60
@@ -99,7 +101,7 @@ try:
     answered = owner.cycle(rr)
 finally:
     (register.members_templates, register.read_members, register.devices_partial,
-     register.drivers, act._state, act._address, owner._type_fields, owner._meta,
+     register.drivers, act._state, act._address, listings._type_fields, owner._meta,
      owner._period, register._sweep_rows) = real
 check("a routed gateway's own row is never read as a device", read_keys == ["lutron:1"],
       str(read_keys))

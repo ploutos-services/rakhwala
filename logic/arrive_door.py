@@ -222,7 +222,7 @@ def _fire(rule: arrive.Arrive, firing: threading.Lock, who: str) -> None:
     try:
         rule.fire(source=who)
     except Exception as e:
-        logger.exception("arrive: run")
+        logger.exception("arrive_door: run")
         rule.event("arrive-raised", f"iPhone arrival at {arrive.HOME} ({who}) — the rule RAISED "
                                     f"{type(e).__name__}: {str(e)[:200]}")
     finally:
@@ -250,14 +250,14 @@ def _tick(rule: arrive.Arrive, window: RefusalWindow, beat: process.Beat | None,
             rule.book.read_back(rule.subjects())
         rule.tick()
     except Exception as e:
-        logger.exception("arrive: ticker")
+        logger.exception("arrive_door: ticker")
         rc = 1
         out(f"debt tick failed: {e}")
     try:
         if rule.once:
             rule.once.tick()
     except Exception as e:
-        logger.exception("arrive: ticker")
+        logger.exception("arrive_door: ticker")
         rc = 1
         out(f"garage answer tick failed: {e}")
     if beat and (rc or beat.due()):
@@ -265,7 +265,7 @@ def _tick(rule: arrive.Arrive, window: RefusalWindow, beat: process.Beat | None,
     try:
         window.close()
     except Exception as e:
-        logger.exception("arrive: ticker")
+        logger.exception("arrive_door: ticker")
         out(f"refusal-window close failed: {e}")
 
 

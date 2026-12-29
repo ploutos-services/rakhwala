@@ -29,6 +29,7 @@ def _resolve_key(key):
 async def _fresh_read(device=None, key=None, floor=""):
     """`state(key, fresh=true)` on an owning instance: the owner's own read, `floor=waived` for the settle measurement
     after landing. Who may ask was decided at the door (who_may.py)."""
+    import fresh_reads
     import owner
     if owner.runtime() is None:
         raise _refusal(register.Refused(
@@ -36,7 +37,7 @@ async def _fresh_read(device=None, key=None, floor=""):
     try:
         if device is None:
             device = _resolve_key(key)
-        return await owner.fresh_state(device, floor=floor != "waived")
+        return await fresh_reads.fresh_state(device, floor=floor != "waived")
     except register.Refused as e:
         raise _refusal(e)
 
@@ -61,6 +62,7 @@ async def keyless_state():
     from memory, paying no vendor — the partial shape: each lost family named with its reason,
     never refused for one family."""
     import front
+    import held_readings
     import owner
     if owner.runtime() is None and not ownership.owned():
         try:
@@ -70,7 +72,7 @@ async def keyless_state():
     import estate_store
     import register_store
     try:
-        return owner.keyless_state()
+        return held_readings.keyless_state()
     except (register.Unreachable, register.NotConfigured, register_store.StoreUnavailable,
             estate_store.StoreUnavailable) as e:
         # A store that holds nothing yet is the api warming after a restart: 503, never 500.
@@ -102,12 +104,13 @@ async def device_state_by_key(key: str, fresh: bool = False, driver: str | None 
             "bad-parameter", "fresh=true is not served here: the fresh read is the identity "
                              "family GET /v1/act/by-key/{key}"))
     if driver is not None:
+        import held_readings
         import owner
         if owner.runtime() is None:
             raise _refusal(register.Refused(
                 "not-owner", "a route's own reading is the owner's; this instance owns no reach"))
         try:
-            return owner.route_state(register.find_key(key), driver)
+            return held_readings.route_state(register.find_key(key), driver)
         except register.Refused as e:
             raise _refusal(e)
         except (register.Unreachable, register.NotConfigured) as e:
@@ -163,23 +166,23 @@ async def recording():
     It moves nothing and pays no vendor. An identity family: the owning agent from any
     world, this instance's own name from its own world; an absent identity — every caller at the
     anonymous listener — refused `not-admitted`."""
-    import owner
-    return owner.recording()
+    import held_readings
+    return held_readings.recording()
 
 
 async def _act_on_the_door(body, identity, received):
     """The act's one queue entry and its ledger row — on a task of the door's own."""
+    import acts
     import ledger
-    import owner
     device = register.find_key(body.key) if body.key is not None else None
     plan = act.prepare(body.device, body.verb, body.params, route_kind=body.route,
                        confirm=body.confirm, device=device)
     # AN ACT SENT WITH NO `deadline` IS HELD TO ITS DEFAULT: the action's
     # per-reach ceiling less the terms after the write take — except where that ceiling is not yet
     # computed (a listing reach before its first listing), where it is never dropped.
-    span = body.deadline if body.deadline is not None else owner.default_deadline(plan)
-    deadline = owner.Deadline(span, received) if span is not None else None
-    result = await owner.act_entry(plan, wait=body.wait, deadline=deadline)
+    span = body.deadline if body.deadline is not None else acts.default_deadline(plan)
+    deadline = acts.Deadline(span, received) if span is not None else None
+    result = await acts.act_entry(plan, wait=body.wait, deadline=deadline)
     dest = result.pop("_dest", None)
     if result.get("accepted"):
         ledger.record(dest, result, identity, body.by)

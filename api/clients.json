@@ -44,7 +44,7 @@
    "why": "the OTP mailbox the owner's mint reads — mail, never a device answer"
   },
   {
-   "module": "api/owner.py",
+   "module": "api/exchanges.py",
    "function": "mint_inputs",
    "class": "non-driver client",
    "why": "the host's own name, read by the owner and handed to the mint"

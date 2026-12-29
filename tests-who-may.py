@@ -22,9 +22,12 @@ os.environ["RAKHWALA_OWNS_REACHES"] = json.dumps(["lan:cottage:gree"])
 os.environ["RAKHWALA_REACH_DIRECTORY"] = "{}"
 
 import act
+import acts
 import actuator
 import doors_state
 import fastapi
+import fresh_reads
+import held_readings
 import httpx
 import main
 import owner
@@ -92,7 +95,7 @@ print("\nwho gets past each")
 reached = []
 owner.RUNTIME["rt"] = object()
 register.credentials = lambda: reached.append("credentials") or []
-owner.recording = lambda: reached.append("recording") or {}
+held_readings.recording = lambda: reached.append("recording") or {}
 actuator.info = lambda: reached.append("info") or {}
 register.find_device = lambda name: reached.append("find") or {"key": "k", "name": name}
 register.find_key = lambda key: reached.append("find") or {"key": key}
@@ -108,8 +111,8 @@ async def act_entry(plan, wait=True, deadline=None):
     return {"accepted": False}
 
 
-owner.fresh_state, owner.act_entry = fresh_state, act_entry
-owner.default_deadline = lambda plan: None
+fresh_reads.fresh_state, acts.act_entry = fresh_state, act_entry
+acts.default_deadline = lambda plan: None
 act.prepare = lambda *a, **k: {}
 ACT = {"key": "k", "verb": "on"}
 SELF, OWNER, OTHER_WORLD = "CN=rakhwala@production", f"CN={ownership.OWNING_AGENT or 'nobody'}@dev", "CN=rakhwala@dev"

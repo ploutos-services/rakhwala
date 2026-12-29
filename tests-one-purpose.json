@@ -1,12 +1,10 @@
 {
  "long": {
-  "api/act.py": 2126,
+  "api/act.py": 2127,
   "api/act.py:_wire_values": 83,
   "api/catalog.py:build": 123,
   "api/grid.py:build": 116,
   "api/keep.py": 565,
-  "api/owner.py": 1260,
-  "api/owner.py:cycle": 171,
   "api/register.py": 1867,
   "api/register.py:_compose_now": 162,
   "api/smarthq.py:session": 95,

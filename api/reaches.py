@@ -429,8 +429,8 @@ class Runtime:
     def stamp(self):
         """What the composition's memo keys on: every members reading's identity, and whether it
         has aged past the gateway type's max_age — so an aging reading recomposes."""
-        import owner
-        now, limit = time.time(), owner.members_max_age()
+        import held_readings
+        now, limit = time.time(), held_readings.members_max_age()
         return tuple((k, id(r.members), r.members is not None
                       and now - r.members["at"] > limit)
                      for k, r in sorted(self.reaches.items()))

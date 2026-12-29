@@ -58,7 +58,7 @@ class Evaluations:
                 self.rule.evaluate(readings, on, trigger)
                 self.raised = False
             except Exception as e:   # journalled
-                logger.exception("presence: worker")
+                logger.exception("presence_watch: worker")
                 self.raised = True
                 self.out(f"        DECISION FAILED: {type(e).__name__}: {e}")
             finally:

@@ -27,9 +27,10 @@ os.environ["RAKHWALA_OWNS_REACHES"] = json.dumps([REACH])
 os.environ["RAKHWALA_REACH_DIRECTORY"] = "{}"
 
 import act
+import acts
 import entry
 import hue
-import owner
+import listings
 import ownership
 import register
 import register_store
@@ -156,14 +157,14 @@ register.read_members = lambda tmpl, overlay=None: hue.members(b, ADDR, KEY)
 reach = types.SimpleNamespace(key=REACH, members=None, members_error=None, readings={}, last_answered={},
                               session=None, recorder=None, held_session=None, exchange=lambda run: run(),
                               note_until=lambda e: None)
-owner._take_members(reach, "suite")
-owner._gateway_from_members(reach, DEVICE)
+listings._take_members(reach, "suite")
+listings._gateway_from_members(reach, DEVICE)
 asked = len(b.sent)
 check("the loop's members reading serves the count, with no request of its own",
       reach.readings[(DEVICE["key"], "hue")]["state"] == {"lamps_on": 1, "lamps_unreachable": 1} and asked == 2, asked)
 reach.readings[("hue:1", "hue")] = {"state": {"on": True}}
 send(b)
-live, refused = owner._verify_sync(reach, plan)
+live, refused = acts._verify_sync(reach, plan)
 check("the check after the command reads none lit", (live, refused) == ({"lamps_on": 0, "lamps_unreachable": 1}, None),
       (live, refused))
 check("each lamp of the bridge is served as it is now", [reach.readings[(l["key"], "hue")]["state"]["on"] for l in lamps]
@@ -175,7 +176,7 @@ def silent(tmpl, overlay=None):
 
 
 register.read_members = silent
-live, refused = owner._verify_sync(reach, plan)
+live, refused = acts._verify_sync(reach, plan)
 got = act.verify(plan, {"accepted": True, "verified": None}, (live, refused))
 check("a bridge silent at the check leaves the command accepted and not checked",
       got["accepted"] is True and got["verified"] is None and "unreachable" in got["verify_error"], got)
