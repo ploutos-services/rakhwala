@@ -55,7 +55,8 @@ store = logic_rig.StubStore().env()
 from logic import (
     alert,
     arrive,
-    )
+    arrive_door,
+)
 
 GARAGE, USE = arrive.GARAGE, arrive.USE
 door.readings = {arrive.PARTITION: {"state": cell("DISARMED")}, GARAGE: {"state": cell("CLOSED")}}
@@ -225,7 +226,7 @@ ok = {"token": [TOKEN], "user_id": [USER], "text": ["on"]}
 
 
 def refused(form, peer="127.0.0.1", trusted=(EDGE,), token=TOKEN, user=USER):
-    got = arrive.command_refused(form, peer, trusted, token, user)
+    got = arrive_door.command_refused(form, peer, trusted, token, user)
     return got and got[0]
 
 
@@ -245,7 +246,7 @@ s.close()
 os.environ.update(ARRIVE_TOKEN="suite-arrive", ARRIVE_PORT=str(port), RAKHWALA_EDGE_BIND="127.0.0.1",   # pragma: allowlist secret
                   ARRIVE_TRUSTED_PROXIES=EDGE, GARAGE_COMMAND_TOKEN=TOKEN, GARAGE_COMMAND_USER=USER)   # pragma: allowlist secret
 r, posts, _ = rule()
-threading.Thread(target=arrive.serve, kwargs={"rule": r, "out": lambda *a: None}, daemon=True).start()
+threading.Thread(target=arrive_door.serve, kwargs={"rule": r, "out": lambda *a: None}, daemon=True).start()
 for _ in range(100):
     try:
         socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
@@ -273,8 +274,8 @@ code, _ = send({"token": TOKEN, "user_id": USER, "text": "x" * 9000})
 check("a body past the bound is refused", code == 413, str(code))
 code, _ = send({"token": TOKEN, "user_id": USER}, path="/")
 check("the chat's token is not the Shortcut's: on the arrival path it is refused", code == 401, str(code))
-if arrive.serving["server"] is not None:
-    arrive.serving["server"].shutdown()
+if arrive_door.serving["server"] is not None:
+    arrive_door.serving["server"].shutdown()
 
 print("\nwithout the setting")
 reset()

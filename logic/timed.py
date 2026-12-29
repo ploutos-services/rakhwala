@@ -43,13 +43,10 @@ matched by `day`, never by instant, so a daylight-saving change within a day mov
 reads no gateway and runs no other rule.
 """
 import datetime
-import errno
-import fcntl
-import os
 import typing
 
 import homes
-from logic import alert, clock, door, memory, process, settings
+from logic import alert, clock, door, memory, process, run_lock, running, settings
 
 SAID = settings.of("timed", "name", "home", "reaches", "device", "on", "off")
 NAME = SAID["name"]                          # what its rows, its ledger and its alerts call it
@@ -74,7 +71,6 @@ ON_AT, OFF_AT, HOUR_AFTER = window(SAID)
 WINDOW = (ON_AT, OFF_AT)                     # half-open, local
 UNREADABLE_OFF = (OFF_AT, HOUR_AFTER)        # the off with no memory
 TIMEOUT_SECONDS = 183                        # where `door.ceiling()` serves none
-LOCK_FILE = f"{NAME}.lock"
 OFF_LATE = datetime.timedelta(minutes=30)    # an `off` verified within this of its `due` went right
 SAID_DAYS = 2                                # `said` and `morning-missed` reach back this far (UTC)
 
@@ -103,42 +99,6 @@ PRE_WIRE = frozenset({
 CONNECT_FAILED = "connect-failed"            # the tuya wire's failed connect (api/act.py)
 NOT_CONNECTED = "owner-not-connected"        # the door client's failed connect
 NO_REASON_503 = "http-503"                   # a 503 naming no reason: the register composing
-
-class Busy(Exception):
-    """Another run holds the lock — `run-in-flight`."""
-
-
-class LockFailed(Exception):
-    """The lock file could not be opened or locked — `run-lock-failed`."""
-
-
-def take_lock():
-    """The run lock: an `flock` on a file under RAKHWALA_VERDICT_DIR, held for the process's life
-    and never unlinked. Returns the open descriptor."""
-    d = (os.environ.get("RAKHWALA_VERDICT_DIR") or "").strip()
-    if not d:
-        raise LockFailed("RAKHWALA_VERDICT_DIR is not set — the run lock's directory")
-    path = os.path.join(d, LOCK_FILE)
-    try:
-        fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
-    except OSError as e:
-        raise LockFailed(f"{path} could not be opened: {e}") from e
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError as e:
-        os.close(fd)
-        if e.errno in (errno.EWOULDBLOCK, errno.EAGAIN):
-            raise Busy(f"{path} is held by another run") from e
-        raise LockFailed(f"{path} could not be locked: {e}") from e
-    return fd
-
-
-def release_lock(fd):
-    try:
-        fcntl.flock(fd, fcntl.LOCK_UN)
-    finally:
-        os.close(fd)
-
 
 def not_sent(outcome):
     """Whether nothing reached the device: read from the reason of every `accepted: false`."""
@@ -498,50 +458,21 @@ def check(out=print):
     out(f"rule {NAME}: window [{WINDOW[0]:%H:%M}, {WINDOW[1]:%H:%M}) local, subject "
         f"{DEVICE}, clock the machine's in {ZONE}, act timeout {TIMEOUT_SECONDS} s where no ceiling is "
         f"served")
-    sock = door.socket_row(out)
-    process.last_run(RULE, out)
-    try:
-        readings = door.state()
-    except door.NotConfigured as e:
-        out(f"FAIL  env:RAKHWALA_API_BIND  {e}")
+    green = running.ground(RULE, out)
+    readings = running.readings(out)
+    if readings is None:
         return 1
-    except door.Unreachable as e:
-        out(f"FAIL  door  {e}")
-        return 1
-    except door.Refused as e:
-        out(f"FAIL  door  refused state(): {e}")
-        return 1
-    bad = []
-    for key, field in ((DEVICE, "on"),):
-        fields = ((readings or {}).get("readings") or {}).get(key)
-        if fields is None:
-            out(f"FAIL  {key}  the door's answer carries no such key")
-            bad.append(key)
-            continue
-        c = fields.get(field) or {}
-        reason = "" if c.get("as_of") else f" — no reading: {c.get('source')}"
-        out(f"ok    {key}.{field}  value={c.get('value')!r} as_of={c.get('as_of')} "
-            f"source={c.get('source')}{reason}")
-    return 1 if bad or not sock else 0
+    return 1 if running.cells(readings, [(DEVICE, ("on",))], out) or not green else 0
 
 
 def cycle(rule, out=print):
     """One run inside the process, under the lock a run of the plain command takes; its rows are
     handed over before the lock is let go, so the next run of either sees them."""
-    try:
-        fd = take_lock()
-    except Busy as e:
-        out(f"ok    run-in-flight  {e} — nothing done")
-        return 0
-    except LockFailed as e:
-        out(f"FAIL  run-lock-failed  {e}")
-        return 1
-    try:
+    def once():
         rc = 1 if rule.run() else 0
         rule.book.writer.flush(rule.flush_budget)
         return rc
-    finally:
-        release_lock(fd)
+    return run_lock.alone(NAME, once, out)
 
 
 def run(argv, out=print, rule=None):
@@ -557,30 +488,9 @@ def run(argv, out=print, rule=None):
     if a.watch:
         rule = rule or Timed(out=out)
         return process.forever(RULE, lambda: cycle(rule, out), rule.book, out=out)
-    try:
-        fd = take_lock()
-    except Busy as e:
-        out(f"ok    run-in-flight  {e} — nothing done")
-        return 0
-    except LockFailed as e:
-        out(f"FAIL  run-lock-failed  {e}")
-        return 1
-    memory.install_sigterm()
-    rule = rule or Timed(out=out)
-    rc = 0
-    try:
-        red = rule.run()
-        rc = 1 if red else 0
-    except SystemExit as e:
-        rc = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
-    except KeyboardInterrupt:
-        out("interrupted — the rows decided so far are flushed before the exit")
-        rc = 130
-    finally:
-        try:
-            left = rule.book.finish()
-            if left:
-                rc = memory.unwritten_exit(left)
-        finally:
-            release_lock(fd)
-    return rc
+
+    def once():
+        memory.install_sigterm()
+        mine = rule or Timed(out=out)
+        return running.ended(mine.book, lambda: 1 if mine.run() else 0, out)
+    return run_lock.alone(NAME, once, out)

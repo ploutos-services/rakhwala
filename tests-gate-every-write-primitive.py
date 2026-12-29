@@ -164,7 +164,8 @@ NOT_A_DEVICE_WRITE = {
     # What one household's own code writes, where there is some.
     **(json.loads(OURS.read_text()) if OURS.is_file() else {}),
     **{f"{m}:{fn}": "the rule's alert through logic/alert.py — a message, not a device"
-       for m, fn in (("arrive.py", "announce"), ("arrive.py", "close"), ("arrive.py", "event"))},
+       for m, fn in (("arrive_door.py", "announce"), ("arrive_door.py", "close"), ("arrive.py", "event"))},
+    "presence_watch.py:watch": "a change handed to the evaluation's own queue — no wire",
     "rakhwala.py:_store_phase_probe": "writes a GET request to measure the handshake",
     "register_publish.py:publish": "the estate's own store, guarded separately by the "
                                    "world check in _write_target",

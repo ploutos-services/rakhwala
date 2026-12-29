@@ -11,13 +11,6 @@
   "api/register.py:_compose_now": 162,
   "api/smarthq.py:session": 95,
   "api/start.py:problems": 81,
-  "logic/arrive.py": 664,
-  "logic/arrive.py:serve": 166,
-  "logic/command_check.py:report": 82,
-  "logic/command_check.py:run": 99,
-  "logic/presence.py": 616,
-  "logic/presence.py:watch": 85,
-  "logic/timed.py": 586,
   "rakhwala.py": 2487,
   "rakhwala.py:cmd_solar_day": 87,
   "rakhwala.py:cmd_sweep": 383,
@@ -29,6 +22,6 @@
   "tests-alarm-owner.py:run": 86,
   "tests-person-act.py:run": 96
  },
- "twice": 20,
+ "twice": 11,
  "unused": 0
 }

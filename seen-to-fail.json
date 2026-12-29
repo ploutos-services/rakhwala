@@ -162,7 +162,7 @@
  },
  {
   "test": "tests-garage-once.py",
-  "file": "logic/arrive.py",
+  "file": "logic/arrive_door.py",
   "from": "    if peer in trusted:\n",
   "to": "    if peer not in trusted:\n",
   "red": "the chat server's own call is admitted",
@@ -173,7 +173,7 @@
  },
  {
   "test": "tests-garage-once.py",
-  "file": "logic/arrive.py",
+  "file": "logic/arrive_door.py",
   "from": "    if (form.get(\"user_id\") or [\"\"])[0] != user:\n",
   "to": "    if False:\n",
   "red": "another user is refused",

@@ -26,7 +26,7 @@ Alertmanager says a BAD once and its resolution once.
 """
 import os
 
-from logic import alert, door, memory, process, settings
+from logic import alert, door, memory, process, running, settings
 
 # It commands nothing, so it acts on no reach.
 RULE = memory.Rule("ups", converges=True, every_seconds=3600, offset_seconds=24 * 60)
@@ -255,36 +255,17 @@ def check(out=print):
     """Read the units by keyless `state()` at the door and nothing else; rc 1 on the ground's
     faults, rc 0 holding every cell the door serves."""
     out(RULE.line())
-    # THE SOCKET ROW: one GET /actuator/health at the identity socket, graded
-    # on admission alone; never an act and never a fresh read.
-    sock = door.socket_row(out)
-    process.last_run(RULE, out)
+    green = running.ground(RULE, out)
     try:
         mine = units()
     except NotConfigured as e:
         out(f"FAIL  env:UPS_UNIT_KEYS  {e}")
         return 1
-    try:
-        readings = door.state()
-    except door.NotConfigured as e:
-        out(f"FAIL  env:RAKHWALA_API_BIND  {e}")
+    readings = running.readings(out)
+    if readings is None:
         return 1
-    except (door.Unreachable, door.Refused) as e:
-        out(f"FAIL  door  {e}")
-        return 1
-    bad = []
-    for key, _name, doors, _judge in mine:
-        fields = ((readings or {}).get("readings") or {}).get(key)
-        if fields is None:
-            out(f"FAIL  {key}  the door's answer carries no such key")
-            bad.append(key)
-            continue
-        for f in doors:
-            c = fields.get(f) or {}
-            reason = "" if c.get("as_of") else f" — no reading: {c.get('source')}"
-            out(f"ok    {key}.{f}  value={c.get('value')!r} as_of={c.get('as_of')} "
-                f"source={c.get('source')}{reason}")
-    return 1 if bad or not sock else 0
+    absent = running.cells(readings, [(key, doors) for key, _name, doors, _judge in mine], out)
+    return 1 if absent or not green else 0
 
 
 def cycle(rule, out=print):
@@ -316,26 +297,9 @@ def run(argv, out=print):
         return 1
     if a.watch:
         return process.forever(RULE, lambda: cycle(rule, out), rule.book, out=out)
-    rc = 0
-    try:
+
+    def once():
         rule.book.read_back(rule.subjects())
         rule.run(door.state())
-    except (door.NotConfigured, door.Unreachable, door.Refused) as e:
-        out(f"FAIL  door  {e}")
-        rule.unjudged(f"the door raised: {e}")
-        rc = 1
-    except SystemExit as e:
-        # A STOP TAKES THE SAME PATH: SIGTERM raises SystemExit, and the flush below runs
-        # before main's heartbeat; the exit code is the stop's unless rows were left unwritten.
-        rc = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
-        if e.code not in (None, 0) and not isinstance(e.code, int):
-            out(str(e.code))
-    except KeyboardInterrupt:
-        out("interrupted — the rows decided so far are flushed before the exit")
-        rc = 130
-    finally:
-        left = rule.book.finish()
-        if left:
-            rc = memory.unwritten_exit(left)
-    return rc
-
+        return 0
+    return running.ended(rule.book, once, out, away=lambda e: rule.unjudged(f"the door raised: {e}"))

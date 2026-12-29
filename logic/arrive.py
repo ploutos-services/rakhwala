@@ -36,19 +36,11 @@ What keeps that small is that the endpoint expresses ONE instruction — no devi
 level — and that EVERY fire is announced, a refused one included.
 """
 import datetime
-import hmac
-import json
 import os
-import threading
 import time
-import urllib.parse
 
-import door_server
-import edge
 import fault_log
-import liveness
-import request_trace
-from logic import alert, door, memory, once, process, settings
+from logic import alert, door, memory, once, process, running, settings
 
 logger = fault_log.logger
 
@@ -70,9 +62,6 @@ if ANSWER_MINUTES is not None and not (type(ANSWER_MINUTES) in (int, float) and 
     raise settings.BadSettings(f"the rule arrive: its garage_answer_minutes is {ANSWER_MINUTES!r}, not a "
                                f"number of minutes above zero")
 USE = f"{GARAGE}#once"                  # the ledger's subject for whether the door is enabled
-COMMAND_PATH = "/garage"
-COMMAND_MAX_BYTES = 8192
-REFUSE_WINDOW_SECONDS = 300
 
 
 def _hms(s):
@@ -319,262 +308,12 @@ class Arrive:
 
 # ── the endpoint ────────────────────────────────────────────────────────────────────────────────
 
-class RefusalWindow:
-    """THE REFUSAL ALERT IS BOUNDED: the first refusal is announced at once, the rest of the
-    window counted, and the count said once when the window closes — a burst that simply STOPS is
-    still summarised. A burst of wrong-token requests would otherwise be a wall of alerts, and a
-    real single probe would then arrive inside noise. What is bounded
-    is the number of MESSAGES, never the number of facts."""
-
-    def __init__(self, post, seconds=REFUSE_WINDOW_SECONDS, clock=time.time):
-        self.post = post
-        self.seconds = seconds
-        self.clock = clock
-        self.open_at, self.count, self.sources = 0.0, 0, set()
-        self.lock = threading.Lock()
-
-    def announce(self, source, why):
-        with self.lock:
-            now = self.clock()
-            if now - self.open_at > self.seconds:
-                self.open_at, self.count, self.sources = now, 1, {source}
-                say = f"iPhone arrival endpoint REFUSED a request from {source}: {why}"
-            else:
-                self.count += 1
-                self.sources.add(source)
-                say = None
-        # OUTSIDE the lock: a post is a network call, and a burst must not queue behind it.
-        if say:
-            self.post("arrive-refused", say)
-
-    def close(self, force=False):
-        with self.lock:
-            if not self.open_at or (not force and self.clock() - self.open_at <= self.seconds):
-                return
-            extra, sources = self.count - 1, sorted(self.sources)
-            self.open_at, self.count, self.sources = 0.0, 0, set()
-        if extra > 0:
-            self.post("arrive-refused",
-                      f"iPhone arrival endpoint refused {extra} further request(s) "
-                      f"in the {self.seconds // 60} minutes after the first, from "
-                      f"{', '.join(sources)}.")
-
-
-def caller_of(peer, headers, trusted):
-    """The address to name in a log line or an alert: the forwarded header ONLY when the TCP peer
-    is a trusted edge (a caller who could choose the address in its alert is worse than a useless
-    address), both halves when they differ, and the peer when the edge sends nothing."""
-    if peer not in trusted:
-        return peer
-    fwd = ((headers.get("X-Real-IP") or "").strip()
-           or (headers.get("X-Forwarded-For") or "").split(",")[0].strip())
-    return f"{fwd} via {peer}" if fwd else peer
-
-
-def command_refused(form, peer, trusted, token, user):
-    """Why a chat command is not admitted, or None. THE EDGE PASSES EVERY PATH ON, so a call from it is
-    refused, and with no edge named none can be told from it: nothing is admitted."""
-    if not (token and user and trusted):
-        return 503, "the garage command is not configured here"
-    if peer in trusted:
-        return 404, "no"
-    said = (form.get("token") or [""])[0]
-    if not hmac.compare_digest(token.encode(), said.encode()):
-        return 401, "no"
-    if (form.get("user_id") or [""])[0] != user:
-        return 403, "this account may not answer for the garage"
-    return None
-
-
-def _traced(say):
-    """`say`, each line with its request's trace ID."""
-    return lambda line: say(request_trace.prefixed(line))
-
-
-def serve(rule=None, out=print, stop=None):
-    """The door the Shortcut POSTs to, and the debt's tick every `retry_seconds`."""
-    out = _traced(out)
-
-    rule = rule or Arrive(out=out)
-    token = os.environ.get("ARRIVE_TOKEN", "")
-    port = int(os.environ.get("ARRIVE_PORT", "0") or 0)
-    bind = os.environ.get("RAKHWALA_EDGE_BIND", "")
-    # WHO IS ALLOWED TO TELL US WHO THE CALLER IS: the forwarded header counts ONLY when the TCP
-    # peer is the edge itself. Handed in, never defaulted.
-    trusted = tuple(p.strip() for p in os.environ.get("ARRIVE_TRUSTED_PROXIES", "").split(",")
-                    if p.strip())
-    if not port:
-        raise Unavailable("ARRIVE_PORT is not set — the port is handed in, "
-                          "never chosen here.")
-    if not bind:
-        raise Unavailable("RAKHWALA_EDGE_BIND is not set — the one address the public edge "
-                          "reaches this ground on.")
-    command_token = os.environ.get("GARAGE_COMMAND_TOKEN", "")
-    command_user = os.environ.get("GARAGE_COMMAND_USER", "")
-    firing = threading.Lock()
-    window = RefusalWindow(rule.event)
-
-    class Handler(door_server.Handler):
-        trace_id = None
-
-        def parse_request(self):
-            self.trace_id = None
-            ok = super().parse_request()
-            if ok:
-                self.trace_id = request_trace.begin(self.headers, self.command)
-            return ok
-
-        def send_response(self, code, message=None):
-            super().send_response(code, message)
-            if self.trace_id:
-                self.send_header(request_trace.HEADER, self.trace_id)
-
-        def caller(self):
-            return caller_of(self.address_string(), self.headers, trusted)
-
-        def log_message(self, fmt, *a):
-            out(f"{self.caller()} {fmt % a}")
-
-        def refused(self, no, _size):
-            if no.announce:
-                window.announce(self.caller(), no.words)
-            super().refused(no, _size)
-
-        def _may_command(self, body):
-            """The chat server's own token, for the one person, and never through the edge."""
-            form = urllib.parse.parse_qs(body.decode(errors="replace"))
-            no = command_refused(form, self.address_string(), trusted, command_token, command_user)
-            if no is None:
-                return None
-            code, words = no
-            return door_server.Refused(code, words, announce=code in (401, 403) and bool(form.get("token")))
-
-        def _may_arrive(self, _body):
-            """The Shortcut's token. Fails closed; ANNOUNCED ONLY WHEN A TOKEN WAS PRESENTED: a tokenless probe is
-            refused 401 and journalled."""
-            presented = (self.headers.get("Authorization") or "").removeprefix("Bearer ").strip()
-            if not token:
-                return door_server.Refused(503, "ARRIVE_TOKEN is not set; this endpoint fails closed")
-            if not hmac.compare_digest(token, presented):
-                return door_server.Refused(401, "no", announce=bool(presented))
-            return None
-
-        def _json(self, payload):
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(payload)))
-            self.end_headers()
-            self.wfile.write(payload)
-
-        def _command(self, body):
-            """The chat server's slash command, answered in the words the person sees."""
-            form = urllib.parse.parse_qs(body.decode(errors="replace"))
-            self._json(json.dumps({"response_type": "ephemeral",
-                                   "text": rule.command((form.get("text") or [""])[0])}).encode())
-
-        def _arrival(self, _body):
-            # ANSWER FIRST, ACT AFTER: iOS's background runner gives up before a fire ends.
-            who = self.caller()
-            self.send_response(202)
-            self.end_headers()
-            self.wfile.write(b"accepted\n")
-            try:
-                self.wfile.flush()
-            except OSError:
-                pass        # the phone hung up; it arrived all the same
-
-            def run():
-                if not firing.acquire(blocking=False):
-                    rule.event("arrival-coalesced",
-                               f"iPhone arrival at {HOME} ({who}) — a fire is already in "
-                               f"progress, so this request was accepted and coalesced rather "
-                               f"than run twice.")
-                    return
-                try:
-                    rule.fire(source=who)
-                except Exception as e:
-                    logger.exception("arrive: run")
-                    rule.event("arrive-raised",
-                               f"iPhone arrival at {HOME} ({who}) — the rule RAISED "
-                               f"{type(e).__name__}: {str(e)[:200]}")
-                finally:
-                    firing.release()
-
-            threading.Thread(target=request_trace.carried(run), daemon=False).start()
-
-        def _health(self, _body):
-            self._json(liveness.body(["ARRIVE_TOKEN is not set"] if not token else []))
-
-        # The garage's row first, and only where the garage opens once: every other POST is an arrival.
-        doors = (*((door_server.Door("POST", lambda path: urllib.parse.urlsplit(path).path == COMMAND_PATH,
-                                     _may_command, _command, body=COMMAND_MAX_BYTES),) if rule.once else ()),
-                 door_server.Door("POST", door_server.any_path, _may_arrive, _arrival),
-                 door_server.Door("GET", liveness.is_health, door_server.anyone, _health))
-
-    rule.book.read_back(rule.subjects())
-    rule.tick(at_start=True)
-    if rule.once:
-        rule.once.tick()
-    beat = None
-    try:
-        beat = process.Beat(RULE.name, process.BEAT_SECONDS, process.late_seconds())
-        beat.started()
-    except process.NotConfigured as e:
-        out(f"arrive: no last run is recorded: {e}")
-
-    def ticker():
-        while stop is None or not stop.is_set():
-            time.sleep(RULE.retry_seconds)
-            rc = 0
-            try:
-                if rule.book.read_due():
-                    rule.book.read_back(rule.subjects())
-                rule.tick()
-            except Exception as e:
-                logger.exception("arrive: ticker")
-                rc = 1
-                out(f"debt tick failed: {e}")
-            try:
-                if rule.once:
-                    rule.once.tick()
-            except Exception as e:
-                logger.exception("arrive: ticker")
-                rc = 1
-                out(f"garage answer tick failed: {e}")
-            if beat and (rc or beat.due()):
-                beat.ran(rc)
-            try:
-                window.close()
-            except Exception as e:
-                logger.exception("arrive: ticker")
-                out(f"refusal-window close failed: {e}")
-
-    threading.Thread(target=ticker, daemon=True).start()
-    out(f"arrive: listening on {bind}:{port}, landscape lights hold {HOLD_MINUTES}m")
-    srv = edge.Server((bind, port), Handler)
-    serving["server"] = srv
-    try:
-        srv.serve_forever()
-    finally:
-        srv.server_close()
-
-
-# The running server, for the suite to stop.
-serving: dict[str, edge.Server | None] = {"server": None}
-
-
-class Unavailable(Exception):
-    """Named failure."""
-
 
 def check(out=print):
     """Read the devices by keyless `state()` at the door and nothing else; rc 1 on the ground's
     faults, rc 0 holding every cell the door serves."""
     out(RULE.line())
-    # THE SOCKET ROW: one GET /actuator/health at the identity socket, graded
-    # on admission alone; never an act and never a fresh read.
-    sock = door.socket_row(out)
-    process.last_run(RULE, out)
+    green = running.ground(RULE, out)
     bad = []
     for name, ok, hint in (
             ("ARRIVE_TOKEN", bool(os.environ.get("ARRIVE_TOKEN")),
@@ -596,26 +335,12 @@ def check(out=print):
             if not ok:
                 bad.append(name)
         out(f"ok    the garage opens once; an opening is answered within {ANSWER_MINUTES:g} minutes")
-    try:
-        readings = door.state()
-    except door.NotConfigured as e:
-        out(f"FAIL  env:RAKHWALA_API_BIND  {e}")
+    readings = running.readings(out)
+    if readings is None:
         return 1
-    except (door.Unreachable, door.Refused) as e:
-        out(f"FAIL  door  {e}")
-        return 1
-    for key, field in ((LIGHTS, "level"), (GARAGE, "state"), (PARTITION, "state"),
-                       (PROCESSOR, "clock"), (PROCESSOR, "sunset"), (PROCESSOR, "sunrise")):
-        fields = ((readings or {}).get("readings") or {}).get(key)
-        if fields is None:
-            out(f"FAIL  {key}  the door's answer carries no such key")
-            bad.append(key)
-            continue
-        c = fields.get(field) or {}
-        reason = "" if c.get("as_of") else f" — no reading: {c.get('source')}"
-        out(f"ok    {key}.{field}  value={c.get('value')!r} as_of={c.get('as_of')} "
-            f"source={c.get('source')}{reason}")
-    return 1 if bad or not sock else 0
+    bad += running.cells(readings, [(LIGHTS, ("level",)), (GARAGE, ("state",)), (PARTITION, ("state",)),
+                                    (PROCESSOR, ("clock", "sunset", "sunrise"))], out)
+    return 1 if bad or not green else 0
 
 
 def run(argv, out=print):
@@ -634,31 +359,20 @@ def run(argv, out=print):
         return 2
     memory.install_sigterm()
     rule = Arrive(out=out)
-    rc = 0
-    try:
+
+    def work():
         if a.serve:
-            serve(rule=rule, out=out)
-        else:
-            why = process.person_refused(RULE, rule.book, rule.subjects())
-            if why:
-                out(f"FAIL  refused  {why}")
-                rc = 1
-            else:
-                out(rule.fire(source="--fire"))
-    except Unavailable as e:
-        out(f"not configured: {e}")
-        rc = 2
-    except SystemExit as e:
-        # A STOP TAKES THE SAME PATH: SIGTERM raises SystemExit, and the flush below runs
-        # before main's heartbeat; the exit code is the stop's unless rows were left unwritten.
-        rc = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
-        if e.code not in (None, 0) and not isinstance(e.code, int):
-            out(str(e.code))
-    except KeyboardInterrupt:
-        out("interrupted — the rows decided so far are flushed before the exit")
-        rc = 130
-    finally:
-        left = rule.book.finish()
-        if left:
-            rc = memory.unwritten_exit(left)
-    return rc
+            from logic import arrive_door
+            try:
+                arrive_door.serve(rule=rule, out=out)
+            except arrive_door.Unavailable as e:
+                out(f"not configured: {e}")
+                return 2
+            return 0
+        why = process.person_refused(RULE, rule.book, rule.subjects())
+        if why:
+            out(f"FAIL  refused  {why}")
+            return 1
+        out(rule.fire(source="--fire"))
+        return 0
+    return running.ended(rule.book, work, out)

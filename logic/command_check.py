@@ -18,14 +18,17 @@ read-back replace the old pause — and every device it meets is one decision ro
 NOT TESTED, refused rather than risked: on/off toggles and open/close on a garage door or a drape —
 a visible test there switches an appliance or moves an entrance. Those are NEEDS-A-PERSON.
 """
+import collections
 import datetime
 import json
 import sys
 
 import homes
-from logic import door, memory
+from logic import door, memory, running
 
 RULE = memory.Rule("command-check", converges=False)
+
+PASSED, FAILED, SKIPPED = "passed", "failed", "skipped"      # how a device of the walk ended
 
 # type -> (verb, state_field, param_name, nudge_delta, lo, hi); the nudge is a small VISIBLE change.
 VALUE_VERB = {
@@ -75,94 +78,100 @@ class Walk:
         if not devs:
             self.out("no devices registered for " + house)
             return 0
-        readings, read_error = None, None
-        if not listing:
-            try:
-                readings = door.state()
-            except (door.Unreachable, door.Refused) as e:
-                read_error = str(e)
         self.out(f"command-check {house}: {len(devs)} device(s)")
-        passed = failed = skipped = 0
+        if listing:
+            self._list(devs)
+            return 0
+        readings, read_error = None, None
+        try:
+            readings = door.state()
+        except (door.Unreachable, door.Refused) as e:
+            read_error = str(e)
+        ended = collections.Counter(self._one(d, readings, read_error, yes) for d in devs)
+        self.out(f"\ncommand-check {house}: {ended[PASSED]} took the command, {ended[FAILED]} did not, "
+                 f"{ended[SKIPPED]} skipped (a person or no safe no-op)")
+        return 0 if ended[FAILED] == 0 else 1
+
+    def _list(self, devs: list[dict]) -> None:
         for d in devs:
-            key, name, t = d["key"], d.get("name"), d.get("type")
-            category = ("needs-a-person" if t in NEEDS_PERSON else "value" if t in VALUE_VERB
-                        else "no-noop")
-            if listing:
-                if category == "needs-a-person":
-                    self.out(f"  NEEDS-A-PERSON {name:<24} {t}: a visible test would switch/move "
-                             f"it; a person does this")
-                elif category == "value":
-                    self.out(f"  would nudge    {name:<24} {t} {VALUE_VERB[t][0]} and restore")
-                else:
-                    self.out(f"  no visible test{name:<24} {t}")
-                continue
-            if category == "needs-a-person":
-                self.out(f"  SKIP  {name:<34} {t}: a person does this one")
-                skipped += 1
-                self._row(key, {"outcome": "needs-a-person"})
-                continue
-            if read_error is not None:
-                self.out(f"  READ-FAIL {name:<30} {read_error[:70]}")
-                failed += 1
-                self._row(key, {"outcome": "read-failed"}, non_act=memory.NO_READING,
-                          reason=f"owner-unreachable: {read_error}", complete=False)
-                continue
-            field = VALUE_VERB[t][1] if t in VALUE_VERB else None
-            cell = door.cell(readings, key, field) if field else None
-            plan = plan_for(t, (cell or {}).get("value"))
-            seen = [memory.reading(key, field, cell)] if field else []
-            if plan is None:
-                self.out(f"  SKIP  {name:<34} {t}: no reading to nudge from")
-                skipped += 1
-                self._row(key, {"outcome": "no-value"}, seen)
-                continue
-            verb, field, param, current, nudged = plan
-            self.out(f"  {name:<34} {verb}: {field} {current} -> {nudged} (visible) then back to "
-                     f"{current}")
-            if not yes:
-                try:
-                    ans = self.ask(f"        WATCH {name}, press Enter to nudge it (s=skip): ")
-                except EOFError:
-                    sys.exit("command-check needs a terminal to supervise; re-run with --yes to "
-                             "record without pausing, or run where a person can watch")
-                if ans.strip().lower() == "s":
-                    self.out("        skipped by the watcher")
-                    skipped += 1
-                    self._row(key, {"outcome": "watcher-skipped"}, seen)
-                    continue
-            r1 = self.act(key, verb, {param: nudged}, by="command-check")
-            if not r1.get("accepted"):
-                self.out(f"        REFUSED on nudge {r1.get('reason')} — nothing changed")
-                failed += 1
-                self._row(key, {"outcome": "refused-on-nudge"}, seen,
-                          non_act=memory.NOT_TAKEN, reason=r1.get("reason"))
-                continue
-            self.out(f"        nudged: accepted=True verified={r1.get('verified')}")
-            if not yes:
-                try:
-                    self.ask("        did you SEE it change? press Enter to restore it: ")
-                except EOFError:
-                    pass   # nobody is at the keyboard; the light is restored all the same
-            r2 = self.act(key, verb, {param: current}, by="command-check")
-            if not r2.get("accepted"):
-                self.out(f"        RESTORE FAILED {r2.get('reason')}")
-                self.out(f"        !!! {name} was nudged to {nudged} and did NOT return to "
-                         f"{current} — LEFT CHANGED, fix by hand")
-                failed += 1
-                self._row(key, {"outcome": "restore-failed", "left_at": nudged,
-                                "nudge": r1.get("ledger_ref")}, seen,
-                          non_act=memory.NOT_TAKEN, reason=r2.get("reason"))
-                continue
-            ok = r1.get("verified") in (True, None) and r2.get("verified") is True
-            self.out(f"        restored: accepted=True verified={r2.get('verified')}  "
-                     f"{'BACK' if ok else 'NOT BACK'}")
-            passed += 1 if ok else 0
-            failed += 0 if ok else 1
-            self._row(key, {"outcome": "ok" if ok else "check", "nudge": r1.get("ledger_ref"),
-                            "watched": not yes}, seen, ledger_ref=r2.get("ledger_ref"))
-        self.out(f"\ncommand-check {house}: {passed} took the command, {failed} did not, "
-                 f"{skipped} skipped (a person or no safe no-op)")
-        return 0 if failed == 0 else 1
+            name, t = d.get("name"), d.get("type")
+            if t in NEEDS_PERSON:
+                self.out(f"  NEEDS-A-PERSON {name:<24} {t}: a visible test would switch/move "
+                         f"it; a person does this")
+            elif t in VALUE_VERB:
+                self.out(f"  would nudge    {name:<24} {t} {VALUE_VERB[t][0]} and restore")
+            else:
+                self.out(f"  no visible test{name:<24} {t}")
+
+    def _one(self, d: dict, readings: dict | None, read_error: str | None, yes: bool) -> str:
+        """One device of the walk: its row, and how it ended."""
+        key, name, t = d["key"], d.get("name"), d.get("type")
+        if t in NEEDS_PERSON:
+            self.out(f"  SKIP  {name:<34} {t}: a person does this one")
+            self._row(key, {"outcome": "needs-a-person"})
+            return SKIPPED
+        if read_error is not None:
+            self.out(f"  READ-FAIL {name:<30} {read_error[:70]}")
+            self._row(key, {"outcome": "read-failed"}, non_act=memory.NO_READING,
+                      reason=f"owner-unreachable: {read_error}", complete=False)
+            return FAILED
+        field = VALUE_VERB[t][1] if t in VALUE_VERB else None
+        cell = door.cell(readings, key, field) if field else None
+        plan = plan_for(t, (cell or {}).get("value"))
+        seen = [memory.reading(key, field, cell)] if field else []
+        if plan is None:
+            self.out(f"  SKIP  {name:<34} {t}: no reading to nudge from")
+            self._row(key, {"outcome": "no-value"}, seen)
+            return SKIPPED
+        verb, field, _param, current, nudged = plan
+        self.out(f"  {name:<34} {verb}: {field} {current} -> {nudged} (visible) then back to "
+                 f"{current}")
+        if not yes and self._watcher_skips(name):
+            self._row(key, {"outcome": "watcher-skipped"}, seen)
+            return SKIPPED
+        return self._nudge(key, name, plan, seen, yes)
+
+    def _watcher_skips(self, name: str | None) -> bool:
+        try:
+            ans = self.ask(f"        WATCH {name}, press Enter to nudge it (s=skip): ")
+        except EOFError:
+            sys.exit("command-check needs a terminal to supervise; re-run with --yes to "
+                     "record without pausing, or run where a person can watch")
+        if ans.strip().lower() != "s":
+            return False
+        self.out("        skipped by the watcher")
+        return True
+
+    def _nudge(self, key: str, name: str | None, plan: tuple, seen: list, yes: bool) -> str:
+        """The visible change, and back to where it stood."""
+        verb, _field, param, current, nudged = plan
+        r1 = self.act(key, verb, {param: nudged}, by="command-check")
+        if not r1.get("accepted"):
+            self.out(f"        REFUSED on nudge {r1.get('reason')} — nothing changed")
+            self._row(key, {"outcome": "refused-on-nudge"}, seen,
+                      non_act=memory.NOT_TAKEN, reason=r1.get("reason"))
+            return FAILED
+        self.out(f"        nudged: accepted=True verified={r1.get('verified')}")
+        if not yes:
+            try:
+                self.ask("        did you SEE it change? press Enter to restore it: ")
+            except EOFError:
+                pass   # nobody is at the keyboard; the light is restored all the same
+        r2 = self.act(key, verb, {param: current}, by="command-check")
+        if not r2.get("accepted"):
+            self.out(f"        RESTORE FAILED {r2.get('reason')}")
+            self.out(f"        !!! {name} was nudged to {nudged} and did NOT return to "
+                     f"{current} — LEFT CHANGED, fix by hand")
+            self._row(key, {"outcome": "restore-failed", "left_at": nudged,
+                            "nudge": r1.get("ledger_ref")}, seen,
+                      non_act=memory.NOT_TAKEN, reason=r2.get("reason"))
+            return FAILED
+        ok = r1.get("verified") in (True, None) and r2.get("verified") is True
+        self.out(f"        restored: accepted=True verified={r2.get('verified')}  "
+                 f"{'BACK' if ok else 'NOT BACK'}")
+        self._row(key, {"outcome": "ok" if ok else "check", "nudge": r1.get("ledger_ref"),
+                        "watched": not yes}, seen, ledger_ref=r2.get("ledger_ref"))
+        return PASSED if ok else FAILED
 
     def _row(self, key, decision, seen=(), ledger_ref=None, non_act=None, reason=None,
              complete=True):
@@ -173,15 +182,11 @@ class Walk:
 
 # ── the report ──────────────────────────────────────────────────────────────────────────────────
 
-def report(house, stale_days, list_never=False, out=print, rows=None, partial=None):
-    """The command ledger, folded per device: what is tested, when, and by what.
-
-    PROVEN: a command accepted AND read back true. COMMANDED-ONLY: the wire took it and no read-back
-    exists. NEVER: no accepted command on record. Every walk act is a command-ledger row, so the
-    ledger is the one source, aged by each act's OWN time — `at` — never by when a row landed."""
+def _folded(rows: list[dict] | None = None) -> tuple[dict, dict, str | None]:
+    """({device: its last proven command}, {device: its last other one}, why the ledger was not read)."""
     ledger = memory.ledger
-    proven: dict = {}
-    commanded: dict = {}
+    proven: dict[str, tuple[str, str]] = {}
+    commanded: dict[str, tuple[str, str]] = {}
     unread = None
     try:
         got = rows if rows is not None else ledger.read_rows()
@@ -200,6 +205,16 @@ def report(house, stale_days, list_never=False, out=print, rows=None, partial=No
         what = f"{r.get('verb')} by {r.get('by') or '?'}"
         target = proven if o.get("verified") is True else commanded
         target[name] = max(target.get(name, ("", "")), (str(when), what))
+    return proven, commanded, unread
+
+
+def report(house, stale_days, list_never=False, out=print, rows=None, partial=None):
+    """The command ledger, folded per device: what is tested, when, and by what.
+
+    PROVEN: a command accepted AND read back true. COMMANDED-ONLY: the wire took it and no read-back
+    exists. NEVER: no accepted command on record. Every walk act is a command-ledger row, so the
+    ledger is the one source, aged by each act's OWN time — `at` — never by when a row landed."""
+    proven, commanded, unread = _folded(rows)
     try:
         devs_all, lost = partial if partial is not None else _partial()
     except (door.NotConfigured, door.Unreachable, door.Refused) as e:
@@ -358,24 +373,4 @@ def run(argv, out=print):
     if not a.house:
         ap.error("--house is required to run (only --report and --save-rows go without one)")
     walk = Walk(out=out)
-    rc = 0
-    try:
-        rc = walk.run(a.house, yes=a.yes, listing=a.list)
-    except (door.NotConfigured, door.Unreachable, door.Refused) as e:
-        out(f"FAIL  door  {e}")
-        rc = 1
-    except SystemExit as e:
-        # A STOP TAKES THE SAME PATH: SIGTERM raises SystemExit, and the flush below runs
-        # before main's heartbeat; the exit code is the stop's unless rows were left unwritten.
-        rc = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
-        if e.code not in (None, 0) and not isinstance(e.code, int):
-            out(str(e.code))
-    except KeyboardInterrupt:
-        out("interrupted — the rows decided so far are flushed before the exit")
-        rc = 130
-    finally:
-        # A WALK INTERRUPTED BY A KEYBOARD flushes its rows before main's heartbeat.
-        left = walk.book.finish()
-        if left:
-            rc = memory.unwritten_exit(left)
-    return rc
+    return running.ended(walk.book, lambda: walk.run(a.house, yes=a.yes, listing=a.list), out)

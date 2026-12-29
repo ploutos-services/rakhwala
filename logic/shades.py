@@ -23,7 +23,7 @@ act. A second such answer is the shade's LEFT OFF verdict.
 import threading
 import typing
 
-from logic import alert, door, memory, process, settings
+from logic import alert, door, memory, process, running, settings
 
 # TWO RULES, ONE LEDGER NAME: the jog's rows are the scheduled watcher's memory too, so a verdict
 # the jog found keeps its key and is not said again an hour later.
@@ -190,27 +190,14 @@ def check(out=print):
     faults, rc 0 holding every cell the door serves. Prints both its rules' sets."""
     out(WATCH.line())
     out(JOG_RULE.line())
-    # THE SOCKET ROW: one GET /actuator/health at the identity socket, graded
-    # on admission alone; never an act and never a fresh read.
-    sock = door.socket_row(out)
-    process.last_run(WATCH, out)
-    try:
-        readings = door.state()
-    except door.NotConfigured as e:
-        out(f"FAIL  env:RAKHWALA_API_BIND  {e}")
-        return 1
-    except (door.Unreachable, door.Refused) as e:
-        out(f"FAIL  door  {e}")
+    green = running.ground(WATCH, out)
+    readings = running.readings(out)
+    if readings is None:
         return 1
     keys = shade_keys(readings)
     out(f"ok    door  {len(keys)} shade(s) served")
-    for key in keys:
-        for f in ("position", "battery", "signal"):
-            c = readings["readings"][key].get(f) or {}
-            reason = "" if c.get("as_of") else f" — no reading: {c.get('source')}"
-            out(f"ok    {key}.{f}  value={c.get('value')!r} as_of={c.get('as_of')} "
-                f"source={c.get('source')}{reason}")
-    return 0 if sock else 1
+    running.cells(readings, [(k, ("position", "battery", "signal")) for k in keys], out)
+    return 0 if green else 1
 
 
 def cycle(rule, out=print):
@@ -241,33 +228,17 @@ def run(argv, out=print):
     rule = Shades(out=out, rule=WATCH if a.no_jog else JOG_RULE)
     if a.watch:
         return process.forever(WATCH, lambda: cycle(rule, out), rule.book, out=out)
-    rc = 0
-    try:
+
+    def once():
         readings = door.state()
         if a.no_jog:
             rule.book.read_back(shade_keys(readings))
             rule.watch(readings)
-        else:
-            why = process.person_refused(JOG_RULE, rule.book, shade_keys(readings))
-            if why:
-                out(f"FAIL  refused  {why}")
-                rc = 1
-            else:
-                rule.jog(readings)
-    except (door.NotConfigured, door.Unreachable, door.Refused) as e:
-        out(f"FAIL  door  {e}")
-        rc = 1
-    except SystemExit as e:
-        # A STOP TAKES THE SAME PATH: SIGTERM raises SystemExit, and the flush below runs
-        # before main's heartbeat; the exit code is the stop's unless rows were left unwritten.
-        rc = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
-        if e.code not in (None, 0) and not isinstance(e.code, int):
-            out(str(e.code))
-    except KeyboardInterrupt:
-        out("interrupted — the rows decided so far are flushed before the exit")
-        rc = 130
-    finally:
-        left = rule.book.finish()
-        if left:
-            rc = memory.unwritten_exit(left)
-    return rc
+            return 0
+        why = process.person_refused(JOG_RULE, rule.book, shade_keys(readings))
+        if why:
+            out(f"FAIL  refused  {why}")
+            return 1
+        rule.jog(readings)
+        return 0
+    return running.ended(rule.book, once, out)
