@@ -172,9 +172,12 @@ def _parse_identity(identity):
 
 
 def _git(*args):
+    # THE CODE MAY BELONG TO ANOTHER ACCOUNT, so that this one cannot change what it runs; git then
+    # answers only for a folder it is told to trust.
     try:
         out = subprocess.run(
-            ["git", "-C", str(FOLDER), *args], capture_output=True, text=True, timeout=5, check=False
+            ["git", "-c", f"safe.directory={FOLDER}", "-c", f"safe.directory={FOLDER / 'core'}",
+             "-C", str(FOLDER), *args], capture_output=True, text=True, timeout=5, check=False
         )
         return out.stdout.strip() or None
     except Exception:

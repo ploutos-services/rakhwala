@@ -326,10 +326,8 @@ Contract:
         mikrotik_env,
     )
 
-    # NO FILE IS READ OR WRITTEN but the lock. The names file and its
-    # need are gone: the sweep merges onto the store's own rows, and a person's name is a
-    # PATCH on that row. The clone's root holds the one-run lock.
-    REPO = str(FOLDER)
+    # NO FILE IS WRITTEN. The names file and its need are gone: the sweep merges onto the store's
+    # own rows, and a person's name is a PATCH on that row.
 
     # WHICH SITE THIS BOX IS AT IS HANDED IN, NEVER WORKED OUT.
     #
@@ -433,20 +431,14 @@ Contract:
 
     @contextlib.contextmanager
     def single_run():
-        """One sweep at a time per clone. A second run exits rather than queues."""
-        path = os.path.join(REPO, ".sweep.lock")
-        with open(path, "w") as lock:
+        """One sweep at a time per clone. A second run exits rather than queues. The lock is on this
+        file, opened for reading: the account that sweeps may not write where the code is."""
+        with open(__file__) as lock:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 sys.exit("another sweep is running in this clone — exiting")
-            try:
-                yield
-            finally:
-                # Removed and not only unlocked: left behind it is an untracked file in a git clone.
-                fcntl.flock(lock, fcntl.LOCK_UN)
-                with contextlib.suppress(FileNotFoundError):
-                    os.unlink(path)
+            yield                 # closing the file lets go of the lock
 
 
     def check():
