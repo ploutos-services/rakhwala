@@ -24,7 +24,7 @@ import sys
 
 sys.path.insert(0, ".")
 
-import rakhwala
+import output
 import redact
 
 FAILURES = []
@@ -44,7 +44,7 @@ REAL = ("aiohttp.client_exceptions.ConnectionTimeoutError: Connection timeout to
         f"wss://webskt.alarm.com:8443/?auth={FAKE}&ver=A")
 SECRET = FAKE
 
-out = rakhwala.redact_secrets(REAL)
+out = redact.redact_secrets(REAL)
 check("the token is gone from the journal's own line", SECRET not in out, out[-80:])
 check("and the KEY survives, so a reader still knows an auth parameter was there",
       "auth=<redacted>" in out, out[-80:])
@@ -58,7 +58,7 @@ check("everything that was not the secret is still readable",
 LONG = "abcdefgh12345678ijklmnop"
 for key in redact.SECRET_QUERY_KEYS:
     line = f"GET /x?{key}={LONG} HTTP/1.1"
-    got = rakhwala.redact_secrets(line)
+    got = redact.redact_secrets(line)
     check(f"{key}= is redacted", LONG not in got and f"{key}=<redacted>" in got, got)
 
 # AND THE ONE THAT IS DELIBERATELY ABSENT. `key=` is the register's own identifier — a
@@ -66,8 +66,8 @@ for key in redact.SECRET_QUERY_KEYS:
 # application's output. This arm fails if somebody adds it.
 check("bare key= is NOT in the list, because it names a device here",
       "key" not in redact.SECRET_QUERY_KEYS
-      and rakhwala.redact_secrets("key=mac:aa:bb:cc:dd:ee") == "key=mac:aa:bb:cc:dd:ee",
-      rakhwala.redact_secrets("key=mac:aa:bb:cc:dd:ee"))
+      and redact.redact_secrets("key=mac:aa:bb:cc:dd:ee") == "key=mac:aa:bb:cc:dd:ee",
+      redact.redact_secrets("key=mac:aa:bb:cc:dd:ee"))
 
 # THE NEGATIVE CONTROL, and it is the arm that matters most: a guard that eats ordinary
 # output is worse than the leak, because then nobody can read anything.
@@ -76,20 +76,20 @@ PLAIN = ("listening on 2 device(s): Panel, Back Door\n"
          "register-store: 5 set(s) read in 33.9s — slow table(s): haDevice 7.0s\n"
          "GET /v1/register 200 in 0.088s   key=mac:aa:bb   ver=A   count=122")
 check("ordinary output passes through character for character",
-      rakhwala.redact_secrets(PLAIN) == PLAIN, rakhwala.redact_secrets(PLAIN))
+      redact.redact_secrets(PLAIN) == PLAIN, redact.redact_secrets(PLAIN))
 
 # A SHORT VALUE IS NOT A CREDENTIAL. `key=mac:aa` above and `code=200` are the shapes this
 # application prints all day; redacting them would train a reader to ignore the word.
 check("a short value is left alone, so the estate's own code= keeps working",
-      rakhwala.redact_secrets("code=200 rc=0 count=122") == "code=200 rc=0 count=122",
-      rakhwala.redact_secrets("code=200 rc=0 count=122"))
+      redact.redact_secrets("code=200 rc=0 count=122") == "code=200 rc=0 count=122",
+      redact.redact_secrets("code=200 rc=0 count=122"))
 
 # ── the guard is actually installed on the streams ───────────────────────────────────────────
 real_out, real_err = sys.stdout, sys.stderr
 buf_out, buf_err = io.StringIO(), io.StringIO()
 sys.stdout, sys.stderr = buf_out, buf_err
 try:
-    rakhwala.guard_output()
+    output.guard_output()
     print(f"        session failed (ConnectionTimeoutError: {REAL})")
     # A LIBRARY'S OWN LOGGING: no handler is configured in this process either, so logging's
     # lastResort handler writes to stderr — the same stream the guard wraps.
@@ -109,13 +109,13 @@ check("the library's own words are still there to read",
 # IT MUST NOT BE ABLE TO THROW. A guard on every write that raises on one odd input takes
 # the whole output with it, which is a worse outage than the leak it prevents.
 for odd in (None, "", "auth=", "auth", "=" * 5000, "auth=" + chr(0) * 20):
-    rakhwala.redact_secrets(odd)      # an error here ends this file red
+    redact.redact_secrets(odd)      # an error here ends this file red
 check("redact_secrets survives empty, None and malformed input", True)
 HUE = "a1B2-" * 8
 check("a key in a path is redacted, and the rest of the path is not",
-      rakhwala.redact_secrets(f"http://192.0.2.1/api/{HUE}/lights gave 500") == "http://192.0.2.1/api/<redacted>/lights gave 500")
+      redact.redact_secrets(f"http://192.0.2.1/api/{HUE}/lights gave 500") == "http://192.0.2.1/api/<redacted>/lights gave 500")
 WORDS = "/api/1/vitals /api/v2/alerts /core/api/data/x /web/api/troubleConditions/y"
-check("a word in a path is not", rakhwala.redact_secrets(WORDS) == WORDS)
+check("a word in a path is not", redact.redact_secrets(WORDS) == WORDS)
 
 # ── AND NOT TOO MUCH OF IT ───────────────────────────────────────────────────────────────────
 #
@@ -129,7 +129,7 @@ real_err = sys.stderr
 sys.stderr = buf
 try:
     logging.getLogger().handlers[:] = []
-    rakhwala.quiet_repeats(seconds=1)
+    output.quiet_repeats(seconds=1)
     log = logging.getLogger("pyalarmdotcomajax.websockets.client")
     for _ in range(50):
         log.error("Unexpected WebSocket error: %s", "connection timeout")

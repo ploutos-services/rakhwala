@@ -167,13 +167,12 @@ check("the estate hold's requests per attempt are its table count and one for wh
       estate_store._held.requests_per_attempt == len(got) + 1)
 check("the register hold's are too",
       register_store._held.requests_per_attempt == len(register_store.HOLD_TABLES) + 1)
-rk_src = (REPO / "rakhwala.py").read_text()
-reg_check = rk_src[rk_src.index("def cmd_register("):]
+reg_check = (REPO / "commands" / "register_check.py").read_text()
 check("`register --check` seeds the estate hold from the same list",
       "estate_store.hold_tables()" in reg_check, "register --check does not read hold_tables()")
 
 # ── api --check makes no lease read ────────────────────────────────────────────────────────────
-api_check = rk_src[rk_src.index("def cmd_api("):rk_src.index("def cmd_shades(")]
+api_check = "".join((REPO / "commands" / f"{m}.py").read_text() for m in ("api_check", "api_check_health"))
 check("`api --check` makes no lease read of its own", "lease_addresses(" not in api_check)
 check("  ...it reads the lease note off the health body", "THE LEASE NOTE IS THE HEALTH BODY'S"
       in api_check)

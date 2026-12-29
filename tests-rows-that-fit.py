@@ -318,7 +318,7 @@ def calls(source):
             and isinstance(n.value, ast.Name) and n.value.id in ("keep", "keep_said") and n.attr in WRITERS}
 
 
-found = {str(p.relative_to(ROOT)) for d in ("api", "logic", ".") for p in (ROOT / d).glob("*.py")
+found = {str(p.relative_to(ROOT)) for d in ("api", "commands", "logic", ".") for p in (ROOT / d).glob("*.py")
          if not p.name.startswith(("tests-", "keep_")) and calls(p.read_text())}
 check("the callers of the store's writers", found, MAY)
 check("the scan sees a call", calls("import keep\nkeep.upsert('haReach', {})"), {"upsert"})

@@ -7,7 +7,6 @@ keeps its own row of a MAC and the one list is made when it is got, so no home c
 SO THE CASES BELOW ARE ABOUT LOSS: a row the other home wrote must survive this home's publish, a
 row's earlier attributes must survive, and two scans at one moment must both land whole.
 """
-import importlib.util
 import pathlib
 import sys
 
@@ -27,22 +26,15 @@ def check(what, got, want=True):
 import estate_publish as ep
 import register_publish as rp
 
+import rakhwala
 import sweep_feed
-
+from commands import sweep as sweeper
 
 # ── THE MERGE, WITH THE STORE AS ITS SOURCE ───────────────────────────────────────────
 # A store row goes in, a merged row comes out, and nothing is lost.
-def load():
-    spec = importlib.util.spec_from_file_location("rk", str(ROOT / "rakhwala.py"))
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
-
-
-rk = load()
 check("the sweep publishes through the store, not through git",
-      hasattr(rk, "cmd_sweep"), True)
-src = (ROOT / "rakhwala.py").read_text() + (ROOT / "sweep_feed.py").read_text()
+      "sweep" in rakhwala.COMMANDS, True)
+src = (ROOT / "commands" / "sweep.py").read_text() + (ROOT / "sweep_feed.py").read_text()
 check("the store is what the sweep calls",
       "publish_to_store(label," in src, True)
 check("...and the git publish is GONE, not merely unreferenced",
@@ -71,7 +63,7 @@ lease = lambda mac, addr, **k: {"mac": mac, "address": addr, "hostname": None, "
 
 def sweep(site, macs, at, leases=None, names=None, said=None, oui=OUI):
     live = {m: f"192.0.2.{n}" for n, m in enumerate(macs, 1)}
-    return rk.publish_sweep_to_store(
+    return sweeper.publish_sweep_to_store(
         site, live, lambda cur: merge(site, live, {m: "house" for m in live}, names or {}, at, oui, cur),
         leases=leases, echo=(said if said is not None else []).append)
 
@@ -137,7 +129,7 @@ check("the site fill and its patch-door write are gone",
 # A whole-set write by one home can retire the other's rows, and a total does not show it: only a
 # count PER SITE says both homes are in the set. So the check prints the split, and one site alone
 # is called out.
-_src = (ROOT / "rakhwala.py").read_text()
+_src = (ROOT / "commands" / "register_check_rows.py").read_text()
 check("register --check reports the sweep sets split by site",
       "store:by-site" in _src, True)
 check("...for both sweep sets", '("sweep_macs", "sweep_leases")' in _src, True)

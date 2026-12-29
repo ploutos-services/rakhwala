@@ -9,8 +9,9 @@ contract is "a vendor or a device did not answer ... rc 3, never a rollback".
 import pathlib
 import sys
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import rakhwala
+ROOT = pathlib.Path(__file__).resolve().parent
+sys.path[:0] = [str(ROOT), str(ROOT / "api")]
+from commands import api_check
 
 FAILED = []
 
@@ -22,13 +23,13 @@ def check(label, ok, detail=""):
 
 
 err = OSError(113, "No route to host")
-ok, inc, detail = rakhwala.dark_reach_row("lighting.cottage.example", 23, err, answered=27)
+ok, inc, detail = api_check.dark_reach_row("lighting.cottage.example", 23, err, answered=27)
 check("one dark gateway among answering ones is not red", ok is True, detail)
 check("  ...it is inconclusive (rc 3, never a rollback)", inc is True, detail)
 check("  ...and its row names the address and how many others answer",
       "lighting.cottage.example" in detail and "27 other" in detail, detail)
 
-ok, inc, detail = rakhwala.dark_reach_row("lighting.cottage.example", 23, err, answered=0)
+ok, inc, detail = api_check.dark_reach_row("lighting.cottage.example", 23, err, answered=0)
 check("no gateway answering from the ground is red", ok is False, detail)
 check("  ...not inconclusive", inc is False, detail)
 check("  ...and says the server's own network is at fault", "network is at fault" in detail, detail)

@@ -211,6 +211,21 @@ def _row_short(c: Correction) -> list[str]:
     return sorted(k for k, v in cols.items() if v.get("class") == "discovered" and k not in have)
 
 
+def correction_name(c: Correction) -> str:
+    """table.column for a single-column correction, table.[a, b, c] for a multi-column one.
+
+    ONE PLACE, because the multi-column form was added in five printers and crashed in the
+    two I did not change: `register --check` died on KeyError 'column' the first time it met
+    a correction declared with `columns`. A shape that exists in two forms needs one reader,
+    or every printer is a place the next form can crash.
+    """
+    if c.get("door") == "retire":
+        return f"{c.get('table')}.(retire)"
+    cols = c.get("columns")
+    where = f"[{', '.join(sorted(cols))}]" if cols else c.get("column")
+    return f"{c.get('table')}.{where}"
+
+
 def correction_address(c: Correction) -> str:
     """How a correction names its row, as one string a reader can print.
 

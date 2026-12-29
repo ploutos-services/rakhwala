@@ -285,7 +285,8 @@ def calls_of(tree, names):
 
 
 others = []
-for path in [*sorted((REPO / "api").glob("*.py")), *sorted((REPO / "logic").glob("*.py")), REPO / "rakhwala.py"]:
+for path in [*sorted((REPO / "api").glob("*.py")), *sorted((REPO / "logic").glob("*.py")),
+             *sorted((REPO / "commands").glob("*.py")), REPO / "rakhwala.py"]:
     own = {"arm"} if f"{path.stem}.arm" in TRANSPORTS else set()
     others += [f"{path.name}:{where} calls {what}"
                for where, what in calls_of(ast.parse(path.read_text()), {*TRANSPORTS, *own})]
@@ -304,14 +305,12 @@ check("`_dispatch`'s only caller is `_call`", d_callers == {"_call"}, str(d_call
 # ── 4. THE WORKER'S OWN WIRE WRITES ───────────────────────────────────────────────────────────
 # The subcommands do not go through the door: they hold the wire themselves for the thermostats
 # (TCC) and the shades (PowerView). Both are gated, and this states it where it can be checked.
-rk = (REPO / "rakhwala.py").read_text()
-rk_lines = rk.splitlines()
 # THE MARKER IS FOLLOWED, NOT ASSUMED TO BE IN ONE FILE: a check that grades a file path fails when
 # the code moves, not when the gate is missing. Every program this application ships is searched;
 # wherever the marker lives, its enclosing function must hold the gate.
 # The shade jog acts at its instance's door, and the shade write is the driver row's `set_position`
 # template, dispatched through `_call`'s gate, which the write walk grades.
-SOURCES = ([(REPO / "rakhwala.py")] + sorted((REPO / "api").glob("*.py"))
+SOURCES = ([(REPO / "rakhwala.py")] + sorted((REPO / "commands").glob("*.py")) + sorted((REPO / "api").glob("*.py"))
            + sorted((REPO / "logic").glob("*.py")) + sorted((REPO / "ours").glob("*.py")))
 check("no program of the tree PUTs a shade position itself",
       not any("shades/positions" in p.read_text() for p in SOURCES))

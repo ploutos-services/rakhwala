@@ -120,7 +120,7 @@
  },
  {
   "test": "tests-dark-reach-row.py",
-  "file": "rakhwala.py",
+  "file": "commands/api_check.py",
   "from": "    if answered:\n",
   "to": "    if not (answered):\n",
   "red": "one dark gateway among answering ones is not red"
@@ -268,7 +268,7 @@
  },
  {
   "test": "tests-no-secret-in-output.py",
-  "file": "rakhwala.py",
+  "file": "output.py",
   "from": "    if not root.handlers:\n",
   "to": "    if not (not root.handlers):\n",
   "red": "fifty identical vendor errors print ONCE, not fifty times"
@@ -367,7 +367,7 @@
  },
  {
   "test": "tests-route-host-names.py",
-  "file": "rakhwala.py",
+  "file": "commands/register_check_names.py",
   "from": "    return sorted({r.get(\"address\") for d in devices for r in d.get(\"routes\") or []\n                   if r.get(\"address\") and not str(r[\"address\"]).startswith(\"/\")})\n",
   "to": "    return None\n",
   "red": "host names and ips are resolved, once each, sorted"

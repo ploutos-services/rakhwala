@@ -204,12 +204,12 @@ LEFT = {
     "api/keep.py": ["f'/v1/kinds/{kind_of(t)}'"],
     "api/person.py": ["f'{iss}/.well-known/openid-configuration'"],
     "logic/alert.py": ["url.rstrip('/') + '/api/v2/alerts'"],
-    "rakhwala.py": ["base + '/health'"],
+    "commands/api_check_health.py": ["base + '/health'"],
     "sweep_feed.py": ["vals[u_name].rstrip('/') + '/rest/ip/dhcp-server/lease'"],
 }
 OWN = {"logic/door.py", "api/front.py", "api/grid.py", "api/catalog.py", "api/web_address.py"}      # the API's own doors
 found = {}
-for d in ("api", "logic", "."):
+for d in ("api", "commands", "logic", "."):
     for f in sorted((ROOT / d).glob("*.py")):
         name = str(f.relative_to(ROOT))
         if not f.name.startswith("tests-") and name not in OWN:

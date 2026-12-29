@@ -120,7 +120,8 @@ _dispatch = min([n.lineno for n in ast.walk(_call)
 check("_call gates BEFORE the first transport dispatch", _gate < _dispatch,
       f"gate at line {_gate}, first dispatch read at line {_dispatch}")
 
-rk_src = (REPO / "rakhwala.py").read_text()
+COMMANDS = [REPO / "rakhwala.py", *sorted((REPO / "commands").glob("*.py"))]
+rk_src = "".join(p.read_text() for p in COMMANDS)
 
 
 def scan_ungated(src, marker):
@@ -151,7 +152,7 @@ GATED_BY_ENCLOSURE = {}
 # matching FAILS: silently skipping it turns a renamed URL into a disabled check.
 # EVERY PROGRAM THIS APPLICATION SHIPS is scanned, so the marker is followed wherever it lives and
 # moving a client between files changes nothing here.
-SOURCES = [(REPO / "rakhwala.py")] + sorted((REPO / "api").glob("*.py"))
+SOURCES = COMMANDS + sorted((REPO / "api").glob("*.py"))
 
 
 def scan_everywhere(marker):

@@ -45,11 +45,11 @@ finally:
     subprocess.run = real
 
 print("\nthe sweep's lock")
-source = (ROOT / "rakhwala.py").read_text()
+source = (ROOT / "commands" / "sweep.py").read_text()
 lock = next(n for n in ast.walk(ast.parse(source)) if isinstance(n, ast.FunctionDef) and n.name == "single_run")
 # The function as it stands in the program, in a file that may only be read.
 only = folder / "program.py"
-only.write_text("import contextlib, fcntl, sys\n\n\n" + "\n".join(
+only.write_text("import contextlib, fcntl, sys\nfrom collections.abc import Iterator\n\n\n" + "\n".join(
     line[lock.col_offset:] for line in source.splitlines()[lock.decorator_list[0].lineno - 1:lock.end_lineno])
     + "\n\n\nif __name__ == '__main__':\n    with single_run():\n        print('ran')\n")
 only.chmod(0o400)

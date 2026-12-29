@@ -1,6 +1,6 @@
 """The program set the import scan enumerates: every program a manifest
 command or check_command names, with the modules of `api/` and of the root it reaches by import —
-transitively, read off the source — and every module of `logic/`. The tests are not in it. Nothing in the
+transitively, read off the source — and every module of `logic/` and `commands/`. The tests are not in it. Nothing in the
 application imports this.
 
     import programs
@@ -16,6 +16,7 @@ from settings_folder import FOLDER
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 API = ROOT / "api"
 LOGIC = ROOT / "logic"
+COMMANDS = ROOT / "commands"
 
 
 def manifest_programs():
@@ -43,8 +44,8 @@ def _imports(path):
 
 def program_set():
     """{repo-relative path: source}: the manifest's programs, the modules of api/ and the root they reach, and
-    every module of logic/ and of one household's own `ours`."""
-    seen, todo = {}, [ROOT / p for p in manifest_programs()] + sorted(LOGIC.glob("*.py")) + sorted((FOLDER / "ours").glob("*.py"))
+    every module of logic/ and commands/ and of one household's own `ours`."""
+    seen, todo = {}, [ROOT / p for p in manifest_programs()] + sorted(LOGIC.glob("*.py")) + sorted(COMMANDS.glob("*.py")) + sorted((FOLDER / "ours").glob("*.py"))
     while todo:
         path = todo.pop()
         rel = str(path.relative_to(ROOT if path.is_relative_to(ROOT) else FOLDER))

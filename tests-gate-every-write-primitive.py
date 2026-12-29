@@ -166,7 +166,7 @@ NOT_A_DEVICE_WRITE = {
     **{f"{m}:{fn}": "the rule's alert through logic/alert.py — a message, not a device"
        for m, fn in (("arrive_door.py", "announce"), ("arrive_door.py", "close"), ("arrive.py", "event"))},
     "presence_watch.py:watch": "a change handed to the evaluation's own queue — no wire",
-    "rakhwala.py:_store_phase_probe": "writes a GET request to measure the handshake",
+    "store_phases.py:probe": "writes a GET request to measure the handshake",
     "register_publish.py:publish": "the estate's own store, guarded separately by the "
                                    "world check in _write_target",
     "register_publish.py:insert_row": "same store, same guard",
@@ -179,7 +179,7 @@ NOT_A_DEVICE_WRITE = {
 }
 
 found, ungated, gated = [], [], []
-for path in ([REPO / "rakhwala.py"] + sorted((REPO / "api").glob("*.py"))
+for path in ([REPO / "rakhwala.py"] + sorted((REPO / "commands").glob("*.py")) + sorted((REPO / "api").glob("*.py"))
              + sorted((REPO / "logic").glob("*.py")) + sorted((REPO / "ours").glob("*.py"))):
     if "__pycache__" in str(path):
         continue

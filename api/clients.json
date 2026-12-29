@@ -1,5 +1,5 @@
 {
- "$comment": "Every function in rakhwala.py, api/ and logic/ that imports a network client library and is neither a wire (api/wire*.py) nor a driver, each with why it may. A test compares this list with the code: a function that is not here, and an entry that no longer has one, both fail.",
+ "$comment": "Every function in rakhwala.py, api/, commands/ and logic/ that imports a network client library and is neither a wire (api/wire*.py) nor a driver, each with why it may. A test compares this list with the code: a function that is not here, and an entry that no longer has one, both fail.",
  "clients": [
   {
    "module": "api/standing.py",
@@ -74,26 +74,32 @@
    "why": "the logic's door client: its reads at its instance's loopback listener and its acts at the identity socket"
   },
   {
-   "module": "rakhwala.py",
-   "function": "_store_phase_probe",
+   "module": "commands/store_phases.py",
+   "function": "<module>",
    "class": "non-driver client",
    "why": "the storage handshake's timing probe"
   },
   {
-   "module": "rakhwala.py",
-   "function": "cmd_api",
+   "module": "commands/api_check.py",
+   "function": "<module>",
    "class": "non-driver client",
-   "why": "`api --check`'s probes of the ground and its own doors"
+   "why": "`api --check`'s probes of the ground"
   },
   {
-   "module": "rakhwala.py",
-   "function": "cmd_register",
+   "module": "commands/api_check_health.py",
+   "function": "<module>",
+   "class": "non-driver client",
+   "why": "`api --check`'s reads of its own doors"
+  },
+  {
+   "module": "commands/register_check_names.py",
+   "function": "<module>",
    "class": "non-driver client",
    "why": "`register --check`'s name resolution of the routes' addresses"
   },
   {
-   "module": "rakhwala.py",
-   "function": "cmd_sweep",
+   "module": "commands/sweep.py",
+   "function": "<module>",
    "class": "non-driver client",
    "why": "the sweep's routers — the inventory"
   },
