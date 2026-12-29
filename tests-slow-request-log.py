@@ -19,21 +19,13 @@ import logging
 import sys
 import time
 
-sys.path.insert(0, "api")
+sys.path[:0] = ["api", "tests-fixtures"]
 
 import fastapi
 import main as app_main
 from fastapi.testclient import TestClient
-
-FAILURES = []
-
-
-def check(label, got, want):
-    if got == want:
-        print(f"  ok    {label}")
-    else:
-        print(f"  FAIL  {label}\n          got  {got!r}\n          want {want!r}")
-        FAILURES.append(label)
+from verdicts import FAILED as FAILURES
+from verdicts import same as check
 
 
 class Collect(logging.Handler):

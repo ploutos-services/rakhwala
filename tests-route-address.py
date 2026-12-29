@@ -13,19 +13,10 @@ import pathlib
 import sys
 
 REPO = pathlib.Path(__file__).resolve().parent
-sys.path.insert(0, str(REPO / "api"))
+sys.path[:0] = [str(REPO / "api"), str(REPO / "tests-fixtures")]
 
 import calls
-
-FAILED = []
-
-
-def check(label, ok, detail=""):
-    print(f"{'ok  ' if ok else 'FAIL'}  {label}" + (f"\n          {detail}" if detail and not ok
-                                                    else ""))
-    if not ok:
-        FAILED.append(label)
-
+from verdicts import FAILED, check
 
 LAN = {"kind": "direct", "driver": "samsung", "address": None, "preferred": False,
        "reach": "lan:cottage:samsung"}

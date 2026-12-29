@@ -11,20 +11,12 @@ import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT / "api"))
-
-FAILED = []
-
-
-def check(what, got, want=True):
-    ok = got == want
-    print(("ok   " if ok else "FAIL ") + what + ("" if ok else f"   got {got!r}, want {want!r}"))
-    if not ok:
-        FAILED.append(what)
-
+sys.path[:0] = [str(ROOT / "api"), str(ROOT / "tests-fixtures")]
 
 import estate_publish as ep
 import register_publish as rp
+from verdicts import FAILED
+from verdicts import same as check
 
 import rakhwala
 import sweep_feed

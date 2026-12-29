@@ -25,20 +25,12 @@ import sys
 import threading
 import time
 
-sys.path.insert(0, "api")
+sys.path[:0] = ["api", "tests-fixtures"]
 
 import register_publish
 import register_store
-
-FAILURES = []
-
-
-def check(label, got, want):
-    if got == want:
-        print(f"  ok    {label}")
-    else:
-        print(f"  FAIL  {label}\n          got  {got!r}\n          want {want!r}")
-        FAILURES.append(label)
+from verdicts import FAILED as FAILURES
+from verdicts import same as check
 
 
 def reset():

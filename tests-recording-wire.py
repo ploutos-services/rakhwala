@@ -17,7 +17,7 @@ import types
 import urllib.parse
 
 REPO = pathlib.Path(__file__).resolve().parent
-sys.path.insert(0, str(REPO / "api"))
+sys.path[:0] = [str(REPO / "api"), str(REPO / "tests-fixtures")]
 
 import gree
 import lutron
@@ -31,15 +31,7 @@ import wire_https_tcc
 import wire_tcp_tuya
 import wire_telnet_lutron
 import wire_udp_gree
-
-FAILED = []
-
-
-def check(label, ok, detail=""):
-    print(f"{'ok  ' if ok else 'FAIL'}  {label}" + (f"\n          {detail}" if detail and not ok
-                                                    else ""))
-    if not ok:
-        FAILED.append(label)
+from verdicts import FAILED, check
 
 
 def answering(fn):

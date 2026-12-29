@@ -308,14 +308,14 @@ check("a store that does not answer stops the list, and a refused one is still n
 rp.patch_row, rp.retire_row, rp.insert_row = real
 
 print("\nno other module saves a table that has a shape")
-# The writers of keep.py and keep_said.py, and who may call each: a new caller is added here with its table's reason.
+# The writers of keep.py, keep_said.py and keep_once.py, and who may call each: a new caller is added here with its table's reason.
 MAY = {"api/register_publish.py", "api/ledger.py"}
 WRITERS = {"save", "_put", "upsert", "insert", "publish", "said_by_person", "retire", "once"}
 
 
 def calls(source):
     return {n.attr for n in ast.walk(ast.parse(source)) if isinstance(n, ast.Attribute)
-            and isinstance(n.value, ast.Name) and n.value.id in ("keep", "keep_said") and n.attr in WRITERS}
+            and isinstance(n.value, ast.Name) and n.value.id in ("keep", "keep_said", "keep_once") and n.attr in WRITERS}
 
 
 found = {str(p.relative_to(ROOT)) for d in ("api", "commands", "logic", ".") for p in (ROOT / d).glob("*.py")

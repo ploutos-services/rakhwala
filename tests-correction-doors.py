@@ -20,20 +20,13 @@ import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT / "api"))
+sys.path[:0] = [str(ROOT / "api"), str(ROOT / "tests-fixtures")]
 
 import corrections
 import corrections_declared
 import register_publish as rp
-
-FAILED = []
-
-
-def check(what, got, want=True):
-    ok = got == want
-    print(("ok   " if ok else "FAIL ") + what + ("" if ok else f"   got {got!r}, want {want!r}"))
-    if not ok:
-        FAILED.append(what)
+from verdicts import FAILED
+from verdicts import same as check
 
 
 def grade(declared, stored):

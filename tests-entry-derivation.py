@@ -20,20 +20,10 @@ import shlex
 import sys
 
 REPO = pathlib.Path(__file__).resolve().parent
-sys.path.insert(0, str(REPO / "api"))
+sys.path[:0] = [str(REPO / "api"), str(REPO / "tests-fixtures")]
 
 import entry
-
-fail = 0
-
-
-def check(label, ok, detail=""):
-    global fail
-    print(f"{'ok  ' if ok else 'FAIL'}  {label}" + (f"\n          {detail}" if detail and not ok
-                                                    else ""))
-    if not ok:
-        fail = 1
-
+from verdicts import FAILED, check
 
 manifest = json.loads((REPO / "service.json").read_text())
 entries = manifest["identity"]["entrypoints"]
@@ -105,5 +95,5 @@ check("`arrive` declares its check_command",
       next(e for e in entries if e["name"] == "arrive").get("check_command")
       == "rakhwala.py arrive --check")
 
-print("\nstatus:", "ok" if not fail else "FAILED")
-sys.exit(fail)
+print("\nstatus:", "ok" if not FAILED else "FAILED")
+sys.exit(bool(FAILED))

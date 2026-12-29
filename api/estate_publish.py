@@ -9,6 +9,7 @@ corrections alone. The two scan tables are written by each house's `sweep`, `swe
 import json
 
 import keep
+import keep_scan
 import register_publish
 
 # ── the tables, their columns, and what identifies a row ────────────────────────────────
@@ -130,13 +131,13 @@ def read_rows(timeout=60, sets=None, budget=None, on_table=None, copy_ok=False, 
 
 def scanned():
     """The scanned MACs of every home as the scans have them, without a person's words."""
-    return register_publish._asked(keep.scanned)
+    return register_publish._asked(keep_scan.scanned)
 
 
 def save_scan(house, macs, leases=None):
     """One house's scan, saved without reading or changing the other's (design rakhwala-khajana,
     section 5). `macs` are the MACs this scan saw; `leases` are all this house's leases, or None
     where the router was not read. A scan that saw nothing names nothing and removes no lease."""
-    got = register_publish._asked(keep.save_scan, house, macs, leases)
+    got = register_publish._asked(keep_scan.save_scan, house, macs, leases)
     return {name: got[keep.table_of(TABLES[name])] for name in ("sweep_macs", "sweep_leases")
             if keep.table_of(TABLES[name]) in got}

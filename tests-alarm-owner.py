@@ -31,20 +31,12 @@ import threading
 import time
 
 REPO = pathlib.Path(__file__).resolve().parent
-sys.path.insert(0, str(REPO / "api"))
+sys.path[:0] = [str(REPO / "api"), str(REPO / "tests-fixtures")]
 
 import wire_adc as adc
 from pyalarmdotcomajax.exceptions import OtpRequired
 from pyalarmdotcomajax.websockets.client import WebSocketClient
-
-FAILED = []
-
-
-def check(label, ok, detail=""):
-    print(f"{'ok  ' if ok else 'FAIL'}  {label}" + (f"\n          {detail}" if detail and not ok
-                                                    else ""))
-    if not ok:
-        FAILED.append(label)
+from verdicts import FAILED, check
 
 
 class Device:
@@ -232,6 +224,8 @@ async def run(tmpdir):
     check("a keep-alive task that ended marks the held session expired — one unanswered cycle, "
           "and the next session starts a new one", h.expired())
 
+
+async def stream(tmpdir):
     # ── the stream: one connection, the owner's own task, the bound ───────────────────────────
     o3 = owner_with_stubs(tmpdir)
     names = o3.subscribe({"sensor": ["Back Door"],
@@ -264,7 +258,8 @@ async def run(tmpdir):
 
 import tempfile
 
-asyncio.run(run(pathlib.Path(tempfile.mkdtemp(prefix="adc-owner-"))))
+for part in (run, stream):
+    asyncio.run(part(pathlib.Path(tempfile.mkdtemp(prefix="adc-owner-"))))
 
 # ── there is no per-call arm ─────────────────────────────────────────────────────────────────
 src = (REPO / "api" / "wire_adc.py").read_text()

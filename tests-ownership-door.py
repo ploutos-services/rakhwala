@@ -32,7 +32,7 @@ import pathlib
 import sys
 
 REPO = pathlib.Path(__file__).resolve().parent
-sys.path.insert(0, str(REPO / "api"))
+sys.path[:0] = [str(REPO / "api"), str(REPO / "tests-fixtures")]
 
 import act
 import calls
@@ -44,17 +44,7 @@ import ownership
 import refusals
 import register
 import seam
-
-fail = 0
-
-
-def check(label, ok, detail=""):
-    global fail
-    print(f"{'ok  ' if ok else 'FAIL'}  {label}" + (f"\n          {detail}" if detail and not ok
-                                                    else ""))
-    if not ok:
-        fail = 1
-
+from verdicts import FAILED, check
 
 # ── a register of three devices on three reaches ─────────────────────────────────────────────
 LAMP = {"name": "Test Lamp", "type": "lamp", "key": "hue:7", "ids": {"gateway_id": "7"},
@@ -416,5 +406,5 @@ finally:
     entry.reset()
     ownership.reset()
 
-print("\nstatus:", "ok" if not fail else "FAILED")
-sys.exit(fail)
+print("\nstatus:", "ok" if not FAILED else "FAILED")
+sys.exit(bool(FAILED))

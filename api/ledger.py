@@ -31,6 +31,7 @@ import urllib.parse
 import uuid
 
 import keep
+import keep_once
 import keep_wire
 import refusals
 
@@ -139,7 +140,7 @@ class Store:
         """Save one write-once row, or a list in one call. Raises RowsRefused, after the rest are
         saved, for the rows that can never be."""
         rows = row if isinstance(row, list) else [row]
-        bad = self._asked(keep.once, self.table, rows, self.writes, timeout=timeout or self.timeout)
+        bad = self._asked(keep_once.once, self.table, rows, self.writes, timeout=timeout or self.timeout)
         if bad:
             raise RowsRefused(bad)
 

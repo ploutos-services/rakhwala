@@ -181,6 +181,11 @@ async def run():
               reason(r)[1] == "not-admitted" and "k9" in reason(r)[2]
               and len(fetched) - before == 2, f"{fetched[before:]} {r.text[:200]}")
 
+
+async def away_and_unset():
+    import httpx
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app),
+                                 base_url="http://suite") as c:
         # THE DOOR AWAY: its keys are used for as long as the setting says, and not after.
         def away(url):
             raise OSError("the sign-in door is away")
@@ -230,4 +235,5 @@ async def run():
 
 
 asyncio.run(run())
+asyncio.run(away_and_unset())
 sys.exit(fail)

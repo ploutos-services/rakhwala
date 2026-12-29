@@ -134,7 +134,8 @@ NOT_A_DEVICE_WRITE = {
                         "which are gated",
     "somfy.py:_call": "the gateway transport; its POST is reached only from execute, which is "
                       "gated",
-    "smarthq.py:_token_from": "reads the token response",
+    "smarthq.py:_skip_mfa": "the sign-in's skip of MFA enrolment; reached only from session, which is gated",
+    "smarthq.py:_exchange": "the sign-in's code for its bearer; reached only from session, which is gated",
     "smarthq.py:_erd_write": "the ERD write transport; it is reached only from set_cook, "
                              "oven_off and set_light, which are gated",
     "doors_state.py:do_act": "the FastAPI route decorator @app.post, not an outbound call at all — "

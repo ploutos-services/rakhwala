@@ -25,6 +25,7 @@ API process that can read the secret store is a larger door than the one it was 
 """
 
 import json
+import typing
 import urllib.parse
 
 import refusals
@@ -114,6 +115,52 @@ def cook_value(mode, temperature_f=None):
     return f"{COOK_MODE[mode]:02x}{temp:04x}" + "0000" * 5
 
 
+def _skip_mfa(w: typing.Any, etree: typing.Any, loc: str) -> str:
+    # THE MFA-ENROLMENT INTERSTITIAL. The page reads as if GE forces MFA enrolment;
+    # it does not: the SKIP button posts mfaType='' and this takes it.
+    page = w.send("sign-in", "GET", web_address.follow(LOGIN, loc))
+    t = etree.HTML(page.text())
+    data = {i.attrib["name"]: (i.attrib.get("value") or "")
+            for i in t.xpath("//form[@id='addMfaForm']//input")}
+    data["mfaType"] = ""
+    r = w.send("sign-in", "POST", LOGIN + "/account/active/redirect", form=data,
+               redirects=False)
+    return r.headers.get("location", "")
+
+
+def _code(w: typing.Any, loc: str) -> str:
+    """The authorization code in the address the sign-in went on to."""
+    code = urllib.parse.parse_qs(urllib.parse.urlparse(loc).query).get("code", [None])[0]
+    if not code:
+        raise WireError(
+            f"no authorization code; the sign-in stopped at: "
+            f"{w.safe(loc) or '(no redirect)'}. That location is the diagnosis — an "
+            f"/add/mfamethod there means the skip did not take, and an empty one means "
+            f"g_authenticate did not redirect.")
+    w.secrets.add(code, "{code}")
+    return code
+
+
+def _exchange(w: typing.Any, code: str) -> None:
+    """The code for the bearer, which the wire then holds."""
+    # /oauth2/token, NOT /oauth2/getoken — the latter 400s with "Missing parameters: mdt".
+    k = w.kind
+    tok = w.send("sign-in", "POST", LOGIN + "/oauth2/token",
+                 basic=(k.CLIENT_ID, k.CLIENT_SECRET),
+                 form={"code": code, "client_id": k.CLIENT_ID,
+                       "client_secret": k.CLIENT_SECRET, "redirect_uri": k.REDIRECT_URI,
+                       "grant_type": "authorization_code"}).json("GE's token exchange")
+    if "access_token" not in (tok or {}):
+        raise WireError(f"the token exchange was refused: {w.secrets(json.dumps(tok))[:200]}")
+    w.secrets.add(tok["access_token"], "{access_token}")
+    # The same answer carries the refresh token (and may carry an id token). Nothing here
+    # sends them, but the recording holds the answer's body, so both are substituted.
+    for field in ("refresh_token", "id_token"):
+        if tok.get(field):
+            w.secrets.add(tok[field], "{" + field + "}")
+    w.bearer = tok["access_token"]
+
+
 def session(w, user, password):
     """auth -> skip the MFA enrolment -> authorization code -> bearer.
 
@@ -167,42 +214,9 @@ def session(w, user, password):
                 "SmartHQ rejected the credentials handed in.")
         loc = r.headers.get("location", "")
 
-        # THE MFA-ENROLMENT INTERSTITIAL. The page reads as if GE forces MFA enrolment;
-        # it does not: the SKIP button posts mfaType='' and this takes it.
         if "add/mfamethod" in loc:
-            page = w.send("sign-in", "GET", web_address.follow(LOGIN, loc))
-            t = etree.HTML(page.text())
-            data = {i.attrib["name"]: (i.attrib.get("value") or "")
-                    for i in t.xpath("//form[@id='addMfaForm']//input")}
-            data["mfaType"] = ""
-            r = w.send("sign-in", "POST", LOGIN + "/account/active/redirect", form=data,
-                       redirects=False)
-            loc = r.headers.get("location", "")
-
-        code = urllib.parse.parse_qs(urllib.parse.urlparse(loc).query).get("code", [None])[0]
-        if not code:
-            raise WireError(
-                f"no authorization code; the sign-in stopped at: "
-                f"{w.safe(loc) or '(no redirect)'}. That location is the diagnosis — an "
-                f"/add/mfamethod there means the skip did not take, and an empty one means "
-                f"g_authenticate did not redirect.")
-        w.secrets.add(code, "{code}")
-
-        # /oauth2/token, NOT /oauth2/getoken — the latter 400s with "Missing parameters: mdt".
-        tok = w.send("sign-in", "POST", LOGIN + "/oauth2/token",
-                     basic=(k.CLIENT_ID, k.CLIENT_SECRET),
-                     form={"code": code, "client_id": k.CLIENT_ID,
-                           "client_secret": k.CLIENT_SECRET, "redirect_uri": k.REDIRECT_URI,
-                           "grant_type": "authorization_code"}).json("GE's token exchange")
-        if "access_token" not in (tok or {}):
-            raise WireError(f"the token exchange was refused: {w.secrets(json.dumps(tok))[:200]}")
-        w.secrets.add(tok["access_token"], "{access_token}")
-        # The same answer carries the refresh token (and may carry an id token). Nothing here
-        # sends them, but the recording holds the answer's body, so both are substituted.
-        for field in ("refresh_token", "id_token"):
-            if tok.get(field):
-                w.secrets.add(tok[field], "{" + field + "}")
-        w.bearer = tok["access_token"]
+            loc = _skip_mfa(w, etree, loc)
+        _exchange(w, _code(w, loc))
         return w
     except (WireError, wire.WireFailure):
         raise

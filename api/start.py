@@ -26,6 +26,7 @@ row by row — it reads `problems()` and prints them instead of dying on the fir
 import json
 import os
 import pathlib
+from collections.abc import Mapping
 
 import entry
 import ownership
@@ -66,6 +67,65 @@ def _owned(environ):
     return frozenset(x for x in got if isinstance(x, str)) if isinstance(got, list) else frozenset()
 
 
+def _owners_own(env: Mapping[str, str], needs: list[dict]) -> list[str]:
+    """What the owner itself cannot start without: its world, its reaches and their directory, and numbers that read."""
+    out = []
+    if not (env.get("RAKHWALA_ENVIRONMENT") or "").strip():
+        out.append("RAKHWALA_ENVIRONMENT is not set — the world is one need, and an instance "
+                   "that does not know its world does not start")
+    for need in (ownership.OWNS_NEED, ownership.DIRECTORY_NEED):
+        if not (env.get(need) or "").strip():
+            out.append(f"{need} is not set — a declared need of the owner, rendered from "
+                       f"placement; it is never inferred")
+    import history
+    import person
+    for read, need in ((history.queue_cycles, "HISTORY_QUEUE_CYCLES"),
+                       (person.keys_seconds, "RAKHWALA_SIGN_IN_KEYS_SECONDS")):
+        try:
+            read(env.get(need))
+        except ValueError as e:
+            out.append(str(e))
+    raw = env.get(ownership.OWNS_NEED)
+    owned = None
+    if raw:
+        try:
+            owned = ownership._read_list(raw)
+        except ValueError as e:
+            out.append(f"{ownership.OWNS_NEED} is not usable: {e}")
+    raw_dir = env.get(ownership.DIRECTORY_NEED)
+    if raw_dir:
+        try:
+            ownership._read_directory(raw_dir)
+        except ValueError as e:
+            out.append(f"{ownership.DIRECTORY_NEED} is not usable: {e}")
+    if owned is not None:
+        out += owned_against_rendered(owned, env, needs)
+    return out
+
+
+def _unset_here(role: str, env: Mapping[str, str], by_key: dict[str, dict], required_set: dict) -> list[str]:
+    """Each need the handed set marks required on this server, that this role reads and that is not set."""
+    out = []
+    owned = _owned(env)
+    for need in required_set.get("requires", []):
+        key = need.get("key")
+        if not key or need.get("condition") or not need.get("required"):
+            continue
+        # WHO NEEDS IT IS THE MANIFEST'S, shipped with this code; the set is asked only whether
+        # the need is required ON THIS GROUND. The set's own `required_by` is a copy of the
+        # manifest's made when the set was generated, and a copy outlives the code it was made
+        # from: a set that still names a role the manifest has dropped would refuse its start.
+        if role not in ((by_key.get(key) or {}).get("required_by") or []):
+            continue
+        reach = (by_key.get(key) or {}).get("reach")
+        if reach and reach not in owned:
+            continue
+        if not (env.get(key) or "").strip():
+            out.append(f"{key} is required on this ground, names {role!r} in required_by, "
+                       f"and is not set")
+    return out
+
+
 def problems(role, environ=None, manifest=None, required_set=None):
     """Every refusal this role would start with, as sentences. Empty means it may start.
 
@@ -79,36 +139,7 @@ def problems(role, environ=None, manifest=None, required_set=None):
 
     # 3 — the owner's own needs, read first: the owned set decides what (1) requires.
     if role == entry.API:
-        if not (env.get("RAKHWALA_ENVIRONMENT") or "").strip():
-            out.append("RAKHWALA_ENVIRONMENT is not set — the world is one need, and an instance "
-                       "that does not know its world does not start")
-        for need in (ownership.OWNS_NEED, ownership.DIRECTORY_NEED):
-            if not (env.get(need) or "").strip():
-                out.append(f"{need} is not set — a declared need of the owner, rendered from "
-                           f"placement; it is never inferred")
-        import history
-        import person
-        for read, need in ((history.queue_cycles, "HISTORY_QUEUE_CYCLES"),
-                           (person.keys_seconds, "RAKHWALA_SIGN_IN_KEYS_SECONDS")):
-            try:
-                read(env.get(need))
-            except ValueError as e:
-                out.append(str(e))
-        raw = env.get(ownership.OWNS_NEED)
-        owned = None
-        if raw:
-            try:
-                owned = ownership._read_list(raw)
-            except ValueError as e:
-                out.append(f"{ownership.OWNS_NEED} is not usable: {e}")
-        raw_dir = env.get(ownership.DIRECTORY_NEED)
-        if raw_dir:
-            try:
-                ownership._read_directory(raw_dir)
-            except ValueError as e:
-                out.append(f"{ownership.DIRECTORY_NEED} is not usable: {e}")
-        if owned is not None:
-            out += owned_against_rendered(owned, env, needs)
+        out += _owners_own(env, needs)
 
     # 2 — a role that owns no reach declares no vendor credential.
     if role != entry.API and role not in EXEMPT_FROM_7_2:
@@ -129,23 +160,7 @@ def problems(role, environ=None, manifest=None, required_set=None):
         except (OSError, ValueError) as e:
             out.append(f"RAKHWALA_REQUIRED_SET cannot be read: {type(e).__name__}: {e}")
             return out
-    owned = _owned(env)
-    for need in required_set.get("requires", []):
-        key = need.get("key")
-        if not key or need.get("condition") or not need.get("required"):
-            continue
-        # WHO NEEDS IT IS THE MANIFEST'S, shipped with this code; the set is asked only whether
-        # the need is required ON THIS GROUND. The set's own `required_by` is a copy of the
-        # manifest's made when the set was generated, and a copy outlives the code it was made
-        # from: a set that still names a role the manifest has dropped would refuse its start.
-        if role not in ((by_key.get(key) or {}).get("required_by") or []):
-            continue
-        reach = (by_key.get(key) or {}).get("reach")
-        if reach and reach not in owned:
-            continue
-        if not (env.get(key) or "").strip():
-            out.append(f"{key} is required on this ground, names {role!r} in required_by, "
-                       f"and is not set")
+    out += _unset_here(role, env, by_key, required_set)
     return out
 
 

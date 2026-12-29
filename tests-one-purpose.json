@@ -1,13 +1,5 @@
 {
- "long": {
-  "api/catalog.py:build": 123,
-  "api/grid.py:build": 116,
-  "api/keep.py": 565,
-  "api/smarthq.py:session": 95,
-  "api/start.py:problems": 81,
-  "tests-alarm-owner.py:run": 86,
-  "tests-person-act.py:run": 96
- },
- "twice": 4,
+ "long": {},
+ "twice": 0,
  "unused": 0
 }

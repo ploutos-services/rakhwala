@@ -12,7 +12,7 @@ import pathlib
 import sys
 
 REPO = pathlib.Path(__file__).resolve().parent
-sys.path.insert(0, str(REPO / "api"))
+sys.path[:0] = [str(REPO / "api"), str(REPO / "tests-fixtures")]
 
 import calls
 import exchanges
@@ -21,15 +21,7 @@ import owner
 import reaches
 import readings
 import refusals
-
-FAILED = []
-
-
-def check(label, ok, detail=""):
-    print(f"{'ok  ' if ok else 'FAIL'}  {label}" + (f"\n          {detail}" if detail and not ok
-                                                    else ""))
-    if not ok:
-        FAILED.append(label)
+from verdicts import FAILED, check
 
 
 # ── a failed read is the cycle's; the wire names what it costs the session ───────────────────

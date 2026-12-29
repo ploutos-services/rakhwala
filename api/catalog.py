@@ -195,13 +195,16 @@ def _claims(name, patterns):
     return any(p.lower() in low for p in patterns)
 
 
-def build():
-    rules = _rules()
-    devices = _inventory()
-    excluded_pat = rules["excluded"]["match"]
+class Reached(typing.NamedTuple):
+    """What the register says is driven, by MAC: the driver of a device, and the devices each gateway answers for."""
+    by_mac: dict[str, dict]
+    serves_by_mac: dict[str, list]
+    error: str | None
 
-    # THE REGISTER IS THE SOURCE NOW, not a running third-party service. Keyed by MAC
-    # because that is what the inventory rows carry and what survives a lease change.
+
+def _reached() -> Reached:
+    """THE REGISTER IS THE SOURCE NOW, not a running third-party service. Keyed by MAC because that is what the inventory
+    rows carry and what survives a lease change."""
     try:
         registered = compose.devices()
         by_mac: dict = {}
@@ -231,66 +234,64 @@ def build():
                 served = [n for n in ip_serves[ip] if n != dev.get("name")]
                 if served:
                     serves_by_mac[mac] = served
-        register_error = None
+        return Reached(by_mac, serves_by_mac, None)
     except Exception as e:   # reported, never swallowed
-        logger.exception("catalog: build")
-        by_mac, serves_by_mac, register_error = {}, {}, f"{type(e).__name__}: {e}"
+        logger.exception("catalog: _reached")
+        return Reached({}, {}, f"{type(e).__name__}: {e}")
 
-    rows, claimed = [], set()
 
-    for spec in rules["types"]:
-        sites: dict[str, dict[str, typing.Any]] = {}
+def _items_of(spec: dict, site: str, devices: list, claimed: set) -> list[dict]:
+    """The devices of one home that one type claims, each claimed once."""
+    items = []
+    for d in devices:
+        if d["site"] == site and d["mac"] not in claimed and _claims(d["name"], spec["match"]):
+            claimed.add(d["mac"])
+            items.append({"name": d["name"], "mac": d["mac"], "note": d.get("note")})
+    return items
+
+
+def _rows_of(spec: dict, devices: list, claimed: set, reached: Reached) -> list[dict]:
+    """One type's rows: per ITEM, not per type, for four mini-splits are four answers, and three of them being driven says
+    nothing about the fourth."""
+    items = {site: _items_of(spec, site, devices, claimed) for site in SITES}
+    rows = []
+    # Multiple items make multiple rows.
+    # So a type with four mini-splits is four rows, not one cell holding four
+    # names. The two columns are paired positionally and the shorter one runs
+    # out into blanks -- one home having several wine coolers does not invent one in another.
+    depth = max(len(items[s]) for s in SITES)
+    for n in range(depth):
+        cells = {}
         for site in SITES:
-            items = []
-            for d in devices:
-                if d["site"] != site or d["mac"] in claimed:
-                    continue
-                if not _claims(d["name"], spec["match"]):
-                    continue
-                claimed.add(d["mac"])
-                items.append({"name": d["name"], "mac": d["mac"], "note": d.get("note")})
-
-            # Per ITEM, not per type: four mini-splits are four answers, and three of them
-            # being driven says nothing about the fourth.
-            drivers = [by_mac.get((i["mac"] or "").upper()) for i in items]
-            served = [serves_by_mac.get((i["mac"] or "").upper()) or [] for i in items]
-            if register_error:
-                driven = None
-            else:
-                driven = (any(drivers) or any(served)) if items else None
-            sites[site] = {
-                "items": items,
-                "driven": driven,
-                "drivers": [d for d in drivers if d],
+            item = items[site][n] if n < len(items[site]) else None
+            mac = (item["mac"] or "").upper() if item else None
+            by = reached.by_mac.get(mac) if mac else None
+            serves = reached.serves_by_mac.get(mac) or [] if mac else []
+            cells[site] = {
+                "item": item,
+                # A gateway counts as reached: the estate commands things through it,
+                # which is what a reader of this page wants to know.
+                "driven": bool(by or serves) if (item and not reached.error) else None,
+                "driver": (by or {}).get("driver"),
+                "serves": len(serves),
+                "serves_examples": sorted(serves)[:3],
             }
+        rows.append({
+            "item_type": spec["type"],
+            "first_of_type": n == 0,
+            "note": spec.get("note") if n == 0 else None,
+            "sites": cells,
+        })
+    return rows
 
-        # Multiple items make multiple rows.
-        # So a type with four mini-splits is four rows, not one cell holding four
-        # names. The two columns are paired positionally and the shorter one runs
-        # out into blanks -- one home having several wine coolers does not invent one in another.
-        depth = max(len(sites[s]["items"]) for s in SITES)
-        for n in range(depth):
-            cells = {}
-            for site in SITES:
-                item = sites[site]["items"][n] if n < len(sites[site]["items"]) else None
-                mac = (item["mac"] or "").upper() if item else None
-                by = by_mac.get(mac) if mac else None
-                serves = serves_by_mac.get(mac) or [] if mac else []
-                cells[site] = {
-                    "item": item,
-                    # A gateway counts as reached: the estate commands things through it,
-                    # which is what a reader of this page wants to know.
-                    "driven": bool(by or serves) if (item and not register_error) else None,
-                    "driver": (by or {}).get("driver"),
-                    "serves": len(serves),
-                    "serves_examples": sorted(serves)[:3],
-                }
-            rows.append({
-                "item_type": spec["type"],
-                "first_of_type": n == 0,
-                "note": spec.get("note") if n == 0 else None,
-                "sites": cells,
-            })
+
+def build():
+    rules = _rules()
+    devices = _inventory()
+    excluded_pat = rules["excluded"]["match"]
+    reached = _reached()
+    claimed: set = set()
+    rows = [row for spec in rules["types"] for row in _rows_of(spec, devices, claimed, reached)]
 
     rest = [d for d in devices if d["mac"] not in claimed]
     excluded = [d for d in rest if _claims(d["name"], excluded_pat)]
@@ -305,7 +306,7 @@ def build():
     return {
         "rows": sorted(rows, key=lambda r: (r["item_type"], not r["first_of_type"])),
         "sites": SITES,
-        "register_error": register_error,
+        "register_error": reached.error,
         "unclassified": sorted(unclassified, key=lambda d: (d["site"] or "", d["name"] or "")),
         "excluded_count": len(excluded),
         "excluded_reason": rules["excluded"]["$comment"],

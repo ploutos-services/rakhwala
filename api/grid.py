@@ -312,6 +312,59 @@ def _summary(rows):
     }
 
 
+def _read_all(devices: list[dict], types: dict) -> dict[str, dict]:
+    """{key: row}: every device read, many at a time, one that fails named in its own row."""
+    with concurrent.futures.ThreadPoolExecutor(max_workers=READ_WORKERS) as pool:
+        futures = {pool.submit(_read_one, d, types): d for d in devices}
+        read_rows = {}
+        for f in concurrent.futures.as_completed(futures, timeout=READ_TIMEOUT_SECONDS * 4):
+            d = futures[f]
+            try:
+                read_rows[d["key"]] = f.result()
+            except Exception as e:
+                logger.exception("grid: _read_all")
+                row = _structure_only(d)
+                row["unread"] = f"{type(e).__name__}: {e}"
+                row["unread_scope"] = "device"
+                read_rows[d["key"]] = row
+            else:
+                _remember(read_rows[d["key"]])
+    return read_rows
+
+
+def _side(cat: str, house: str, rows: list[dict], detail: str | None) -> dict[str, typing.Any]:
+    """One category in one home; `detail` is why the gateway that reports it did not answer, or None."""
+    unknown = None if rows or not detail else (
+        f"the gateway that reports this category did not answer, so whether "
+        f"{house} holds any is not known: {detail}")
+    return {
+        # A category present in one house says so EXPLICITLY rather than omitting
+        # the row. An absent cell and an unreachable one must not look
+        # the same — that is the same rule the register applies to devices.
+        "present": bool(rows),
+        # ... and an UNKNOWN cell is neither of those. When the gateway that would
+        # have reported this category did not answer, "no shade in this home" is not a fact
+        # about the house, it is the absence of an answer — so the claim is withdrawn
+        # and the reason takes its place. A renderer that prints an empty cell without
+        # reading this field prints the one blank this page is not allowed to have.
+        "unknown_because": unknown,
+        "absent_note": None if (rows or unknown) else f"no {cat} in {house}",
+        "summary": _summary(rows) if rows else None,
+        "devices": rows,
+    }
+
+
+def _absent(categories: list[str], labels: dict, page_types: dict, unknown_detail: dict) -> list[dict]:
+    """A category the classifier can produce but neither house holds today: named rather than silently absent, so the
+    grid's row count is a fact about the houses and not about the classifier's vocabulary."""
+    return [{"category": c, "label": labels[c],
+             "page_types": page_types.get(c, []),
+             # A category absent because its gateway was dark is not absent; it is unknown, and says so here too.
+             "unknown_because": (f"the gateway that reports this category did not answer: {unknown_detail[c]}"
+                                 if c in unknown_detail else None)}
+            for c in categories]
+
+
 def build(read=True, houses=homes.NAMES, include_gateway_children=True):
     """One row per category present in any home, each with a side per home.
 
@@ -343,21 +396,7 @@ def build(read=True, houses=homes.NAMES, include_gateway_children=True):
     by_cat = {c: [d for d in devices if d.get("type") == c] for c in present}
 
     if read:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=READ_WORKERS) as pool:
-            futures = {pool.submit(_read_one, d, types): d for d in devices}
-            read_rows = {}
-            for f in concurrent.futures.as_completed(futures, timeout=READ_TIMEOUT_SECONDS * 4):
-                d = futures[f]
-                try:
-                    read_rows[d["key"]] = f.result()
-                except Exception as e:
-                    logger.exception("grid: build")
-                    row = _structure_only(d)
-                    row["unread"] = f"{type(e).__name__}: {e}"
-                    row["unread_scope"] = "device"
-                    read_rows[d["key"]] = row
-                else:
-                    _remember(read_rows[d["key"]])
+        read_rows = _read_all(devices, types)
     else:
         read_rows = {
             d["key"]: _structure_only(d) for d in devices
@@ -369,25 +408,7 @@ def build(read=True, houses=homes.NAMES, include_gateway_children=True):
         sides = {}
         for house in houses:
             rows = [read_rows[d["key"]] for d in by_cat[cat] if d.get("house") == house]
-            detail = unknown_detail.get(cat)
-            unknown = None if rows or not detail else (
-                f"the gateway that reports this category did not answer, so whether "
-                f"{house} holds any is not known: {detail}")
-            sides[house] = {
-                # A category present in one house says so EXPLICITLY rather than omitting
-                # the row. An absent cell and an unreachable one must not look
-                # the same — that is the same rule the register applies to devices.
-                "present": bool(rows),
-                # ... and an UNKNOWN cell is neither of those. When the gateway that would
-                # have reported this category did not answer, "no shade in this home" is not a fact
-                # about the house, it is the absence of an answer — so the claim is withdrawn
-                # and the reason takes its place. A renderer that prints an empty cell without
-                # reading this field prints the one blank this page is not allowed to have.
-                "unknown_because": unknown,
-                "absent_note": None if (rows or unknown) else f"no {cat} in {house}",
-                "summary": _summary(rows) if rows else None,
-                "devices": rows,
-            }
+            sides[house] = _side(cat, house, rows, unknown_detail.get(cat))
         out.append({
             "category": cat,
             "label": labels.get(cat, cat),
@@ -401,10 +422,6 @@ def build(read=True, houses=homes.NAMES, include_gateway_children=True):
             "houses": sides,
         })
 
-    # A category the classifier can produce but neither house holds today. Named rather than
-    # silently absent, so the grid's row count is a fact about the houses and not about the
-    # classifier's vocabulary.
-    declared = sorted(set(labels) - set(present))
     return {
         "generated_at": _now(),
         "houses": list(houses),
@@ -417,14 +434,6 @@ def build(read=True, houses=homes.NAMES, include_gateway_children=True):
         # `not-owner`, and the server that owns them has their readings.
         "another_servers": gateway_members.another_servers(),
         "categories": out,
-        "declared_but_absent": [{"category": c, "label": labels[c],
-                                 "page_types": page_types.get(c, []),
-                                 # A category absent because its gateway was dark is not
-                                 # absent; it is unknown, and says so here too.
-                                 "unknown_because": (
-                                     f"the gateway that reports this category did not "
-                                     f"answer: {unknown_detail[c]}"
-                                     if c in unknown_detail else None)}
-                                for c in declared],
+        "declared_but_absent": _absent(sorted(set(labels) - set(present)), labels, page_types, unknown_detail),
         "freshness_vocabulary": FRESHNESS,
     }
