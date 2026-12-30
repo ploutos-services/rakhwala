@@ -21,9 +21,7 @@ THE RULES:
                   requests; its thread is joined at it and the attempt is failed by name. A
                   landing from an abandoned flight is dropped and counted (its generation).
     one-shots     a process with no started thread. One that calls a hold for itself reads it
-                  once, under the budget, and holds what it read; one that calls a hold with
-                  nothing seeded and must not read (the `register` job's reach read) calls
-                  `wait_until_held(budget)`: one flight, refused by name past the budget.
+                  once, under the budget, and holds what it read.
     seeded        a hold seeded at `inf` (the seeded-store tests) starts no thread.
 
 EVERY HOLD DECLARES FOUR NUMBERS of its own module: `ttl`, `budget`, a period `floor` at least the
@@ -321,15 +319,4 @@ class Held:
                 box.update(abandoned=True, ok=True)
                 done.set()
             self._landed.notify_all()
-        return rows
-
-    def wait_until_held(self, budget: float | None = None) -> dict[str, list[dict[str, typing.Any]]]:
-        """For a one-shot that calls a hold with nothing seeded: one flight, refused by name
-        past the budget."""
-        rows = self.rows
-        if rows is None:
-            _ok, err = self._fly(budget)
-            rows = self.rows
-            if rows is None:
-                raise self._unavailable(f"was not held within {budget or self.budget}s: {err}")
         return rows

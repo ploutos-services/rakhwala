@@ -4,7 +4,6 @@
     health lists the hold `warming` with `attempt N` until the stub answers, then it holds
   * with the stub failing once after a hold, the loop's next attempt lands, and no caller started
     a read
-  * `wait_until_held` waits its budget once and is refused by name past it
   * a hold whose reader never returns is failed at its own deadline; a flight abandoned there that
     lands later changes no held row and is counted
   * every hold's numbers — ttl, budget, floor, period, requests per period and a day — and its
@@ -97,18 +96,7 @@ check("the loop's next attempt lands", h.last_error is None and h.get() == ["row
       str(h.state()))
 h.stop()
 
-# ── wait_until_held: one flight, refused by name past its budget ───────────────────────────────
 store_cache.SERVING["on"] = False
-stub2 = Stub()
-h2 = hold(stub2, name="suite-oneshot")
-try:
-    h2.wait_until_held(0.2)
-    got = None
-except RuntimeError as e:
-    got = str(e)
-check("wait_until_held against a store that does not answer is refused by name",
-      bool(got) and "was not held within" in got and stub2.calls == 1, f"{got} / {stub2.calls}")
-
 # ── a hold whose reader never returns is failed at its own deadline; the late landing ────────
 stub3 = Stub()
 stub3.hang = True
