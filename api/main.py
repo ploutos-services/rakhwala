@@ -26,6 +26,7 @@ import doors_state
 import fastapi
 import fastapi.routing
 import ownership
+import refusals
 import register_publish
 import standing
 import store_cache
@@ -214,7 +215,10 @@ async def health() -> typing.Any:
 
 @app.get("/v1/devices", dependencies=[door_app.ANYONE], response_model=None)
 async def devices() -> typing.Any:
-    return catalog.build()
+    try:
+        return catalog.build()
+    except (refusals.Unreachable, refusals.NotConfigured) as e:
+        return door_app._composition_503(e)
 
 
 # EVERY FILE OF DOORS HANGS ITS OWN ON THE APP WHEN IT IS READ. One that hung none would leave doors unanswered in silence.

@@ -390,7 +390,7 @@ def _ceilings(reach: typing.Any, devs: list[dict[str, typing.Any]], drivers: dic
         return out
     try:
         types = {t["type"]: t for t in register.device_types()}
-    except (refusals.Unreachable, refusals.NotConfigured, register_store_unavailable()):
+    except (refusals.Unreachable, refusals.NotConfigured):
         return out              # nothing held to compute from: no ceilings served, none guessed
     for d in devs:
         for r in d.get("routes") or []:
@@ -406,11 +406,6 @@ def _ceilings(reach: typing.Any, devs: list[dict[str, typing.Any]], drivers: dic
                                       drv.get("session") in ("held", "held-loop"))
                 out[key] = got if got is not None else "absent"
     return dict(sorted(out.items()))
-
-
-def register_store_unavailable() -> type[Exception]:
-    import register_store
-    return register_store.StoreUnavailable
 
 
 def _pushed_event(reach: 'reaches.Reach', oid: int, value: float, at: float) -> None:

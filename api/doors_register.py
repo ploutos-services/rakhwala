@@ -135,17 +135,17 @@ async def register_endpoints() -> typing.Any:
 
 @door_app.app.get("/v1/register/device_types", dependencies=[door_app.ANYONE], response_model=None)
 async def register_device_types() -> dict[str, typing.Any]:
-    return {"device_types": register.device_types()}
+    return _from_store("device_types", register.device_types)
 
 
 @door_app.app.get("/v1/register/drivers", dependencies=[door_app.ANYONE], response_model=None)
 async def register_drivers() -> dict[str, typing.Any]:
-    return {"drivers": register.drivers()}
+    return _from_store("drivers", register.drivers)
 
 
 @door_app.app.get("/v1/register/knowledge", dependencies=[door_app.ANYONE], response_model=None)
 async def register_knowledge() -> dict[str, typing.Any]:
-    return {"knowledge": register.knowledge()}
+    return _from_store("knowledge", register.knowledge)
 
 
 @door_app.app.get("/v1/grid", dependencies=[door_app.ANYONE], response_model=None)

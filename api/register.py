@@ -101,20 +101,28 @@ def services() -> list[dict[str, typing.Any]]:
 # there must not be one: a compose that silently finds nothing is worse than the refusal
 # register_store raises by name.
 
+def _curated(reader: collections.abc.Callable[..., typing.Any]) -> typing.Any:
+    """A hold with nothing in it yet is a refusal every door answers 503 to, never a crash."""
+    try:
+        return reader()
+    except register_store.StoreUnavailable as e:
+        raise refusals.Unreachable(str(e)) from e
+
+
 def device_types() -> list[dict[str, typing.Any]]:
-    return register_store.device_types()
+    return _curated(register_store.device_types)
 
 
 def drivers() -> list[dict[str, typing.Any]]:
-    return register_store.drivers()
+    return _curated(register_store.drivers)
 
 
 def knowledge() -> list[dict[str, typing.Any]]:
-    return register_store.knowledge()
+    return _curated(register_store.knowledge)
 
 
 def _overlay() -> typing.Any:
-    return register_store.overlay()
+    return _curated(register_store.overlay)
 
 
 def _classifier() -> dict[str, typing.Any]:

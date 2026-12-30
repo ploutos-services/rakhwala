@@ -718,5 +718,19 @@
   "from": "    folder = (os.environ.get(\"RAKHWALA_VERDICT_DIR\") or \"\").strip() or tempfile.gettempdir()\n",
   "to": "    folder = tempfile.gettempdir()\n",
   "red": "the sign-in's stamp lies in the folder that a restart leaves"
+ },
+ {
+  "test": "tests-nothing-held-yet.py",
+  "file": "api/register.py",
+  "from": "    except register_store.StoreUnavailable as e:\n",
+  "to": "    except KeyError as e:\n",
+  "red": "/v1/register/devices answers"
+ },
+ {
+  "test": "tests-nothing-held-yet.py",
+  "file": "api/doors_register.py",
+  "from": "    return _from_store(\"drivers\", register.drivers)\n",
+  "to": "    return {\"drivers\": register.drivers()}\n",
+  "red": "/v1/register/drivers answers"
  }
 ]
