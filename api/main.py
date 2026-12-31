@@ -8,7 +8,8 @@ read from the store. This assembles them and states which is which.
 
 The other doors are in doors_register, doors_estate and doors_state.
 
-No login for the reads. That is a decision, not an absence: every door names who may use it (who_may.py).
+Every door names who may use it (who_may.py). A read that says something of the homes is for a caller with a name; how this
+server is, and the kinds of device there are, is for anybody.
 """
 
 import asyncio
@@ -213,7 +214,7 @@ async def health() -> typing.Any:
     return actuator.health()
 
 
-@app.get("/v1/devices", dependencies=[door_app.ANYONE], response_model=None)
+@app.get("/v1/devices", dependencies=[door_app.READER], response_model=None)
 async def devices() -> typing.Any:
     try:
         return catalog.build()

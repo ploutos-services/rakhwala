@@ -20,7 +20,7 @@ def readings(out: Out, ask: collections.abc.Callable[[], dict] | None = None) ->
     try:
         return (ask or door.state)()
     except door.NotConfigured as e:
-        out(f"FAIL  env:RAKHWALA_API_BIND  {e}")
+        out(f"FAIL  env:RAKHWALA_API_SOCKET  {e}")
     except door.Unreachable as e:
         out(f"FAIL  door  {e}")
     except door.Refused as e:

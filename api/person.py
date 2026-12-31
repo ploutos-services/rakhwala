@@ -1,4 +1,4 @@
-"""A person's act at `/v1/act`.
+"""A person's act at `/v1/act`, and a person's read.
 
 A front end carries the signed-in person: it exchanges the person's door token for one addressed to
 `rakhwala` and presents it as `Authorization: Bearer <token>`. This module decides whether that
@@ -10,7 +10,7 @@ THE CHECKS, in order, each refusing with a sentence naming which failed:
   3. the signature verifies against the key of that `kid`, from the JWKS the CONFIGURED issuer's
      discovery document names (`jwks_uri`) — never an address the token supplies;
   4. `iss` equals the configured issuer, `aud` contains `rakhwala`, `exp` is in the future;
-  5. `resource_access.rakhwala.roles` holds `operator`.
+  5. `resource_access.rakhwala.roles` holds a role the door asks for: `operator` to command, `operator` or `viewer` to read.
 Admitted, the identity is `person:<preferred_username>`.
 
 THE WORLD WALL IS THE ISSUER. Each world's door realm is its own issuer, so a token from another
@@ -35,6 +35,7 @@ logger = fault_log.logger
 ISSUER_ENV = "RAKHWALA_OIDC_ISSUER"
 AUDIENCE = "rakhwala"
 ROLE = "operator"
+READERS = (ROLE, "viewer")     # who may read; a viewer commands nothing
 KEYS_SECONDS = 3600          # where RAKHWALA_SIGN_IN_KEYS_SECONDS is unset
 FETCH_TIMEOUT_SECONDS = 10
 
@@ -119,7 +120,7 @@ def _rsa_verify(n: int, e: int, sig: bytes, signed: bytes) -> bool:
     return em == expected
 
 
-def admit(authorization: str, now: float | None = None) -> str:
+def admit(authorization: str, now: float | None = None, may: tuple[str, ...] = (ROLE,)) -> str:
     """`person:<preferred_username>` for a bearer that admits a person, else NotAdmitted."""
     iss = issuer()
     if not iss:
@@ -155,8 +156,8 @@ def admit(authorization: str, now: float | None = None) -> str:
     if not isinstance(exp, (int, float)) or exp <= (time.time() if now is None else now):
         raise NotAdmitted("the token has expired")
     roles = (((claims.get("resource_access") or {}).get(AUDIENCE) or {}).get("roles")) or []
-    if ROLE not in roles:
-        raise NotAdmitted(f"the person holds no {ROLE!r} role on client {AUDIENCE!r}")
+    if not set(may) & set(roles):
+        raise NotAdmitted(f"the person holds no {' or '.join(map(repr, may))} role on client {AUDIENCE!r}")
     who = (claims.get("preferred_username") or "").strip()
     if not who:
         raise NotAdmitted("the token names no preferred_username")

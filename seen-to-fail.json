@@ -318,8 +318,8 @@
  {
   "test": "tests-person-act.py",
   "file": "api/person.py",
-  "from": "    if ROLE not in roles:\n",
-  "to": "    if ROLE in roles:\n",
+  "from": "    if not set(may) & set(roles):\n",
+  "to": "    if set(may) & set(roles):\n",
   "red": "a token with operator is admitted",
   "rule": [
    "a person's word",
@@ -329,7 +329,7 @@
  {
   "test": "tests-person-act.py",
   "file": "api/person.py",
-  "from": "    if ROLE not in roles:\n",
+  "from": "    if not set(may) & set(roles):\n",
   "to": "    if False:\n",
   "red": "no operator role is refused",
   "rule": [
@@ -510,7 +510,7 @@
   "file": "api/who_may.py",
   "from": "async def anyone() -> None:",
   "to": "async def anyone(x_word: str = fastapi.Header()) -> None:",
-  "red": "anyone at all at GET /v1/register/houses is let in",
+  "red": "anyone at all at GET /v1/register/schema is let in",
   "rule": [
    "anyone",
    "lets in"
@@ -732,5 +732,76 @@
   "from": "    return _from_store(\"drivers\", register.drivers)\n",
   "to": "    return {\"drivers\": register.drivers()}\n",
   "red": "/v1/register/drivers answers"
+ },
+ {
+  "test": "tests-reads-need-a-name.py",
+  "file": "api/who_may.py",
+  "from": "        if refused is None:\n            return identity\n",
+  "to": "        if refused is not None:\n            return identity\n",
+  "red": "this application, from its own world reads at each of the 22 doors, and is not written down",
+  "rule": [
+   "reader",
+   "lets in"
+  ]
+ },
+ {
+  "test": "tests-reads-need-a-name.py",
+  "file": "api/who_may.py",
+  "from": "    if not reads.watching():\n",
+  "to": "    if False:\n",
+  "red": "nobody is refused at each",
+  "rule": [
+   "reader",
+   "refuses"
+  ]
+ },
+ {
+  "test": "tests-reads-need-a-name.py",
+  "file": "api/who_may.py",
+  "from": "_SIGN_IN, person.admit, authorization, None, person.READERS)",
+  "to": "_SIGN_IN, person.admit, authorization)",
+  "red": "a person who only looks reads at each of the 22 doors, and is not written down"
+ },
+ {
+  "test": "tests-reads-need-a-name.py",
+  "file": "api/ownership.py",
+  "from": "        return f\"{who}@{world} is of another world; this instance is {mine!r}\"\n    return None\n",
+  "to": "        return None\n    return None\n",
+  "red": "a reader of another world is refused at each"
+ },
+ {
+  "test": "tests-reads-need-a-name.py",
+  "file": "api/reads.py",
+  "from": "    if who in _said:\n",
+  "to": "    if False:\n",
+  "red": "one line for the hour, and it says from where, over what, which door, who and why"
+ },
+ {
+  "test": "tests-reads-need-a-name.py",
+  "file": "api/reads.py",
+  "from": "client[0] == \"entry\"",
+  "to": "client[0]",
+  "red": "at the open listener an address that is typed is not believed"
+ },
+ {
+  "test": "tests-reads-need-a-name.py",
+  "file": "api/start.py",
+  "from": "(reads.setting, \"RAKHWALA_READS\")",
+  "to": "(str, \"RAKHWALA_READS\")",
+  "red": "None is refused by the setting's name"
+ },
+ {
+  "test": "tests-reads-need-a-name.py",
+  "file": "api/reaches.py",
+  "from": "\"last_error\": self._told_to_anybody(),",
+  "to": "\"last_error\": self.last_error,",
+  "red": "no key and no hardware address is on it"
+ },
+ {
+  "test": "tests-reads-need-a-name.py",
+  "file": "api/owner.py",
+  "from": "        self.reach.failed_keys.add(key)\n",
+  "to": "",
+  "red": "a device that failed before it was ever read is not named either"
  }
 ]

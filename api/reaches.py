@@ -29,6 +29,7 @@ import collections.abc
 import concurrent.futures
 import datetime
 import logging
+import re
 import threading
 import time
 import typing
@@ -161,8 +162,11 @@ class Pool:
 
 # ── one reach ────────────────────────────────────────────────────────────────────────────────
 
+_HARDWARE_ADDRESS = re.compile(r"(?i)(?:mac:)?\b[0-9a-f]{2}(?::[0-9a-f]{2}){5}\b")
+
+
 class Told:
-    """An error's text on a reach. Health serves it to anybody, so it is kept without a credential."""
+    """An error's text on a reach. Health serves it to anybody, so it is kept without a credential, and served without a device."""
 
     def __set_name__(self, owner: type, name: str) -> None:
         self.name = "_" + name
@@ -201,6 +205,7 @@ class Reach:
         self.period: float | None = None
         self.state = "warming"
         self.last_error = None
+        self.failed_keys: set[str] = set()   # each device whose exchange has failed, for `_told_to_anybody`
         self.started_at: float | None = None
         self._prev_answered: bool | None = None
         self._stop = False
@@ -361,22 +366,30 @@ class Reach:
             return "failed"
         return self.state
 
+    def _told_to_anybody(self) -> str | None:
+        """The last error for the open health page: the reason stays, the device it is about is not named."""
+        text = self.last_error
+        if not text:
+            return text
+        for key in sorted({k for k, _driver in self.readings} | set(self.meta) | self.asleep | self.failed_keys, key=len, reverse=True):
+            text = text.replace(key, "a device")
+        return _HARDWARE_ADDRESS.sub("a device", text)
+
     def health(self) -> dict[str, typing.Any]:
         return {"reach": self.key, "state": self.verdict(), "period": self.period,
                 "cycle_seconds": None if self.cycle_seconds is None
                 else round(self.cycle_seconds, 3),
                 "cycles": self.cycles, "depth": self.depth, "admitted": self.admitted,
-                "last_error": self.last_error,
+                "last_error": self._told_to_anybody(),
                 "session": ("held" if self.session is not None else None),
                 "token_wait_until": (now_iso(self.wait_until) if self.waiting() else None),
                 "sign_in_floor_until": (now_iso(self.floor_until) if self.floor_until
                                         and self.floor_until > time.time() else None),
                 "sign_ins": self.sign_ins, **({"stream": self.stream} if self.stream else {}),
-                # A `meta` FIELD WHOSE IDENTITY READ HAS NOT ANSWERED: named here so
-                # `--check` names it while it is re-read on each answering cycle.
-                "meta_unanswered": sorted(k for k, m in self.meta.items()
-                                          if not m.get("answered")),
-                "asleep": sorted(self.asleep),
+                # A `meta` FIELD WHOSE IDENTITY READ HAS NOT ANSWERED, and a device that sleeps: how many, and never
+                # which, for this page is open to anybody.
+                "meta_unanswered": sum(not m.get("answered") for m in self.meta.values()),
+                "asleep": len(self.asleep),
                 **({"listing_houses": self.listing_houses}
                    if self.listing_houses is not None else {}),
                 **({"ceilings": self.ceilings} if self.ceilings else {}),

@@ -60,7 +60,7 @@ async def _forward_fresh(key: str) -> typing.Any:
         raise fastapi.HTTPException(status_code=503, detail=str(e))
 
 
-@door_app.app.get("/v1/state", dependencies=[door_app.ANYONE], response_model=None)
+@door_app.app.get("/v1/state", dependencies=[door_app.READER], response_model=None)
 async def keyless_state() -> typing.Any:
     """`state()` with no key: every held reading of every device with its `as_of`,
     from memory, paying no vendor — the partial shape: each lost family named with its reason,
@@ -83,7 +83,7 @@ async def keyless_state() -> typing.Any:
         return door_app._composition_503(e)
 
 
-@door_app.app.get("/v1/attention", dependencies=[door_app.ANYONE], response_model=None)
+@door_app.app.get("/v1/attention", dependencies=[door_app.READER], response_model=None)
 async def attention_calls() -> typing.Any:
     """The devices whose own held readings say they need a person, each with why in plain words. From memory, paying no vendor."""
     import attention
@@ -97,9 +97,9 @@ async def attention_calls() -> typing.Any:
     return attention.calls(rows, state)
 
 
-@door_app.app.get("/v1/state/by-key/{key:path}", dependencies=[door_app.ANYONE], response_model=None)
+@door_app.app.get("/v1/state/by-key/{key:path}", dependencies=[door_app.READER], response_model=None)
 async def device_state_by_key(key: str, fresh: bool = False, driver: str | None = None) -> typing.Any:
-    """One key's held reading, anonymous. `fresh=true` is refused
+    """One key's held reading. `fresh=true` is refused
     `bad-parameter`: the fresh read is the identity family `GET /v1/act/by-key/{key}`.
     `driver=<driver>` serves ONE ROUTE's held reading as it is, with that route's own meaning —
     `state(key, driver=…)`, held, no vendor paid."""
@@ -127,7 +127,7 @@ async def device_state_by_key(key: str, fresh: bool = False, driver: str | None 
         return door_app._composition_503(e)
 
 
-@door_app.app.get("/v1/state/{device_name}", dependencies=[door_app.ANYONE], response_model=None)
+@door_app.app.get("/v1/state/{device_name}", dependencies=[door_app.READER], response_model=None)
 async def device_state(device_name: str) -> typing.Any:
     try:
         return readings.state(device_name)
@@ -152,7 +152,7 @@ async def read_state_by_key(key: str, floor: str = "",
 @door_app.app.get("/v1/act/{device_name}", response_model=None)
 async def read_state(device_name: str, floor: str = "", _identity: str = fastapi.Depends(who_may.fresh_read)) -> typing.Any:
     """`state(key, fresh=true)` by name — the fresh read alone; a device's
-    held read is the anonymous `/v1/state/{device}`. A no-reach
+    held read is `/v1/state/{device}`. A no-reach
     instance answers `not-owner` before admission; it forwards by key alone."""
     try:
         device = lookup.find_device(device_name)

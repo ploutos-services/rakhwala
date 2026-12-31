@@ -9,6 +9,8 @@ settings, `homes.json`, and no home's name in the source.
     templates     what every member of a gateway is given: its type, the gateway it is reached through,
                   and its route
     credentials   for each kind of login, {the label a route names: the variables that carry it}
+    readers       the programs that may read what the homes hold, by the name in their certificate, each
+                  from this server's own world; without it, rakhwala's own programs and its people alone
     vendor_apps   the keys of a vendor's own app, which its cloud asks for and this source does not
                   carry; a vendor that is not here is one this home does not reach
 
@@ -47,6 +49,8 @@ def load(path: typing.Any = PATH) -> dict[str, typing.Any]:
     missing = [p for p in PARTS if p not in said]
     if missing:
         raise BadSettings(f"{path} does not carry " + ", ".join(missing))
+    if not isinstance(said.get("readers", []), list) or not all(isinstance(r, str) and r for r in said.get("readers", [])):
+        raise BadSettings(f"{path}: `readers` is a list of programs' names")
     names = [h.get("name") for h in said["homes"]]
     for h in said["homes"]:
         if not h.get("zone"):

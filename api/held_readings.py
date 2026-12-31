@@ -154,7 +154,7 @@ def _members_cell(device: dict[str, typing.Any], routes: list[dict[str, typing.A
 
 def route_state(device: typing.Any, driver_name: str) -> dict[str, typing.Any]:
     """`state(key, driver=<driver>)`: ONE ROUTE's held reading as it is — the
-    fields that route's driver carries for the type, each (value, as_of, source) — anonymous,
+    fields that route's driver carries for the type, each (value, as_of, source) —
     held, no vendor paid. The read `record` makes for the device-layer half."""
     import refusals
     import register

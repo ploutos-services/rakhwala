@@ -6,6 +6,7 @@ import urllib.error
 import urllib.request
 
 import environment
+import front
 import keep
 import keep_wire
 
@@ -108,17 +109,17 @@ def reach(rows: Rows, r: Row) -> None:
     rows.row("reach:" + str(r.get("reach")), p is None or c <= p,
              "cycle {:.1f}s, period {}, {}, depth {}".format(c, (f"{p}s") if p is not None else "underived", r.get("state"),
                 r.get("depth")))
-    for k in r.get("meta_unanswered") or []:
-        rows.row("meta:" + k, True, "its identity read has not answered; re-read on "
-                 "each answering cycle of {} until it does".format(r.get("reach")))
+    if r.get("meta_unanswered"):
+        rows.row("meta:" + str(r.get("reach")), True, "{} device(s) whose identity read has not answered; re-read on "
+                 "each answering cycle until it does".format(r.get("meta_unanswered")))
     undeclared = r.get("undeclared") or {}
     if undeclared:
         rows.row("undeclared:" + str(r.get("reach")), True,
                  "{} undeclared served key(s), dropped: {}".format(int(sum(len(v) for v in undeclared.values())),
                     "; ".join(f"{t}: {', '.join(v)}" for t, v in undeclared.items())[:200]))
-    for k in r.get("asleep") or []:
-        rows.row("asleep:" + k, True, "asleep — its LAN route went unanswered on {}, "
-                 "which a device that sleeps is not red for".format(r.get("reach")))
+    if r.get("asleep"):
+        rows.row("asleep:" + str(r.get("reach")), True, "{} device(s) asleep: the LAN route went unanswered, "
+                 "which a device that sleeps is not red for".format(r.get("asleep")))
     if "history-behind" in r:
         history(rows, r)
     # EACH ACTION'S CEILINGS ON THE REACH: the span, the reach's ceiling with
@@ -250,8 +251,8 @@ def doors(rows: Rows, base: str, warming: str | None) -> None:
                    "/v1/devices"))):
         started = time.monotonic()
         try:
-            with urllib.request.urlopen(base + path,
-                                        timeout=CONSUMER_TIMEOUT_SECONDS) as r:
+            with urllib.request.urlopen(base + path, timeout=CONSUMER_TIMEOUT_SECONDS,
+                                        context=front.identity_context()) as r:
                 r.read(1)
             took = time.monotonic() - started
         except Exception as e:

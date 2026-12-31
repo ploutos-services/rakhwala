@@ -81,8 +81,10 @@ def _owners_own(env: Mapping[str, str], needs: list[dict]) -> list[str]:
                        f"placement; it is never inferred")
     import history
     import person
+    import reads
     for read, need in ((history.queue_cycles, "HISTORY_QUEUE_CYCLES"),
-                       (person.keys_seconds, "RAKHWALA_SIGN_IN_KEYS_SECONDS")):
+                       (person.keys_seconds, "RAKHWALA_SIGN_IN_KEYS_SECONDS"),
+                       (reads.setting, "RAKHWALA_READS")):
         try:
             read(env.get(need))
         except ValueError as e:

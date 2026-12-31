@@ -1,10 +1,9 @@
 """The logic's door client — `state()` and `act()` over HTTP at its own instance's door.
 
-THE DOOR IS SPLIT BY VERB. The reads — keyless `state()`, the partial pair,
-`/actuator/health`, each an anonymous family — go to the instance's loopback listener, the address
-`RAKHWALA_API_BIND` names. An act goes to the identity socket at `RAKHWALA_API_SOCKET`, where this
-process is admitted by its uid and presents nothing. A rule acts BY KEY, and the door resolves the
-key before its name arm.
+WHAT ASKS FOR A NAME GOES TO THE SOCKET. Keyless `state()`, the partial pair and every act go to the
+identity socket at `RAKHWALA_API_SOCKET`, where this process is admitted by its uid and presents
+nothing. `/actuator/health` is open and is read at the instance's loopback listener, the address
+`RAKHWALA_API_BIND` names. A rule acts BY KEY, and the door resolves the key before its name arm.
 
 THE SOCKET'S REFUSAL OF A PEER IS A WRITTEN ANSWER NAMED `not-admitted`, and it is classed by that
 name alone (`refused`, retry `never`). Every transport failure is unanswered, retried on
@@ -91,7 +90,7 @@ def socket_path() -> str:
     v = (os.environ.get("RAKHWALA_API_SOCKET") or "").strip()
     if not v:
         raise NotConfigured("RAKHWALA_API_SOCKET is not set — the instance's identity socket is "
-                            "this rule's door for its acts")
+                            "this rule's door for its reads and its acts")
     return v
 
 
@@ -170,10 +169,23 @@ def _get(path: str, kind: str, timeout: int = READ_TIMEOUT_SECONDS) -> typing.An
         raise Unreachable(f"the door at {url} did not answer: {e}") from e
 
 
+def _read(path: str, kind: str, timeout: int = READ_TIMEOUT_SECONDS) -> typing.Any:
+    """One read at the identity socket: the parsed body, Refused with the door's own reason, or Unreachable."""
+    COUNTS[kind] += 1
+    status, phrase, raw = _at_socket("GET", path, timeout=timeout)
+    if status != 200:
+        reason, detail = _detail(raw)
+        raise Refused(status, NOT_ADMITTED if phrase == NOT_ADMITTED else reason or f"http-{status}", detail)
+    try:
+        return json.loads(raw or "{}")
+    except ValueError as e:
+        raise Unreachable(f"the identity socket answered {path} with no JSON: {e}") from e
+
+
 def state(timeout: int = READ_TIMEOUT_SECONDS) -> dict[str, typing.Any]:
     """Keyless `state()`: {"readings": {key: {field: cell}}, "lost": [...]} — every held
     reading of every device, a lost family's keys served `(null, null, "<family>: <reason>")`."""
-    return _get("/v1/state", "state", timeout=timeout)
+    return _read("/v1/state", "state", timeout=timeout)
 
 
 def health(timeout: int = READ_TIMEOUT_SECONDS) -> dict[str, typing.Any]:
@@ -182,7 +194,7 @@ def health(timeout: int = READ_TIMEOUT_SECONDS) -> dict[str, typing.Any]:
 
 def partial(timeout: int = READ_TIMEOUT_SECONDS) -> tuple[list[dict[str, typing.Any]], list[typing.Any]]:
     """The partial pair: (the rows that composed, each lost family with its reason)."""
-    got = _get("/v1/register/partial", "composition", timeout=timeout)
+    got = _read("/v1/register/partial", "composition", timeout=timeout)
     return got.get("devices") or [], got.get("lost") or []
 
 
@@ -268,7 +280,8 @@ def act(key: str, verb: str, params: dict[str, typing.Any] | None = None, by: st
 
 def socket_row(out: collections.abc.Callable[..., typing.Any]) -> bool:
     """Each logic `--check`'s socket row: one request that moves nothing, `GET
-    /actuator/health` at the socket, graded on admission alone. Returns whether it is green."""
+    /actuator/health` at the socket, graded on admission alone; then the same at the loopback listener, where an act
+    asks for its ceiling. Returns whether both are green."""
     try:
         socket_path()
     except NotConfigured as e:
@@ -284,6 +297,16 @@ def socket_row(out: collections.abc.Callable[..., typing.Any]) -> bool:
         out(f"FAIL  socket  {NOT_ADMITTED} — the identity socket refused this process's uid")
         return False
     out(f"ok    socket  admitted — GET /actuator/health answered {status}")
+    try:
+        health()
+    except NotConfigured as e:
+        out(f"FAIL  env:RAKHWALA_API_BIND  {e}")
+        return False
+    except Unreachable as e:
+        out(f"FAIL  door  owner-unreachable — {e}")
+        return False
+    except Refused as e:   # it answers, and an api that is starting says 503
+        out(f"ok    door  answers, {e}")
     return True
 
 

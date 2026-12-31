@@ -1,7 +1,7 @@
 """The doors that read the register and the grid.
 
-They are open, like /v1/devices: rakhwala's page has no login, by decision, and the register is what the page shows. The one that names
-where the secrets are is not.
+They ask who the caller is, but for the two that hold no home's facts: the kinds of device, and the shape of the lists. The one
+that names where the secrets are is for this application alone.
 """
 import asyncio
 import collections.abc
@@ -21,7 +21,7 @@ import homes
 import request_trace
 
 
-@door_app.app.get("/v1/register", dependencies=[door_app.ANYONE], response_model=None)
+@door_app.app.get("/v1/register", dependencies=[door_app.READER], response_model=None)
 async def register_all() -> typing.Any:
     try:
         return compose.everything()
@@ -34,7 +34,7 @@ async def register_schema() -> typing.Any:
     return register.schema()
 
 
-@door_app.app.get("/v1/register/devices", dependencies=[door_app.ANYONE], response_model=None)
+@door_app.app.get("/v1/register/devices", dependencies=[door_app.READER], response_model=None)
 async def register_devices(fresh: bool = False) -> typing.Any:
     """`fresh=true`: the composition over the store's rows read now (the register job's publish,
     after its before-pass wrote); the families still compose from their held readings."""
@@ -58,14 +58,14 @@ async def register_devices(fresh: bool = False) -> typing.Any:
                       "types": u.get("categories") or []} for u in lost]}
 
 
-@door_app.app.get("/v1/register/houses", dependencies=[door_app.ANYONE], response_model=None)
+@door_app.app.get("/v1/register/houses", dependencies=[door_app.READER], response_model=None)
 async def register_houses() -> dict[str, list[dict[str, typing.Any]]]:
     """The homes, in the order pages show them: the code a device's `house` holds, what a person calls
     the home, and its position as `homes.json` writes it, or null."""
     return {"houses": homes.houses()}
 
 
-@door_app.app.get("/v1/register/partial", dependencies=[door_app.ANYONE], response_model=None)
+@door_app.app.get("/v1/register/partial", dependencies=[door_app.READER], response_model=None)
 async def register_partial() -> typing.Any:
     """THE PARTIAL PAIR: the rows that composed, and per lost family its name, its
     reason and the types it fills. For `identity`, `command-check`, `register --check` and the
@@ -89,25 +89,25 @@ def _from_store(name: str, reader: collections.abc.Callable[..., typing.Any]) ->
         raise fastapi.HTTPException(status_code=503, detail=str(e))
 
 
-@door_app.app.get("/v1/register/things", dependencies=[door_app.ANYONE], response_model=None)
+@door_app.app.get("/v1/register/things", dependencies=[door_app.READER], response_model=None)
 async def register_things() -> typing.Any:
     """Physical items with no network presence — often the larger half of a home."""
     return _from_store("things", register.things)
 
 
-@door_app.app.get("/v1/register/artefacts", dependencies=[door_app.ANYONE], response_model=None)
+@door_app.app.get("/v1/register/artefacts", dependencies=[door_app.READER], response_model=None)
 async def register_artefacts() -> typing.Any:
     """Data and documents. `writer: null` means nothing refreshes it."""
     return _from_store("artefacts", register.artefacts)
 
 
-@door_app.app.get("/v1/register/services", dependencies=[door_app.ANYONE], response_model=None)
+@door_app.app.get("/v1/register/services", dependencies=[door_app.READER], response_model=None)
 async def register_services() -> typing.Any:
     """Outside accounts the houses depend on. Never a secret — auth_ref names a vault item."""
     return _from_store("services", register.services)
 
 
-@door_app.app.get("/v1/register/networks", dependencies=[door_app.ANYONE], response_model=None)
+@door_app.app.get("/v1/register/networks", dependencies=[door_app.READER], response_model=None)
 async def register_networks() -> typing.Any:
     """The network segments that can be reached, and those established not to be."""
     return _from_store("networks", register.networks)
@@ -127,7 +127,7 @@ async def register_credentials() -> dict[str, list[dict[str, typing.Any]]]:
     return _from_store("credentials", register.credentials)
 
 
-@door_app.app.get("/v1/register/endpoints", dependencies=[door_app.ANYONE], response_model=None)
+@door_app.app.get("/v1/register/endpoints", dependencies=[door_app.READER], response_model=None)
 async def register_endpoints() -> typing.Any:
     """Doors that answer with machine-readable data, whether or not anything drives them."""
     return _from_store("endpoints", register.endpoints)
@@ -138,17 +138,17 @@ async def register_device_types() -> dict[str, typing.Any]:
     return _from_store("device_types", register.device_types)
 
 
-@door_app.app.get("/v1/register/drivers", dependencies=[door_app.ANYONE], response_model=None)
+@door_app.app.get("/v1/register/drivers", dependencies=[door_app.READER], response_model=None)
 async def register_drivers() -> dict[str, typing.Any]:
     return _from_store("drivers", register.drivers)
 
 
-@door_app.app.get("/v1/register/knowledge", dependencies=[door_app.ANYONE], response_model=None)
+@door_app.app.get("/v1/register/knowledge", dependencies=[door_app.READER], response_model=None)
 async def register_knowledge() -> dict[str, typing.Any]:
     return _from_store("knowledge", register.knowledge)
 
 
-@door_app.app.get("/v1/grid", dependencies=[door_app.ANYONE], response_model=None)
+@door_app.app.get("/v1/grid", dependencies=[door_app.READER], response_model=None)
 async def category_grid(read: bool = True) -> typing.Any:
     try:
         return grid.build(read=read)

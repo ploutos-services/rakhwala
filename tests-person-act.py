@@ -153,6 +153,7 @@ async def run():
             ("an expired token", token(exp=time.time() - 5), "expired"),
             ("no operator role", token(resource_access={"rakhwala": {"roles": ["reader"]}}),
              "operator"),
+            ("a person who may only look", token(resource_access={"rakhwala": {"roles": ["viewer"]}}), "operator"),
             ("a role on another client only", token(resource_access={"front-end": {"roles":
                                                                                 ["operator"]}}),
              "operator"),
@@ -166,6 +167,12 @@ async def run():
             check(f"ref  {label} is refused not-admitted naming it, never reaching the device",
                   code == 409 and why == "not-admitted" and word in detail and len(reached) == n,
                   r.text[:300])
+
+        # A READ takes the role `viewer` too, and no other: /v1/register is one that asks for a name (who_may.reader).
+        os.environ["RAKHWALA_READS"] = "closed"
+        for role, past in (("viewer", True), ("operator", True), ("reader", False)):
+            r = await c.get("/v1/register", headers={"Authorization": f"Bearer {token(resource_access={'rakhwala': {'roles': [role]}})}"})
+            check(f"read a person with the role {role} is {'let in' if past else 'refused'}", (r.status_code != 409) is past, r.text[:300])
 
         # A bearer is never downgraded: a forged listener header beside a bad token stays refused.
         n = len(reached)

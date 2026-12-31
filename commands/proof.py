@@ -3,17 +3,16 @@ import argparse
 import os
 import sys
 
+import front
 import ledger
 import solar_day
-
-from logic import door
 
 DOC = """Proof that users can work.
 
     rakhwala.py proof    the register at its own door; one solar_day row written back and read
 
-STEP 1, THE REGISTER: GET /v1/register/devices at this instance's own listener answers 200 with
-at least one row. STEP 2, A WRITE READ BACK: the newest solar_day row is got from the store, saved back
+STEP 1, THE REGISTER: GET /v1/register/devices at this instance's own address answers this program's
+certificate with at least one row. STEP 2, A WRITE READ BACK: the newest solar_day row is got from the store, saved back
 unchanged, and got again equal. Nothing
 changes value and no device is commanded, so it runs on every ground.
 
@@ -27,13 +26,10 @@ FIELDS = ("day", "ct", "delivered_wh", "received_wh", "delivered_counter_start",
 def register_answers() -> bool:
     """Step 1: the register's own door has a device."""
     try:
-        # THE DOOR CLIENT IS THE ONE WAY IN (tests-import-scan.py): this program imports no client.
-        rows = door._get("/v1/register/devices", "composition", timeout=30)
-        # The door answers {"devices": [...], ...} (api/main.py register_devices).
-        rows = rows.get("devices") if isinstance(rows, dict) else rows
+        rows = front.own_devices()
         ok = isinstance(rows, list) and len(rows) > 0
         print("{!s:<4} step 1 register: GET /v1/register/devices answered {} row(s)".format("ok" if ok else "FAIL", int(len(rows) if isinstance(rows, list) else 0)))
-    except (door.Refused, door.Unreachable, door.NotConfigured) as e:
+    except (front.Refused, front.Unreachable, front.NotConfigured) as e:
         ok = False
         print(f"FAIL step 1 register: GET /v1/register/devices: {str(e)[:300]}")
     return ok
@@ -64,7 +60,7 @@ def run(argv: list[str]) -> None:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.parse_args(argv)
     # EACH NEED READ BY ITS LITERAL NAME (an indirect read is invisible to the env emitter).
-    needs = (("RAKHWALA_API_BIND", os.environ.get("RAKHWALA_API_BIND")),
+    needs = (("RAKHWALA_API_URL", os.environ.get("RAKHWALA_API_URL")),
              ("KHAJANA_KEY_JOBS", os.environ.get("KHAJANA_KEY_JOBS")),   # a name, no value — pragma: allowlist secret
              ("KHAJANA_URL", os.environ.get("KHAJANA_URL")))
     missing = [n for n, v in needs if not v]

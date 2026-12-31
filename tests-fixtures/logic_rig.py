@@ -3,9 +3,9 @@
 Two stand-ins, each a real HTTP server on the loopback, so the logic is exercised through its own
 door client and its own ledger client and nothing of theirs is patched:
 
-    StubDoor    an instance's door, split by verb as the logic's is: keyless
-                `state()`, the health body (for an act's ceiling) and the partial pair at a loopback
-                port; `POST /v1/act` and `GET /actuator/health` at a unix socket. Readings and act
+    StubDoor    an instance's door, split as the logic's is: the health body (for an act's
+                ceiling) at a loopback port; keyless `state()`, the partial pair, `POST /v1/act`
+                and `GET /actuator/health` at a unix socket. Readings and act
                 answers are the test's to set; every request is counted, with the listener it
                 arrived at, and every act body kept. `refuse_peer` makes the socket write its
                 named refusal before reading the header; `close_unanswered` closes it unanswered.
@@ -94,18 +94,10 @@ class _DoorHandler(_Handler):
         rig.requests.append(("GET", path))
         if rig.down:
             return self._send(503, {"detail": "suite: the door is down"})
-        if path == "/v1/state":
-            rig.counts["state"] += 1
-            if rig.state_down:
-                return self._send(503, {"detail": "suite: state() is down"})
-            return self._send(200, {"readings": rig.readings, "lost": rig.lost})
         if path == "/actuator/health":
             rig.counts["health"] += 1
             return self._send(200, rig.health)
-        if path == "/v1/register/partial":
-            rig.counts["partial"] += 1
-            return self._send(200, {"devices": rig.devices, "lost": rig.lost})
-        return self._send(404, {"detail": "suite: no such door"})
+        return self._send(409, {"detail": {"accepted": False, "reason": "not-admitted", "detail": "suite: a read of the homes is the socket's"}})
 
     def do_POST(self):
         return self._send(404, {"detail": "suite: an act is the socket's"})
@@ -116,7 +108,7 @@ REFUSAL = (b"HTTP/1.1 403 not-admitted\r\ncontent-type: application/json\r\n"
 
 
 class _SocketHandler(_Handler):
-    """The identity socket's half: acts, and the check's one health read."""
+    """The identity socket's half: the reads of the homes, the acts, and the check's one health read."""
 
     def address_string(self):
         return "unix"
@@ -140,7 +132,17 @@ class _SocketHandler(_Handler):
         if path == "/actuator/health":
             rig.counts["socket_health"] += 1
             return self._send(200, rig.health)
-        return self._send(404, {"detail": "suite: the socket serves acts and health"})
+        if rig.down:
+            return self._send(503, {"detail": "suite: the door is down"})
+        if path == "/v1/state":
+            rig.counts["state"] += 1
+            if rig.state_down:
+                return self._send(503, {"detail": "suite: state() is down"})
+            return self._send(200, {"readings": rig.readings, "lost": rig.lost})
+        if path == "/v1/register/partial":
+            rig.counts["partial"] += 1
+            return self._send(200, {"devices": rig.devices, "lost": rig.lost})
+        return self._send(404, {"detail": "suite: no such door"})
 
     def do_POST(self):
         rig = self.server.rig

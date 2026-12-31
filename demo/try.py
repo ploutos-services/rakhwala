@@ -27,8 +27,10 @@ def signed_in(who: typing.Any) -> typing.Any:
         return json.load(r)["token"]
 
 
-print("the devices of the home, from its bridge, its gateway and devices.json")
-said = ask("/v1/register/devices")
+print("a read from nobody is refused")
+print("  " + json.dumps(ask("/v1/register/devices", status=409))[:200])
+print("\nthe devices of the home, from its bridge, its gateway and devices.json, for a resident")
+said = ask("/v1/register/devices", token=signed_in("resident"))
 devices = said if isinstance(said, list) else said.get("devices") or said.get("data")
 for d in devices:
     print(f"  {d['name']:16} {d['type']:12} {d.get('room') or ''}")

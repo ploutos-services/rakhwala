@@ -46,7 +46,8 @@ The demo's store and sign-in are pretend too. A home that is kept needs the real
     POST /v1/act                      {"device": "Hall lamp", "verb": "on"}
 
 `/v1/act` wants to know who asks: a program by its certificate, a person by a token from your sign-in, with the role `operator` on the client `rakhwala`.
-The readings are open to whoever can reach the server, so put it behind your own proxy. [api/ACT-API.md](api/ACT-API.md) has every field and every refusal.
+Who reads is asked the same way: a person with the role `viewer` may look and command nothing, and `homes.json` names the programs in `readers`. To add
+that to a home that runs already, set `RAKHWALA_READS` to `watch` first: it answers everybody and writes down who has no name yet. Then `closed`. [api/ACT-API.md](api/ACT-API.md) has every field and every refusal.
 
 ## What it speaks to
 

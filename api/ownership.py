@@ -234,6 +234,27 @@ def admit_recording(identity: str, own_world: typing.Any = None) -> str | None:
             + (f"{OWNING_AGENT}@<any world> and " if OWNING_AGENT else "") + f"{SELF}@{mine}")
 
 
+def admit_reader(identity: str, own_world: str | None = None) -> str | None:
+    """None when the caller may read what this instance says of the homes, else the refusal.
+
+    This application from any world, for an instance that owns no gateway reads another's; the program homes.json names
+    for any world; and the programs in its `readers`, each from this instance's own world."""
+    if not identity:
+        return "no certificate was shown, and a read of the homes is for a caller with a name"
+    mine = own_world if own_world is not None else \
+        (os.environ.get("RAKHWALA_ENVIRONMENT") or "").strip()
+    who, sep, world = _parse(identity)
+    if not sep:
+        return f"identity {identity!r} is not CN=<application>@<environment>"
+    if who == SELF or (OWNING_AGENT and who == OWNING_AGENT):
+        return None
+    if who not in homes.SETTINGS.get("readers", []):
+        return f"{who!r} is not among the readers homes.json names"
+    if world != mine:
+        return f"{who}@{world} is of another world; this instance is {mine!r}"
+    return None
+
+
 def admit(verb: str, identity: str, own_world: str | None = None) -> str | None:
     """None when the caller is admitted to `verb` ('act', 'fresh' or 'credentials'), else the
     refusal sentence.

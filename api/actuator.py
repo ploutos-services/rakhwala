@@ -211,7 +211,7 @@ def info() -> dict[str, typing.Any]:
                     "'monitoring' and 'rakhwala' in this door's own world, and 'audit' "
                     "in ANY world; check_caller is the authority",
             "page": "none",
-            "note": "The page has no login. THIS endpoint is gated and fails closed.",
+            "note": "The health page is open. THIS endpoint is gated and fails closed.",
         },
         "owns": [],
         "owns_note": "rakhwala owns no facts. Every value it serves is read from the owner "

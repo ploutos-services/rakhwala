@@ -62,7 +62,7 @@ def main() -> None:
                "RAKHWALA_FRONT_URL": f"http://{WHERE}", "RAKHWALA_API_BIND": WHERE, "RAKHWALA_ENTRY_BIND": "127.0.0.1:18095",
                "RAKHWALA_API_SOCKET": str(folder / "socket"), "RAKHWALA_SOCKET_GROUP": grp.getgrgid(os.getgid()).gr_name,
                "RAKHWALA_ENTRY_IDENTITY": "proxy", "RAKHWALA_ENTRY_CA": str(folder / "ca.pem"), "ESTATE_IDENTITY_DIR": str(folder),
-               "RAKHWALA_OIDC_ISSUER": home.issuer, "HUE_KEY": house.KEY}
+               "RAKHWALA_OIDC_ISSUER": home.issuer, "HUE_KEY": house.KEY, "RAKHWALA_READS": "closed"}
         with open(folder / "log", "w") as log:
             server = subprocess.Popen([sys.executable, str(ROOT / "rakhwala.py"), "api"], env=env, stdout=log, stderr=log)
         for _ in range(300):
@@ -80,7 +80,7 @@ def main() -> None:
             server.terminate()
         if server.poll() is not None:
             sys.exit("rakhwala did not start:\n" + (folder / "log").read_text()[-3000:])
-        print(f"rakhwala answers at http://{WHERE}/v1/register/devices", flush=True)
+        print(f"rakhwala answers at http://{WHERE}/health, and demo/try.py asks it for the rest", flush=True)
         if "--try" in sys.argv[1:]:
             sys.exit(subprocess.run([sys.executable, str(ROOT / "demo" / "try.py")], check=False).returncode)
         print("now, in another terminal: python3 demo/try.py     Ctrl-C ends it", flush=True)

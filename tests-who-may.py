@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT / "api"))
 os.environ["RAKHWALA_ENVIRONMENT"] = "production"
 os.environ["RAKHWALA_OWNS_REACHES"] = json.dumps(["lan:cottage:gree"])
 os.environ["RAKHWALA_REACH_DIRECTORY"] = "{}"
+os.environ["RAKHWALA_READS"] = "closed"
 
 import act
 import acts
@@ -48,13 +49,14 @@ def check(what, ok, got=""):
 
 
 print("the API's doors")
-OPEN = ["/actuator/health", "/health", "/v1/attention", "/v1/devices", "/v1/estate", "/v1/estate/entry/{key:path}",
+OPEN = ["/actuator/health", "/health", "/v1/register/device_types", "/v1/register/schema"]
+READS = ["/v1/attention", "/v1/devices", "/v1/estate", "/v1/estate/entry/{key:path}",
         "/v1/estate/gaps", "/v1/estate/kinds", "/v1/estate/{kind}", "/v1/grid", "/v1/register", "/v1/register/artefacts",
-        "/v1/register/device_types", "/v1/register/devices", "/v1/register/drivers", "/v1/register/endpoints",
+        "/v1/register/devices", "/v1/register/drivers", "/v1/register/endpoints",
         "/v1/register/houses", "/v1/register/knowledge", "/v1/register/networks", "/v1/register/partial",
-        "/v1/register/schema", "/v1/register/services", "/v1/register/things", "/v1/state",
+        "/v1/register/services", "/v1/register/things", "/v1/state",
         "/v1/state/by-key/{key:path}", "/v1/state/{device_name}"]
-TABLE = {("GET", p): "anyone" for p in OPEN} | {
+TABLE = {("GET", p): "anyone" for p in OPEN} | {("GET", p): "reader" for p in READS} | {
     ("GET", "/actuator/info"): "watcher", ("GET", "/v1/register/credentials"): "credentials",
     ("GET", "/v1/recording"): "recording", ("GET", "/v1/act/{device_name}"): "fresh_read",
     ("GET", "/v1/act/by-key/{key:path}"): "fresh_read_or_front", ("POST", "/v1/act"): "act"}
@@ -134,8 +136,8 @@ async def ask(method, path, identity, client=("entry", 0)):
 
 
 async def doors():
-    code, _got, text = await ask("GET", "/v1/register/houses", "", ("127.0.0.1", 5))
-    check("anyone at all at GET /v1/register/houses is let in", code == 200, (code, text))
+    code, _got, text = await ask("GET", "/v1/register/schema", "", ("127.0.0.1", 5))
+    check("anyone at all at GET /v1/register/schema is let in", code == 200, (code, text))
     for method, path, who, what in CASES:
         code, got, text = await ask(method, path, who)
         check(f"{who} at {method} {path} is let in", code == 200 and got[-1:] == [what], (code, got, text))

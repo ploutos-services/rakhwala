@@ -216,8 +216,7 @@
     "ups",
     "shades",
     "command-check",
-    "timed",
-    "proof"
+    "timed"
    ],
    "description": "host:port of the anonymous listener, on the loopback. It reads; it commands nothing."
   },
@@ -280,7 +279,10 @@
    "key": "ESTATE_IDENTITY_DIR",
    "kind": "mount",
    "required_by": [
-    "api"
+    "api",
+    "register",
+    "identity",
+    "proof"
    ],
    "description": "The folder of this program's own cert.pem and key.pem."
   },
@@ -301,6 +303,14 @@
    ],
    "description": "How long the issuer's public keys are used without asking again.",
    "required": false
+  },
+  {
+   "key": "RAKHWALA_READS",
+   "kind": "config",
+   "required_by": [
+    "api"
+   ],
+   "description": "What happens to a read of the homes by a caller without a name: watch answers it and writes it down, closed refuses it. No default."
   },
   {
    "key": "HISTORY_QUEUE_CYCLES",
@@ -386,9 +396,10 @@
    "key": "RAKHWALA_API_URL",
    "kind": "service",
    "required_by": [
-    "api"
+    "api",
+    "proof"
    ],
-   "description": "The API's own address, which its check asks.",
+   "description": "The API's own address, which its check and `proof` ask.",
    "required": false
   },
   {

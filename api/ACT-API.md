@@ -41,6 +41,8 @@ has been sent runs to its end, also when the caller has gone.
 - **The rules** come by a local socket, and are known by the user they run as.
 - **A person** sends `Authorization: Bearer <token>`. The token must be signed (RS256) by the issuer in `RAKHWALA_OIDC_ISSUER`, be unexpired, have
   `rakhwala` in `aud`, and hold the role `operator` in `resource_access.rakhwala.roles`. The command is kept under `person:<preferred_username>`.
+- **To read** what the homes hold, the same three, and more: `rakhwala` of any world, the programs that `homes.json` names in `readers`, each from the
+  server's own world, and a person with the role `viewer`, who commands nothing.
 - **Nobody else.** With no identity, or a token that fails a check, the answer is `not-admitted`, and says which check.
 
 ## Answer, 200
@@ -96,6 +98,10 @@ The full list is `api/refusals.py`. Other statuses: **401** nothing was presente
 **503** something rakhwala needs did not answer.
 
 ## Reads
+
+`/health`, `/actuator/health`, `/v1/register/device_types` and `/v1/register/schema` are open, and say nothing of a home. Every other read wants to know who
+asks. `RAKHWALA_READS` says what happens to a caller without a name: `closed` refuses, `watch` answers and writes one line an hour that begins `reads:`.
+It has no default.
 
     GET /v1/state                 every reading of every device, from memory: value, time and source
     GET /v1/state/{device}        one device, with how old each value may be

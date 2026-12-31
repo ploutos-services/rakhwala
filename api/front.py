@@ -4,7 +4,7 @@ THE FRONT COMPOSES; A JOB READS. Composing asks each gateway what it holds, a re
 reach's one session, so a job composing beside the owner is a second holder of every reach it
 touches. The `register` job and the `identity` job are handed the production front's door URL
 in every world — one named need, the same in each — and read the composition, the partial
-pair and `state()` there, anonymously. They open no gateway.
+pair and `state()` there, each by its own certificate. They open no gateway.
 
 The URL is handed in, never known (an application must not know its environment): unset
 is a refusal by the need's name.
@@ -57,9 +57,30 @@ def url() -> str:
 READS = {"requests": 0}
 
 
-def _ask(path: str, timeout: float, context: ssl.SSLContext, headers: dict[str, str]) -> typing.Any:
+def identity_context() -> ssl.SSLContext:
+    """This instance's own pair, shown at an address that asks who is reading; without ESTATE_IDENTITY_DIR, none is shown."""
+    ident = (os.environ.get("ESTATE_IDENTITY_DIR") or "").strip()
+    ctx = ssl.create_default_context()
+    if ident:
+        try:
+            ctx.load_cert_chain(os.path.join(ident, "cert.pem"), os.path.join(ident, "key.pem"))
+        except OSError as e:
+            raise NotConfigured(f"ESTATE_IDENTITY_DIR={ident!r}: its cert.pem and key.pem could not be loaded: {e}") from e
+    return ctx
+
+
+def own_url() -> str:
+    """This server's own address, which its own programs ask by name. Literal read, as above."""
+    v = (os.environ.get("RAKHWALA_API_URL") or "").strip().rstrip("/")
+    if not v:
+        raise NotConfigured("RAKHWALA_API_URL is not set — this server's own address")
+    return v
+
+
+def _ask(path: str, timeout: float, context: ssl.SSLContext, headers: dict[str, str], base: str | None = None) -> typing.Any:
     READS["requests"] += 1
-    req = urllib.request.Request(url() + path, method="GET", headers=headers)
+    base = base or url()
+    req = urllib.request.Request(base + path, method="GET", headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=timeout, context=context) as r:
             return json.loads(r.read().decode())
@@ -71,12 +92,17 @@ def _ask(path: str, timeout: float, context: ssl.SSLContext, headers: dict[str, 
             detail = body
         raise Refused(e.code, detail) from e
     except (urllib.error.URLError, OSError, TimeoutError, ValueError) as e:
-        raise Unreachable(f"the front at {url()} did not answer {path}: {e}") from e
+        raise Unreachable(f"the front at {base} did not answer {path}: {e}") from e
 
 
 def get(path: str, timeout: float = 60) -> dict[str, typing.Any]:
-    """GET one read at the front's anonymous listener; the parsed body, or a named failure."""
-    return _ask(path, timeout, ssl.create_default_context(), {})
+    """GET one read at the front, by this instance's own name; the parsed body, or a named failure."""
+    return _ask(path, timeout, identity_context(), {})
+
+
+def own_devices(timeout: float = 30) -> list[dict[str, typing.Any]]:
+    """The composition as this server itself serves it, whichever server is its front."""
+    return _ask("/v1/register/devices", timeout, identity_context(), {}, own_url())["devices"]
 
 
 def health(timeout: int = 30) -> dict[str, typing.Any]:
@@ -102,7 +128,7 @@ def state(key: str, timeout: int = 60) -> dict[str, typing.Any]:
 
 # ── A NO-REACH INSTANCE HOLDS WHAT IT FORWARDS ──────────────────────────
 #
-# Two holds of the front's anonymous listener, each with its own ttl, budget, floor,
+# Two holds of the front's reads, each with its own ttl, budget, floor,
 # thread, and requests a day printed by `--check`: the front's held readings (`state()` with no
 # key) and the front's composition, overlay applied on each refresh. The logic is served from
 # memory; `fresh=true` alone is forwarded per call, on a pool token counted per front hold.
@@ -208,19 +234,10 @@ FORWARD = {"in_use": 0}
 _POOL = None
 
 
-def _identity_context() -> ssl.SSLContext:
-    """This instance's own identity pair, presented at the front's edge."""
-    ident = (os.environ.get("ESTATE_IDENTITY_DIR") or "").strip()
-    ctx = ssl.create_default_context()
-    if ident:
-        ctx.load_cert_chain(os.path.join(ident, "cert.pem"), os.path.join(ident, "key.pem"))
-    return ctx
-
-
 def _forward_sync(key: str) -> typing.Any:
     # THE FRONT'S FRESH READ IS ITS IDENTITY FAMILY.
     return _ask("/v1/act/by-key/" + urllib.parse.quote(key, safe=""),
-                READINGS_REQUEST_TIMEOUT_SECONDS, _identity_context(), request_trace.headers())
+                READINGS_REQUEST_TIMEOUT_SECONDS, identity_context(), request_trace.headers())
 
 
 async def forward_fresh(key: str) -> typing.Any:

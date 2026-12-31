@@ -4,7 +4,9 @@ decided before the door's handler runs. A handler never asks who the caller is.
 A policy is a FastAPI dependency. It answers the admitted identity, or raises the refusal and writes its journal line.
 Its `asks` says in words what it asks of a caller; the home's list of doors is made from it.
 """
+import asyncio
 import collections.abc
+import concurrent.futures
 import logging
 import os
 import time
@@ -17,12 +19,15 @@ import fastapi.routing
 import listeners
 import ownership
 import pydantic
+import reads
 import refusals
 import standing
 
 CERTIFICATE = "identity:estate-CA client certificate"
 CERTIFICATE_OR_PERSON = ("identity+bearer:estate-CA client certificate or a person's door token "
                          "(aud rakhwala, role operator on client rakhwala)")
+READER = ("identity+bearer:estate-CA client certificate of a named reader, or a person's door token "
+          "(aud rakhwala, role operator or viewer on client rakhwala)")
 OPEN = "open"
 
 # FastAPI's own pages: the list of the doors and what each takes. No reading, no name of a device and no key is in them.
@@ -97,6 +102,35 @@ async def anyone() -> None:
     """Every caller. The home's list says why each such door is open and what it discloses."""
 
 
+# A bearer may need the sign-in door's keys, which is a request of its own: it waits here and never on the loop.
+_SIGN_IN = concurrent.futures.ThreadPoolExecutor(max_workers=2, thread_name_prefix="rakhwala-sign-in")
+
+
+@policy(READER)
+async def reader(request: fastapi.Request, x_client_identity: str = fastapi.Header(default=""),
+                 authorization: str = fastapi.Header(default="")) -> str | None:
+    """A read that says something of the homes: a program by its certificate or a rule by its socket
+    (ownership.admit_reader), or a person who may command or only look. A bearer that fails is not tried as a
+    certificate. Where the reads are only watched, a caller this refuses is answered and written down (reads.py)."""
+    identity = admitted_identity(request, x_client_identity) or ""
+    if authorization.strip():
+        import person
+        try:
+            return await asyncio.get_running_loop().run_in_executor(
+                _SIGN_IN, person.admit, authorization, None, person.READERS)
+        except person.NotAdmitted as e:
+            identity, why = "a person's token", str(e)
+    else:
+        refused = ownership.admit_reader(identity)
+        if refused is None:
+            return identity
+        why = refused
+    if not reads.watching():
+        raise _refuse("not-admitted", why)
+    reads.unnamed(reads.came_from(request.scope.get("client"), request.headers), request.scope["route"].path, identity, why)
+    return None
+
+
 @policy(CERTIFICATE)
 async def watcher(request: fastapi.Request, x_client_identity: str = fastapi.Header(default="")) -> str:
     """`monitoring`, the auditor, or this application itself (actuator.check_caller). It fails closed: 401 where nothing
@@ -138,10 +172,10 @@ async def recording(request: fastapi.Request, x_client_identity: str = fastapi.H
 
 def _held_arm_retired(fresh: bool, held: str) -> None:
     """The identity family serves the fresh read alone: `fresh=false` names the
-    anonymous family that serves the held reading."""
+    family that serves the held reading."""
     if not fresh:
         raise _refuse("bad-parameter", f"fresh=false: this family serves the fresh read alone; the held "
-                                       f"reading is the anonymous {held}")
+                                       f"reading is {held}")
 
 
 def _fresh(request: typing.Any, x_client_identity: str, floor: str) -> str:

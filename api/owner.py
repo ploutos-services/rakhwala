@@ -94,6 +94,7 @@ class _Turn:
         the reach is red by name."""
         self.answered = False
         self.failures.append(e)
+        self.reach.failed_keys.add(key)
         self.reach.last_error = exchanges._last_error(self.failures, key)
         return exchanges._stops_cycle(e)
 

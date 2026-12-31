@@ -27,6 +27,8 @@ _DETACHED: set = set()
 
 # The open doors say so. WHY each is open is the home's list of doors to say.
 ANYONE = fastapi.Depends(who_may.anyone)
+# A read that says something of the homes asks who the caller is.
+READER = fastapi.Depends(who_may.reader)
 
 app = fastapi.FastAPI(title="rakhwala", version="0.1.0")
 # ONE TRACE ID PER REQUEST: in the answer, and on every line logged while serving it.

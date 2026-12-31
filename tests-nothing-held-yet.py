@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""In the first second after a start the store's rows are not held yet. Every read that is open to anyone answers then: with what it
+"""In the first second after a start the store's rows are not held yet. Every read answers then: with what it
 has, or with 503 and the reason. None crashes.
 
     python3 tests-nothing-held-yet.py
 """
 import asyncio
+import os
 import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(ROOT), str(ROOT / "api")]
+os.environ["RAKHWALA_READS"] = "watch"
 import door_app
 import main
 import register_store
@@ -44,11 +46,11 @@ async def asked(path):
 
 
 check("nothing is held", register_store._held.rows is None)
-open_reads = [r.path for r in main.app.routes
+every_read = [r.path for r in main.app.routes
               if "GET" in (getattr(r, "methods", None) or ()) and "{" not in r.path
-              and door_app.ANYONE in (getattr(r, "dependencies", None) or ())]
-check("the open reads are found", "/v1/register/devices" in open_reads and len(open_reads) > 10, open_reads)
-for path in open_reads:
+              and {door_app.ANYONE, door_app.READER} & set(getattr(r, "dependencies", None) or ())]
+check("the reads are found", "/v1/register/devices" in every_read and len(every_read) > 10, every_read)
+for path in every_read:
     status, body = asyncio.run(asked(path))
     check(f"{path} answers", status in (200, 503), status)
     if path in NAMES_THE_STORE:

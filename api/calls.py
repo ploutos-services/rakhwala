@@ -206,8 +206,8 @@ def _http(verb: str, address: str, values: dict[str, typing.Any], spec: typing.A
                    query=query or None)
     except wire.WireFailure as e:
         # THE REFUSAL NEVER CARRIES THE FILLED URL. For a key-in-path
-        # driver — hue — the rendered path IS the credential, and this detail is served on the
-        # OPEN /v1/state and /v1/grid doors.
+        # driver — hue — the rendered path IS the credential, and this detail is served to
+        # every reader of /v1/state and /v1/grid.
         raise refusals.Refused("unreachable", f"{safe} did not answer: {e.cost}") from e
     try:
         payload = json.loads(a.body) if a.body else None

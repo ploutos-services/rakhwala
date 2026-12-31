@@ -20,7 +20,7 @@ DOC = """What each device IS -- read at the front, written to its own table.
 
 TOUCHES NO DEVICE. The owner reads each device's identity on its own
 session and serves it in state() as a `meta` field; this reads state() at the front's door
-(RAKHWALA_FRONT_URL), anonymously, for every MAC device the front's partial pair composes —
+(RAKHWALA_FRONT_URL), by its own certificate, for every MAC device the front's partial pair composes —
 running to the end with a gateway family dark, and naming it — and writes the identity job's
 own table through the row door: mac, model, serial, identity_note, as_of (when the front served
 this read), source `front`. A device whose reach another server owns is that server's to write,
