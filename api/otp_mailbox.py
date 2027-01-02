@@ -6,6 +6,10 @@ module and hands the mint `read_code` as a callable; the alarm.com driver and it
 non-driver client, so the wire walk's rule stands unchanged. It is on the scan's list of
 non-driver clients (api/clients.json).
 
+A CODE COUNTS ONLY FROM THE VENDOR. Anyone can mail this mailbox, and anyone can type the vendor's
+address as the sender. So a message is considered only when it is from SENDER and Google, which
+received it, says that the sender's domain vouches for it (DMARC).
+
     read_code(after_epoch, deadline)   the first six-digit run in a message newer than
                                        `after_epoch`, polled until `deadline`; blocking — the mint
                                        awaits it on a thread of its own
@@ -25,8 +29,9 @@ class NotConfigured(Exception):
     """The mailbox the mint reads is not handed to this process."""
 
 
-OTP_QUERY = ('newer_than:1h (from:alarm.com OR subject:"verification" OR subject:"code" '
-             'OR subject:"one-time")')
+SENDER = "notifications@alarm.com"
+RECEIVER = "mx.google.com"          # whose verdict on a message is believed
+OTP_QUERY = f"newer_than:1h from:{SENDER}"
 
 
 def _gmail_blob() -> dict[str, str]:
@@ -65,6 +70,21 @@ def _gmail_get(url: str, token: str) -> typing.Any:
         urllib.request.Request(url, headers={"Authorization": "Bearer " + token}), timeout=20))
 
 
+def is_the_vendors(headers: list[dict[str, str]]) -> bool:
+    """Is this message from SENDER, by the receiver's own verdict? The receiver writes its verdict on top, so only
+    the first one is read: one further down came with the message. A verdict that names DMARC twice is refused
+    unless both pass, because a sender can write text into its other parts."""
+    import email.utils
+    said = [h["value"] for h in headers if h["name"].lower() == "from"]
+    if [a.lower() for _, a in email.utils.getaddresses(said)] != [SENDER]:
+        return False
+    verdict = next((h["value"] for h in headers if h["name"].lower() == "authentication-results"), "")
+    server, *parts = [" ".join(p.split()).lower() for p in verdict.split(";")]
+    dmarc = [p.split() for p in parts if p.startswith("dmarc=")]
+    domain = "header.from=" + SENDER.partition("@")[2]
+    return server == RECEIVER and bool(dmarc) and all(p[0] == "dmarc=pass" and domain in p for p in dmarc)
+
+
 def mailbox_messages(after_epoch: int = 0, limit: int = 10) -> typing.Any:
     """[(epoch, subject, from, text)] — the messages the matcher would consider, newest first."""
     token = _gmail_token()
@@ -76,8 +96,10 @@ def mailbox_messages(after_epoch: int = 0, limit: int = 10) -> typing.Any:
         at = int(full.get("internalDate", 0)) / 1000
         if at < after_epoch:
             continue
-        hdrs = {h["name"].lower(): h["value"]
-                for h in full.get("payload", {}).get("headers", [])}
+        headers = full.get("payload", {}).get("headers", [])
+        if not is_the_vendors(headers):
+            continue
+        hdrs = {h["name"].lower(): h["value"] for h in headers}
         out.append((at, hdrs.get("subject", ""), hdrs.get("from", ""),
                     full.get("snippet", "") + " " + hdrs.get("subject", "")))
     return out

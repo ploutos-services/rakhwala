@@ -260,6 +260,28 @@
   "red": "a routed gateway's own row is never read as a device"
  },
  {
+  "test": "tests-mailbox-sender.py",
+  "file": "api/otp_mailbox.py",
+  "from": "    return server == RECEIVER and bool(dmarc) and all(p[0] == \"dmarc=pass\" and domain in p for p in dmarc)\n",
+  "to": "    return True\n",
+  "red": "the vendor's address with a failed verdict is refused",
+  "rule": [
+   "the alarm's code",
+   "refuses"
+  ]
+ },
+ {
+  "test": "tests-mailbox-sender.py",
+  "file": "api/otp_mailbox.py",
+  "from": "    if [a.lower() for _, a in email.utils.getaddresses(said)] != [SENDER]:\n",
+  "to": "    if [a.lower() for _, a in email.utils.getaddresses(said)] == [SENDER]:\n",
+  "red": "the vendor's own mail gives its code",
+  "rule": [
+   "the alarm's code",
+   "lets in"
+  ]
+ },
+ {
   "test": "tests-miele-commands.py",
   "file": "api/calls.py",
   "from": "    if driver_name == \"hue\":\n",
