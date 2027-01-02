@@ -1,7 +1,7 @@
-"""The ledgers: every accepted act and every decision, one row each, written behind.
+"""The ledgers: every command that may have reached a device and every decision, one row each, written behind.
 
 THE DOOR MINTS THE REFERENCE AND THE TIME. `ledger_ref` and `at` — the act's own time — are
-minted when the act is accepted, before any store is asked anything, and the outcome carries the
+minted before the driver is called (`Command`), and an accepted act's outcome carries the
 reference whether or not the row has landed. A report ages a device by `at`, never by the store's
 `created`, which is when the row landed: behind a store that was down they differ by the outage.
 
@@ -57,7 +57,7 @@ def now() -> typing.Any:
 
 
 def mint() -> tuple[str, str]:
-    """(ledger_ref, at) — minted by the door at acceptance, never by the store."""
+    """(ledger_ref, at) — minted by the door before the driver is called, never by the store."""
     return uuid.uuid4().hex, now()
 
 
@@ -387,11 +387,57 @@ class Writer:
 WRITER = Writer()
 
 
-def record(dest: str, result: dict[str, typing.Any], identity: str, by: str) -> dict[str, typing.Any]:
-    """Mint, stamp the outcome, and queue the row where the selector said — the owner's ledger,
-    `ownership.LEDGER`, the one destination. Returns the outcome."""
-    ledger_ref, at = mint()
-    result["ledger_ref"] = ledger_ref
-    if dest == "ledger":
-        WRITER.enqueue(row_for(result, ledger_ref, at, identity, by))
-    return result
+class Command:
+    """One command, from before its driver is called to its one row.
+
+        with Command(identity, by) as command:      the row is queued where the block ends
+
+    `accepted` in the row's outcome: true, the device or its vendor took it; false, it said no; null, no answer
+    came or the call failed, and THE DEVICE MAY HAVE ACTED. What this program refused itself leaves no row, and
+    the refusal's mark says which that is (refusals.NAMES)."""
+
+    def __init__(self, identity: str = "", by: str = "") -> None:
+        self.identity, self.by = identity, by
+        self.dest: str | None = None
+        self.ref = self.at = ""
+        self.result: dict[str, typing.Any] = {}
+
+    def leaves(self, dest: str, device: str, verb: str, params: dict[str, typing.Any], route: dict[str, typing.Any]) -> None:
+        """Called just before the driver is. The line is all that is left by a server that dies while it waits."""
+        self.dest = dest
+        self.ref, self.at = mint()
+        self.result = {"device": device, "verb": verb, "params": params, "route": route, "accepted": None}
+        print(request_trace.prefixed(f"{self.at} act sent {self.ref}: {verb} on {device!r}, asked by "
+                                     f"{self.identity!r} as {self.by!r}"), file=sys.stderr, flush=True)
+
+    def answered(self, result: dict[str, typing.Any]) -> None:
+        """The driver's answer. The read-back is graded in the same dict, so the row has it too."""
+        self.result = result
+
+    def __enter__(self) -> typing.Self:
+        return self
+
+    def __exit__(self, _kind: object, e: BaseException | None, _tb: object) -> None:
+        if not self.ref or (e is not None and not self._ended_by(e)):
+            return
+        if self.result["accepted"]:
+            self.result["ledger_ref"] = self.ref
+        if self.dest == "ledger":
+            WRITER.enqueue(row_for(self.result, self.ref, self.at, self.identity, self.by))
+
+    def _ended_by(self, e: BaseException) -> bool:
+        """The failure, put into the outcome. False where this program refused the command and sent nothing.
+        An unforeseen failure gives its type and none of its text, which nobody has read for a secret."""
+        if self.result["accepted"] is not None:
+            self.result["verify_error"] = f"the read-back failed ({type(e).__name__})"
+        elif isinstance(e, refusals.Refused):
+            if refusals.NAMES.get(e.reason) == refusals.NEVER:
+                return False
+            self.result["reason"] = e.reason
+            if e.reason == "device-declined":
+                self.result.update(accepted=False, reason_means=e.detail)
+        elif isinstance(e, refusals.NotConfigured):
+            return False
+        else:
+            self.result["reason"] = type(e).__name__
+        return True

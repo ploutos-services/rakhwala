@@ -94,7 +94,7 @@ async def act_entry(plan: dict[str, typing.Any], wait: bool = True, deadline: 'D
 def _dropped(plan: dict[str, typing.Any]) -> dict[str, typing.Any]:
     return {"device": plan["device"]["name"], "verb": plan["verb"], "accepted": False,
             "reason": "deadline", "verified": None, "verify_error": None, "ledger_ref": None,
-            "state": None, "_dest": None}
+            "state": None}
 
 
 def _write_sync(reach: 'reaches.Reach', plan: dict[str, typing.Any], graded: list[dict[str, typing.Any]],

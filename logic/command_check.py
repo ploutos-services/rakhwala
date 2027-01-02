@@ -189,10 +189,12 @@ class Walk:
 
 # ── the report ──────────────────────────────────────────────────────────────────────────────────
 
-def _folded(rows: list[dict] | None = None) -> tuple[dict, dict, str | None]:
-    """({device: its last proven command}, {device: its last other one}, why the ledger was not read)."""
+def _folded(rows: list[dict] | None = None) -> tuple[dict, dict, dict, str | None]:
+    """({device: its last proven command}, {device: its last other one that was taken}, {device: its newest
+    command, where that one was not answered}, why the ledger was not read)."""
     proven: dict[str, tuple[str, str]] = {}
     commanded: dict[str, tuple[str, str]] = {}
+    newest: dict[str, tuple[str, str, bool]] = {}
     unread = None
     try:
         got = rows if rows is not None else ledger.read_rows()
@@ -209,9 +211,12 @@ def _folded(rows: list[dict] | None = None) -> tuple[dict, dict, str | None]:
         if not name or not when:
             continue
         what = f"{r.get('verb')} by {r.get('by') or '?'}"
-        target = proven if o.get("verified") is True else commanded
-        target[name] = max(target.get(name, ("", "")), (str(when), what))
-    return proven, commanded, unread
+        silent = "accepted" in o and o["accepted"] is None
+        newest[name] = max(newest.get(name, ("", "", False)), (str(when), what, silent))
+        if o.get("accepted") is True:
+            target = proven if o.get("verified") is True else commanded
+            target[name] = max(target.get(name, ("", "")), (str(when), what))
+    return proven, commanded, {n: (at, what) for n, (at, what, silent) in newest.items() if silent}, unread
 
 
 def report(house: str | None, stale_days: int, list_never: bool = False,
@@ -220,9 +225,10 @@ def report(house: str | None, stale_days: int, list_never: bool = False,
     """The command ledger, folded per device: what is tested, when, and by what.
 
     PROVEN: a command accepted AND read back true. COMMANDED-ONLY: the wire took it and no read-back
-    exists. NEVER: no accepted command on record. Every walk act is a command-ledger row, so the
+    exists. NEVER: no accepted command on record. NOT ANSWERED, beside any of them: the newest command got no
+    answer, and the device may have acted. Every walk act is a command-ledger row, so the
     ledger is the one source, aged by each act's OWN time — `at` — never by when a row landed."""
-    proven, commanded, unread = _folded(rows)
+    proven, commanded, unanswered, unread = _folded(rows)
     try:
         devs_all, lost = partial if partial is not None else _partial()
     except (door.NotConfigured, door.Unreachable, door.Refused) as e:
@@ -262,6 +268,8 @@ def report(house: str | None, stale_days: int, list_never: bool = False,
     for name in sorted((set(proven) | set(commanded)) - known):
         src = proven.get(name) or commanded[name]
         lines.append(f"  (not in register) {name:<24} last {src[0]} ({src[1]})")
+    lines += [f"  NOT ANSWERED   {name:<26} last {at}  ({what} — it may have acted)"
+              for name, (at, what) in sorted(unanswered.items()) if name in known]
     for line in lines:
         out(line)
     out(f"\n{len(devs)} device(s): {sum(1 for d in devs if d.get('name') in proven)} proven "

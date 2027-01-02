@@ -763,6 +763,20 @@
   "red": "where git does not answer, dirty is null and not false"
  },
  {
+  "test": "tests-command-check.py",
+  "file": "logic/command_check.py",
+  "from": "        if o.get(\"accepted\") is True:\n",
+  "to": "        if True:\n",
+  "red": "a command that was not answered is not counted as taken"
+ },
+ {
+  "test": "tests-command-check.py",
+  "file": "logic/command_check.py",
+  "from": "for n, (at, what, silent) in newest.items() if silent}",
+  "to": "for n, (at, what, silent) in newest.items() if False}",
+  "red": "a device whose newest command was not answered has a line of its own"
+ },
+ {
   "test": "tests-rows-that-fit.py",
   "file": "api/register_validate.py",
   "from": "            or _against_the_types(kind, subject, row))\n",
@@ -860,5 +874,61 @@
   "from": "        self.reach.failed_keys.add(key)\n",
   "to": "",
   "red": "a device that failed before it was ever read is not named either"
+ },
+ {
+  "test": "tests-unanswered-acts.py",
+  "file": "api/ledger.py",
+  "from": "            if refusals.NAMES.get(e.reason) == refusals.NEVER:\n",
+  "to": "            if True:\n",
+  "red": "no answer, unreachable: one row, accepted null"
+ },
+ {
+  "test": "tests-unanswered-acts.py",
+  "file": "api/ledger.py",
+  "from": "            if refusals.NAMES.get(e.reason) == refusals.NEVER:\n",
+  "to": "            if False:\n",
+  "red": "the garage while the alarm is on: its driver refuses, and no row"
+ },
+ {
+  "test": "tests-unanswered-acts.py",
+  "file": "api/ledger.py",
+  "from": "self.result.update(accepted=False, reason_means=e.detail)",
+  "to": "self.result.update(reason_means=e.detail)",
+  "red": "the device says no by a refusal: one row, accepted false"
+ },
+ {
+  "test": "tests-unanswered-acts.py",
+  "file": "api/ledger.py",
+  "from": "            self.result[\"reason\"] = type(e).__name__\n",
+  "to": "            self.result[\"reason\"] = repr(e)\n",
+  "red": "and none of its text, in the row or the line"
+ },
+ {
+  "test": "tests-unanswered-acts.py",
+  "file": "api/ledger.py",
+  "from": "        if self.result[\"accepted\"] is not None:\n            self.result[\"verify_error\"]",
+  "to": "        if self.result[\"accepted\"] is not None:\n            return False\n            self.result[\"verify_error\"]",
+  "red": "a read-back that breaks after an accepted command: one row"
+ },
+ {
+  "test": "tests-unanswered-acts.py",
+  "file": "api/ledger.py",
+  "from": "        if not self.ref or (e is not None and not self._ended_by(e)):\n",
+  "to": "        if e is not None and not self._ended_by(e):\n",
+  "red": "a passed deadline: the driver is not called"
+ },
+ {
+  "test": "tests-unanswered-acts.py",
+  "file": "api/refusals.py",
+  "from": "    \"unreachable\": SENT,\n",
+  "to": "    \"unreachable\": NEVER,\n",
+  "red": "the names that may follow a command that was sent"
+ },
+ {
+  "test": "tests-unanswered-acts.py",
+  "file": "api/act.py",
+  "from": "    plan[\"command\"].leaves(plan[\"dest\"], device[\"name\"], plan[\"verb\"], plan[\"values\"], went)\n    status, payload = calls._call(driver, wire_verb, address, wire_values, reach=plan[\"reach\"])\n",
+  "to": "    status, payload = calls._call(driver, wire_verb, address, wire_values, reach=plan[\"reach\"])\n    plan[\"command\"].leaves(plan[\"dest\"], device[\"name\"], plan[\"verb\"], plan[\"values\"], went)\n",
+  "red": "the journal line comes before the driver is called"
  }
 ]

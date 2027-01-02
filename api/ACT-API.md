@@ -68,7 +68,9 @@ has been sent runs to its end, also when the caller has gone.
 
 - `accepted`: the device took the command.
 - `verified`: the device was read again and agrees. `null`: not checked. `false`: checked, and it does not agree.
-- `ledger_ref`: the command's row in the store. The row is written behind the command, so a store that is away delays nothing.
+- `ledger_ref`: the row in the store of a command that was taken. The row is written behind the command, so a store that is away delays nothing.
+- **Every command that may have reached a device leaves a row**, and its `outcome.accepted` says what came back: `true`, it was taken; `false`, the
+  device or its vendor said no; `null`, no answer came, and the device may have acted. What this program refuses itself leaves none.
 - `requires`: what was read before the command, and whether it was as it must be.
 
 **A vendor's 200 is not a success.** PowerView answers a failed move with HTTP 200 and `{"err": 209}`. The door reads the vendor's own verdict, sets

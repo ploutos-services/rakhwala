@@ -1,9 +1,9 @@
-"""Every ACCEPTED command stamps the ledger; nothing else does.
+"""Every command that was sent stamps the ledger; one that was refused before does not.
 
 Every act is the owner's, at its door, and its row is a command-ledger row in the store, queued on
 the owner's writer with the `ledger_ref` and `at` the door minted.
 
-The ledger keeps track of what was tested and when. This grades the REAL act module: _act_core is
+What each kind of answer leaves is tests-unanswered-acts.py's. This grades the REAL act module: _act_core is
 replaced with a canned result so no register, gateway or device is involved, and the wrapper under
 test is the shipped one.
 
@@ -36,7 +36,7 @@ import refusals
 def canned(accepted, verified):
     return {"device": "Canned Lamp", "verb": "on", "accepted": accepted,
             "verified": verified, "verify_error": None, "ledger_ref": None, "state": None,
-            "route": {"kind": "direct", "address": "10.0.0.9"}, "_dest": "ledger"}
+            "route": {"kind": "direct", "address": "10.0.0.9"}}
 
 
 def run(accepted, verified, raises=None):
@@ -57,7 +57,12 @@ def run(accepted, verified, raises=None):
             except type(raises):
                 pass
         else:
-            act._act_core = lambda *a, **k: canned(accepted, verified)
+            def _sent(*_a, command, **_k):
+                result = canned(accepted, verified)
+                command.leaves("ledger", result["device"], result["verb"], {}, result["route"])
+                command.answered(result)
+                return result
+            act._act_core = _sent
             act.act("Canned Lamp", "on", by="drill")
     finally:
         act._act_core = old
@@ -77,8 +82,10 @@ if rows:
 rows = run(accepted=True, verified=None)
 check("a one-way accept (verified null) is a row whose outcome says unverified",
       len(rows) == 1 and rows[0]["outcome"].get("verified") is None, str(rows))
-check("a NOT-accepted command writes NOTHING", run(accepted=False, verified=None) == [])
-check("a refusal writes NOTHING — the ledger records commands taken, not tries",
+rows = run(accepted=False, verified=None)
+check("a command the device did not take is a row that says so",
+      len(rows) == 1 and rows[0]["outcome"]["accepted"] is False, str(rows))
+check("a command refused before it is sent writes NOTHING",
       run(None, None, raises=refusals.Refused("no-such-device", "drill")) == [])
 
 # ONE SENDER AT A TIME: the writer's thread is sending the head row, slowly, when an exit's

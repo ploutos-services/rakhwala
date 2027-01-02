@@ -27,6 +27,7 @@ import os
 import pathlib
 import sys
 import time
+import types
 
 REPO = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "api"))
@@ -97,16 +98,19 @@ def token(claims=None, kid="k1", key=KEY, **over):
 
 # ── the device path below admission, stubbed: what reaches it, and what the ledger is given ──
 reached, recorded = [], []
-act.prepare = lambda name, verb, params, **k: {"device": name, "verb": verb}
+act.prepare = lambda name, verb, params, **k: {"device": name, "verb": verb, "command": k["command"]}
 acts.default_deadline = lambda plan: None
 
 
 async def fake_entry(plan, wait=None, deadline=None):
     reached.append(plan)
-    return {"accepted": True, "verified": True, "_dest": "suite"}
+    result = {"accepted": True, "verified": True}
+    plan["command"].leaves("ledger", plan["device"], plan["verb"], {}, {})
+    plan["command"].answered(result)
+    return result
 
 acts.act_entry = fake_entry
-ledger.record = lambda dest, result, identity, by: recorded.append((identity, by))
+ledger.WRITER = types.SimpleNamespace(enqueue=lambda row: recorded.append((row["identity"], row["by"])))
 admit_asked = []
 real_admit = ownership.admit
 ownership.admit = lambda action, identity: admit_asked.append(identity) or real_admit(action,

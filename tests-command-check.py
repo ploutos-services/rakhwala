@@ -151,8 +151,18 @@ ROWS = [{"device": "Test Shade", "verb": "set_position", "by": "command-check", 
         {"device": "Drape", "verb": "open", "by": "act-door", "at": recent,
          "outcome": {"accepted": True, "verified": None}},
         {"device": "Gone Device", "verb": "on", "by": "act-door", "at": recent,
-         "outcome": {"accepted": True, "verified": True}}]
-PARTIAL = (DEVICES + [{"key": "somfy:1", "name": "Drape", "type": "drape", "house": "COTTAGE"}], [])
+         "outcome": {"accepted": True, "verified": True}},
+        {"device": "Silent Lamp", "verb": "on", "by": "act-door", "at": recent,
+         "outcome": {"accepted": None, "reason": "unreachable", "verified": None}},
+        {"device": "Test Shade", "verb": "open", "by": "act-door", "at": now.isoformat(),
+         "outcome": {"accepted": None, "reason": "unreachable", "verified": None}},
+        {"device": "Refusing Lamp", "verb": "on", "by": "act-door", "at": recent,
+         "outcome": {"accepted": False, "reason": "device-declined", "verified": None}},
+        {"device": "Drape", "verb": "close", "by": "act-door", "at": old,
+         "outcome": {"accepted": None, "reason": "unreachable", "verified": None}}]
+PARTIAL = (DEVICES + [{"key": "somfy:1", "name": "Drape", "type": "drape", "house": "COTTAGE"},
+                      {"key": "hue:8", "name": "Silent Lamp", "type": "lamp", "house": "COTTAGE"},
+                      {"key": "hue:9", "name": "Refusing Lamp", "type": "lamp", "house": "COTTAGE"}], [])
 lines = []
 door.acts.clear()
 rc = command_check.report("COTTAGE", 30, out=lines.append, rows=ROWS, partial=PARTIAL)
@@ -165,6 +175,11 @@ check("a proven command older than the bound is STALE",
 check("the one-way drape is COMMANDED-ONLY and says no read exists",
       any("Drape" in ln and "COMMANDED-ONLY" in ln and "no read exists" in ln for ln in lines),
       out)
+check("a command that was not answered is not counted as taken, nor one that was declined",
+      not any("COMMANDED-ONLY" in ln and "Lamp" in ln for ln in lines), out)
+check("a device whose newest command was not answered has a line of its own, beside what it had",
+      sorted(ln.split("NOT ANSWERED")[1].split("  last")[0].strip() for ln in lines if "NOT ANSWERED" in ln)
+      == ["Silent Lamp", "Test Shade"] and any("PROVEN" in ln and "Test Shade" in ln for ln in lines), out)
 check("the report ages a device by its command-ledger rows alone: the walk's own decision rows "
       "fold nothing", "nudge-and-restore" not in out)
 check("the default report counts the never-commanded and says how to see them",

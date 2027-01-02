@@ -113,8 +113,8 @@ def act(device_name: str, verb: str, params: dict[str, typing.Any] | None = None
     callers are admitted by the listener (who_may.require_identity) and an absent identity there is
     refused before this is reached.
 
-    Refusals raise before anything fires and are deliberately NOT recorded — the ledger answers
-    "when did this device last provably take a command", not "when did somebody last try".
+    What this program refuses is NOT recorded. A command that may have reached the device is, whatever
+    came back (ledger.Command).
     """
     identity = identity or f"{ownership.SELF}@{_own_world()}"
     why = ownership.admit("act", identity)
@@ -122,15 +122,12 @@ def act(device_name: str, verb: str, params: dict[str, typing.Any] | None = None
         _journal_refusal("wrong-world", device_name, verb, why)
         raise refusals.Refused("wrong-world", why)
     try:
-        result = _act_core(device_name, verb, params, route_kind, confirm, wait, device=device)
+        with ledger.Command(identity, by) as command:
+            return _act_core(device_name, verb, params, route_kind, confirm, wait, device=device, command=command)
     except refusals.Refused as e:
         if e.reason == "not-owner":
             _journal_refusal("not-owner", device_name, verb, e.detail)
         raise
-    dest = result.pop("_dest", None)
-    if result.get("accepted"):
-        ledger.record(dest, result, identity, by)
-    return result
 
 
 def _journal_refusal(reason: str, device_name: typing.Any, verb: str, why: str) -> None:
@@ -251,11 +248,11 @@ def _requires(device: dict[str, typing.Any], action: dict[str, typing.Any],
 
 def _act_core(device_name: str, verb: str, params: dict[str, typing.Any] | None = None, route_kind: str | None = None,
               confirm: bool = False, wait: bool = True,
-              device: dict[str, typing.Any] | None = None) -> dict[str, typing.Any]:
+              device: dict[str, typing.Any] | None = None, command: 'ledger.Command | None' = None) -> dict[str, typing.Any]:
     """Resolve, refuse or fire, then verify — the in-process path, which the suite drives; no
     entry acts in its own process. The owner's door runs the same stages on its queue entry
     (acts.act_entry), with the settle awaited outside the reach's lock."""
-    plan = prepare(device_name, verb, params, route_kind, confirm, device=device)
+    plan = prepare(device_name, verb, params, route_kind, confirm, device=device, command=command)
     graded, self_reading = _requires(plan["device"], plan["action"], plan["route"])
     result = write(plan, graded, self_reading)
     if not result["accepted"] or not plan["verify_list"]:
@@ -270,8 +267,10 @@ def _act_core(device_name: str, verb: str, params: dict[str, typing.Any] | None 
 
 
 def prepare(device_name: str | None, verb: str, params: dict[str, typing.Any] | None = None, route_kind: str | None = None,
-            confirm: bool = False, device: dict[str, typing.Any] | None = None) -> dict[str, typing.Any]:
-    """Every refusal before the wire, and what the stages after it need. No exchange."""
+            confirm: bool = False, device: dict[str, typing.Any] | None = None,
+            command: 'ledger.Command | None' = None) -> dict[str, typing.Any]:
+    """Every refusal before the wire, and what the stages after it need. No exchange. `command` is the
+    caller's, which makes the row; a plan made without one leaves none."""
     params = params or {}
     if device is None:
         device = lookup.find_device(device_name)
@@ -304,6 +303,7 @@ def prepare(device_name: str | None, verb: str, params: dict[str, typing.Any] | 
     dest = calls._select(reach, f"{driver['driver']}: {verb} on {device['name']}")
     return {"device": device, "verb": verb, "action": action, "values": values,
             "route": route, "driver": driver, "reach": reach, "dest": dest,
+            "command": command or ledger.Command(),
             # THE VERIFY BLOCK, READ INTO A LIST AT ONE PLACE: both readers — the
             # wire-verb derivation and the grade after the settle — take the list.
             "verify_list": verify_entries(action)}
@@ -369,17 +369,18 @@ def write(plan: dict[str, typing.Any], graded: list[dict[str, typing.Any]],
         _status, listing = calls._call(driver, "list", address, dict(wire_values, **{"class": "write"}),
                                  reach=plan["reach"])
         wire_values["row"] = (listing.get("rows") or {}).get(str(wire_values.get("gateway_id")))
+    went = {"kind": route["kind"], "driver": route.get("driver"), "address": address, "reach": plan["reach"]}
+    plan["command"].leaves(plan["dest"], device["name"], plan["verb"], plan["values"], went)
     status, payload = calls._call(driver, wire_verb, address, wire_values, reach=plan["reach"])
     ok, why = calls._accepted(driver["driver"], status, payload)
 
     # THE OUTCOME: {accepted, reason, verified, verify_error, ledger_ref, state},
-    # every key present on every answer; `ledger_ref` is filled when the act is recorded.
+    # every key present on every answer; `ledger_ref` is filled when an accepted act is recorded.
     result = {
         "device": device["name"],
         "verb": plan["verb"],
         "params": plan["values"],
-        "route": {"kind": route["kind"], "driver": route.get("driver"), "address": address,
-                  "reach": plan["reach"]},
+        "route": went,
         "accepted": ok,
         "reason": why,
         "effect": action["effect"],
@@ -389,7 +390,6 @@ def write(plan: dict[str, typing.Any], graded: list[dict[str, typing.Any]],
         "ledger_ref": None,
         "state": None,
         "requires": graded,
-        "_dest": plan["dest"],
     }
     if isinstance(payload, dict) and payload.get("via"):
         # WHICH ARM AN ACT RODE: an outcome field, not a ledger column.
@@ -398,6 +398,7 @@ def write(plan: dict[str, typing.Any], graded: list[dict[str, typing.Any]],
         errors = next((c.get("errors") or {} for c in driver["calls"] if c["verb"] == wire_verb), {})
         code = str(payload.get("err")) if isinstance(payload, dict) else None
         result["reason_means"] = errors.get(code)
+    plan["command"].answered(result)
     return result
 
 

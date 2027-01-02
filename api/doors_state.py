@@ -179,18 +179,15 @@ async def _act_on_the_door(body: 'who_may.ActRequest', identity: str, received: 
     import acts
     import ledger
     device = lookup.find_key(body.key) if body.key is not None else None
-    plan = act.prepare(body.device, body.verb, body.params, route_kind=body.route,
-                       confirm=body.confirm, device=device)
-    # AN ACT SENT WITH NO `deadline` IS HELD TO ITS DEFAULT: the action's
-    # per-reach ceiling less the terms after the write take — except where that ceiling is not yet
-    # computed (a listing reach before its first listing), where it is never dropped.
-    span = body.deadline if body.deadline is not None else acts.default_deadline(plan)
-    deadline = acts.Deadline(span, received) if span is not None else None
-    result = await acts.act_entry(plan, wait=body.wait, deadline=deadline)
-    dest = result.pop("_dest", None)
-    if result.get("accepted"):
-        ledger.record(dest, result, identity, body.by)
-    return result
+    with ledger.Command(identity, body.by) as command:
+        plan = act.prepare(body.device, body.verb, body.params, route_kind=body.route,
+                           confirm=body.confirm, device=device, command=command)
+        # AN ACT SENT WITH NO `deadline` IS HELD TO ITS DEFAULT: the action's
+        # per-reach ceiling less the terms after the write take — except where that ceiling is not yet
+        # computed (a listing reach before its first listing), where it is never dropped.
+        span = body.deadline if body.deadline is not None else acts.default_deadline(plan)
+        deadline = acts.Deadline(span, received) if span is not None else None
+        return await acts.act_entry(plan, wait=body.wait, deadline=deadline)
 
 
 @door_app.app.post("/v1/act", response_model=None)
