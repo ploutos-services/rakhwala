@@ -77,10 +77,27 @@ class RefusalWindow:
                       f"{', '.join(sources)}.")
 
 
-def caller_of(peer: str, headers: typing.Any, trusted: collections.abc.Container[str]) -> str:
+def seen_from(peer: str, headers: typing.Any, relays: collections.abc.Container[str]) -> str | None:
+    """The address a call is judged by: the TCP peer, or for a call from the proxy beside this program the address
+    that proxy saw, which it always overwrites. None: it named nobody."""
+    if peer not in relays:
+        return peer
+    return (headers.get("X-Real-IP") or "").strip() or None
+
+
+def caller_of(peer: str, headers: typing.Any, trusted: collections.abc.Container[str],
+              relays: collections.abc.Container[str] = ()) -> str:
     """The address to name in a log line or an alert: the forwarded header ONLY when the TCP peer
     is a trusted edge (a caller who could choose the address in its alert is worse than a useless
     address), both halves when they differ, and the peer when the edge sends nothing."""
+    if peer in relays:
+        seen = seen_from(peer, headers, relays)
+        if seen is None or seen not in trusted:
+            return seen or peer
+        # Each proxy adds the address it saw at the end: the last is the edge, the one before it the edge's caller.
+        # What stands further left is the caller's own typing.
+        chain = [a.strip() for a in (headers.get("X-Forwarded-For") or "").split(",")]
+        return f"{chain[-2]} via {seen}" if len(chain) > 1 and chain[-1] == seen and chain[-2] else seen
     if peer not in trusted:
         return peer
     fwd = ((headers.get("X-Real-IP") or "").strip()
@@ -117,14 +134,20 @@ class Asked(typing.NamedTuple):
     trusted: tuple[str, ...]        # who is allowed to tell us who the caller is: the edge itself
     command_token: str
     command_user: str
+    relays: tuple[str, ...] = ()    # the proxy beside this program, which every call may come through
+
+
+def _addresses(said: str) -> tuple[str, ...]:
+    return tuple(p.strip() for p in said.split(",") if p.strip())
 
 
 def asked() -> Asked:
     """The endpoint's settings, or Unavailable naming the one that is missing: handed in, never defaulted."""
     got = Asked(os.environ.get("ARRIVE_TOKEN", ""), int(os.environ.get("ARRIVE_PORT", "0") or 0),
                 os.environ.get("RAKHWALA_EDGE_BIND", ""),
-                tuple(p.strip() for p in os.environ.get("ARRIVE_TRUSTED_PROXIES", "").split(",") if p.strip()),
-                os.environ.get("GARAGE_COMMAND_TOKEN", ""), os.environ.get("GARAGE_COMMAND_USER", ""))
+                _addresses(os.environ.get("ARRIVE_TRUSTED_PROXIES", "")),
+                os.environ.get("GARAGE_COMMAND_TOKEN", ""), os.environ.get("GARAGE_COMMAND_USER", ""),
+                _addresses(os.environ.get("ARRIVE_RELAYS", "")))
     if not got.port:
         raise Unavailable("ARRIVE_PORT is not set — the port is handed in, never chosen here.")
     if not got.bind:
@@ -154,7 +177,11 @@ class Handler(door_server.Handler):
             self.send_header(request_trace.HEADER, self.trace_id)
 
     def caller(self) -> str:
-        return caller_of(self.address_string(), self.headers, self.asked.trusted)
+        # A request line that cannot be read is logged before there are headers.
+        return caller_of(self.address_string(), getattr(self, "headers", None) or {}, self.asked.trusted, self.asked.relays)
+
+    def seen(self) -> str | None:
+        return seen_from(self.address_string(), self.headers, self.asked.relays)
 
     def log_message(self, fmt: str, *a: typing.Any) -> None:
         self.say(f"{self.caller()} {fmt % a}")
@@ -172,10 +199,20 @@ class Handler(door_server.Handler):
         self.wfile.write(payload)
 
 
+def _named(policy: collections.abc.Callable[[Handler, bytes], door_server.Refused | None]) \
+        -> collections.abc.Callable[[Handler, bytes], door_server.Refused | None]:
+    """`policy`, and before it: a call through the proxy beside this program that does not say whom it saw is refused."""
+    def asks(h: Handler, body: bytes) -> door_server.Refused | None:
+        if h.seen() is None:
+            return door_server.Refused(403, "the proxy named no caller")
+        return policy(h, body)
+    return asks
+
+
 def _may_command(h: Handler, body: bytes) -> door_server.Refused | None:
     """The chat server's own token, for the one person, and never through the edge."""
     form = urllib.parse.parse_qs(body.decode(errors="replace"))
-    no = command_refused(form, h.address_string(), h.asked.trusted, h.asked.command_token, h.asked.command_user)
+    no = command_refused(form, h.seen() or "", h.asked.trusted, h.asked.command_token, h.asked.command_user)
     if no is None:
         return None
     code, words = no
@@ -237,9 +274,9 @@ def _is_command(path: str) -> bool:
     return urllib.parse.urlsplit(path).path == COMMAND_PATH
 
 
-COMMAND = door_server.Door("POST", _is_command, _may_command, _command, body=COMMAND_MAX_BYTES)
-ARRIVAL = door_server.Door("POST", door_server.any_path, _may_arrive, _arrival)
-HEALTH = door_server.Door("GET", liveness.is_health, door_server.anyone, _health)
+COMMAND = door_server.Door("POST", _is_command, _named(_may_command), _command, body=COMMAND_MAX_BYTES)
+ARRIVAL = door_server.Door("POST", door_server.any_path, _named(_may_arrive), _arrival)
+HEALTH = door_server.Door("GET", liveness.is_health, _named(door_server.anyone), _health)
 
 
 def _tick(rule: arrive.Arrive, window: RefusalWindow, beat: process.Beat | None, out: Out) -> None:

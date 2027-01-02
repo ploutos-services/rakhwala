@@ -190,6 +190,41 @@
   ]
  },
  {
+  "test": "tests-garage-once.py",
+  "file": "logic/arrive_door.py",
+  "from": "    no = command_refused(form, h.seen() or \"\",",
+  "to": "    no = command_refused(form, h.address_string(),",
+  "red": "the edge through the relay is refused the command"
+ },
+ {
+  "test": "tests-garage-once.py",
+  "file": "logic/arrive_door.py",
+  "from": "    return (headers.get(\"X-Real-IP\") or \"\").strip() or None\n",
+  "to": "    return None\n",
+  "red": "the chat server through the relay is admitted"
+ },
+ {
+  "test": "tests-garage-once.py",
+  "file": "logic/arrive_door.py",
+  "from": "        return f\"{chain[-2]} via {seen}\"",
+  "to": "        return f\"{chain[0]} via {seen}\"",
+  "red": "a typed X-Forwarded-For never becomes the named address"
+ },
+ {
+  "test": "tests-garage-once.py",
+  "file": "logic/arrive_door.py",
+  "from": "        if h.seen() is None:\n",
+  "to": "        if False:\n",
+  "red": "a relay that names nobody is refused"
+ },
+ {
+  "test": "tests-garage-once.py",
+  "file": "logic/arrive_door.py",
+  "from": "    if peer not in relays:\n",
+  "to": "    if False:\n",
+  "red": "with no relay named, what a caller types in X-Real-IP judges nothing"
+ },
+ {
   "test": "tests-gate-every-write-primitive.py",
   "file": "api/ring.py",
   "from": "def _refresh(",

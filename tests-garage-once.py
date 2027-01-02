@@ -10,6 +10,7 @@
   * nobody answering within the time raises one alarm, by the second route; an answer stops it; an alarm
     that did not post is tried again;
   * the command is taken only with the chat server's token, from the one user, and never from the edge;
+  * through the proxy beside the program the same holds, by the address that proxy saw;
   * without the setting every arrival may open the door, as before.
 
     python3 tests-garage-once.py
@@ -255,8 +256,9 @@ for _ in range(100):
         time.sleep(0.05)
 
 
-def send(form, path="/garage"):
-    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=urllib.parse.urlencode(form).encode())
+def send(form, path="/garage", **headers):
+    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=urllib.parse.urlencode(form).encode(),
+                                 headers={k.replace("_", "-"): v for k, v in headers.items()})
     try:
         with urllib.request.urlopen(req, timeout=10) as a:
             return a.status, a.read().decode()
@@ -274,8 +276,54 @@ code, _ = send({"token": TOKEN, "user_id": USER, "text": "x" * 9000})
 check("a body past the bound is refused", code == 413, str(code))
 code, _ = send({"token": TOKEN, "user_id": USER}, path="/")
 check("the chat's token is not the Shortcut's: on the arrival path it is refused", code == 401, str(code))
+code, _ = send({"token": TOKEN, "user_id": USER, "text": "on"}, X_Real_IP=EDGE)
+check("with no relay named, what a caller types in X-Real-IP judges nothing", code == 200, str(code))
 if arrive_door.serving["server"] is not None:
     arrive_door.serving["server"].shutdown()
+
+print("\nthrough the proxy beside the program")
+RELAY, CHAT, PHONE = "127.0.0.1", "192.0.2.7", "198.51.100.20"
+
+
+def named(seen, chain, relays=(RELAY,)):
+    return arrive_door.caller_of(RELAY, {"X-Real-IP": seen, "X-Forwarded-For": chain}, (EDGE,), relays)
+
+
+check("the phone is named, and the edge it came by", named(EDGE, f"{PHONE}, {EDGE}") == f"{PHONE} via {EDGE}",
+      named(EDGE, f"{PHONE}, {EDGE}"))
+got = named(EDGE, f"203.0.113.5, {EDGE}, {PHONE}, {EDGE}")
+check("a typed X-Forwarded-For never becomes the named address", got == f"{PHONE} via {EDGE}", got)
+got = named(EDGE, "203.0.113.5")
+check("  ...nor where the edge's own entry is missing", got == EDGE, got)
+check("a caller that is not the edge is named alone", named(CHAT, f"{PHONE}, {CHAT}") == CHAT)
+check("with no relay named, the peer is named, as before", named(EDGE, PHONE, relays=()) == RELAY)
+
+reset()
+os.environ["ARRIVE_RELAYS"] = f"{RELAY}, 127.0.0.2"
+said = []
+r, posts, _ = rule()
+arrive_door.serving["server"] = None
+threading.Thread(target=arrive_door.serve, kwargs={"rule": r, "out": said.append}, daemon=True).start()
+for _ in range(100):
+    if arrive_door.serving["server"] is not None:
+        break
+    time.sleep(0.05)
+on = {"token": TOKEN, "user_id": USER, "text": "on"}
+code, _ = send(on, X_Real_IP=EDGE, X_Forwarded_For=f"{CHAT}, {PHONE}, {EDGE}")
+check("the edge through the relay is refused the command", code == 404 and not r.once.enabled(), str(code))
+code, _ = send(on)
+check("a relay that names nobody is refused", code == 403 and not r.once.enabled(), str(code))
+code, _ = send({}, path="/", Authorization="Bearer suite-arrive")   # pragma: allowlist secret
+check("  ...the Shortcut's token with it too", code == 403 and door.acts == [], str(code))
+code, _ = send(on, X_Real_IP=CHAT, X_Forwarded_For=CHAT)
+check("the chat server through the relay is admitted", code == 200 and r.once.enabled(), str(code))
+code, _ = send({}, path="/", Authorization="Bearer wrong", X_Real_IP=EDGE,   # pragma: allowlist secret
+               X_Forwarded_For=f"203.0.113.5, {PHONE}, {EDGE}")
+check("a wrong token's alert and log line name the phone", code == 401 and f"from {PHONE} via {EDGE}:" in posts[-1]
+      and any(f"{PHONE} via {EDGE} " in line for line in said), f"{code} {posts} {said}")
+if arrive_door.serving["server"] is not None:
+    arrive_door.serving["server"].shutdown()
+del os.environ["ARRIVE_RELAYS"]
 
 print("\nwithout the setting")
 reset()
